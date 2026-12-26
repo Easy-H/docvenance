@@ -986,10 +986,14 @@ window.rsJsRun = (function () {
       }).catch(function () { message('판 목록을 불러오지 못했습니다.'); });
     });
 
-    function open(v) {
+    function open(v, first) {
       getIndex().then(function () {
         var x = find(v.toLowerCase());
-        if (x) return view(x, false);
+        if (x) return Promise.resolve(view(x, false)).then(function () {
+          // 이전 판은 늦게 불러오므로 주소에 적힌 절(#…)로 직접 간다.
+          var h = first && current && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+          if (h) { h.style.scrollMarginTop = bar.offsetHeight + 'px'; h.scrollIntoView(); }
+        });
         restore(false);
         message('주소에 적힌 판(' + v.slice(0, 10) + ')이 없어 최신 판을 보입니다.');
       }).catch(function () { message('판 목록을 불러오지 못했습니다.'); });
@@ -999,7 +1003,7 @@ window.rsJsRun = (function () {
       var v = new URLSearchParams(location.search).get('v');
       if (v && !(current && current.v === v)) open(v); else if (!v && current && body.classList.contains('tm-old')) { diff = false; restore(false); }
     });
-    if (wanted) open(wanted);
+    if (wanted) open(wanted, true);
   })();
 
   // ------------------------------------------------------------ 제안하기
@@ -1018,6 +1022,125 @@ window.rsJsRun = (function () {
     box.open();
     if (!form.hidden) form.elements.body.focus();
   }
+
+  // 문장을 골라 제안하기: 본문에서 글을 고르면 그 아래에 버튼을 띄우고, 고른 글을 폼의 인용 칸에 넣는다.
+  // 인용문, 가까운 제목, 보고 있던 판은 보낼 때 제안 내용 앞에 붙이므로 접수처는 달라지지 않는다.
+  var article = $('article.markdown');
+  var quoteBox = $('[data-fb-quote]');
+  var BODY_MAX = 10000; // 접수처의 한도(relay의 LIMITS.body)
+  var QUOTE_MAX = 1000;
+  var quote = null, picked = null;
+  var picker = document.createElement('button');
+  picker.type = 'button'; picker.className = 'pick'; picker.hidden = true; picker.textContent = '이 문장에 제안하기';
+  body.append(picker);
+
+  // 고른 글. 각주 번호, 제목의 # 링크, 그림, 비교 화면에서 뺀 글은 넣지 않고 수식은 TeX로 적는다.
+  function plain(node, pre) {
+    if (node.nodeType === 3) return pre ? node.data : node.data.replace(/\s+/g, ' ');
+    if (node.nodeType === 1) {
+      if (node.matches('.anchor, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input, select, textarea')) return '';
+      if (node.matches('br')) return '\n';
+      if (node.matches('.katex')) {
+        var tex = $('annotation', node);
+        return tex ? '$' + tex.textContent + '$' : ($('.katex-html', node) || node).textContent;
+      }
+      pre = pre || node.matches('pre');
+    }
+    var text = Array.prototype.map.call(node.childNodes, function (n) { return plain(n, pre); }).join('');
+    if (node.nodeType !== 1) return text;
+    if (node.matches('td, th')) return text.trim() + (node.nextElementSibling ? ' | ' : '');
+    return node.matches('p, li, tr, h1, h2, h3, h4, h5, h6, div, pre, blockquote, figcaption, ul, ol, table, section') ? '\n' + text + '\n' : text;
+  }
+
+  function pick() {
+    var sel = getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return null;
+    var range = sel.getRangeAt(0), box = range.commonAncestorContainer;
+    if (box.nodeType !== 1) box = box.parentElement;
+    if (!box || !article.contains(box) || box.closest('dialog, .byline, .page-meta, .tm-bar, .old-version')) return null;
+    var text = plain(range.cloneContents(), !!box.closest('pre')).split('\n').map(function (l) { return l.trim(); }).filter(Boolean).join('\n');
+    if (!text) return null;
+    if (text.length > QUOTE_MAX) text = text.slice(0, QUOTE_MAX).trim() + '…';
+    // 고른 글을 담은 절의 제목. 비교 화면에서 지워진 제목은 id가 없어 걸리지 않는다.
+    var heading = null;
+    article.querySelectorAll('h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]').forEach(function (h) {
+      if (range.comparePoint(h, 0) <= 0) heading = h;
+    });
+    var meta = $('.page-meta', article), old = body.classList.contains('tm-old') && new URLSearchParams(location.search).get('v');
+    var page = location.origin + location.pathname;
+    return {
+      range: range.cloneRange(),
+      text: text,
+      heading: heading ? plain(heading).trim() : document.title.split(' · ')[0],
+      hash: heading ? '#' + encodeURIComponent(heading.id) : '',
+      page: old ? page + '?v=' + old : page,
+      version: old ? old.slice(0, 7) : meta.dataset.version,
+      versionUrl: old ? page + '?v=' + old : meta.dataset.versionUrl
+    };
+  }
+
+  function place() {
+    var rects = picked.range.getClientRects(), r = rects[rects.length - 1];
+    if (!r) { picker.hidden = true; return; }
+    picker.hidden = false;
+    // 손가락으로 고르면 글 아래에 손잡이가 나오므로 더 띄운다.
+    var gap = matchMedia('(pointer: coarse)').matches ? 32 : 8;
+    var top = Math.min(r.bottom + gap, innerHeight - picker.offsetHeight - 8);
+    var left = Math.min(Math.max(r.right - picker.offsetWidth / 2, 8), document.documentElement.clientWidth - picker.offsetWidth - 8);
+    picker.style.top = top + scrollY + 'px';
+    picker.style.left = left + scrollX + 'px';
+  }
+  var dragging = false, pickTimer = 0;
+  function refresh() {
+    clearTimeout(pickTimer);
+    pickTimer = setTimeout(function () {
+      if (dragging || dialog.open) return;
+      picked = pick();
+      if (picked) place(); else picker.hidden = true;
+    }, 200);
+  }
+  document.addEventListener('selectionchange', refresh);
+  document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.target !== picker) dragging = true; });
+  ['pointerup', 'pointercancel', 'dragend'].forEach(function (name) {
+    document.addEventListener(name, function () { if (dragging) { dragging = false; refresh(); } });
+  });
+  addEventListener('resize', function () { if (!picker.hidden) place(); });
+  picker.addEventListener('mousedown', function (e) { e.preventDefault(); }); // 누르는 동안 선택이 풀리지 않게
+  // 버튼은 문서 맨 끝에 있으므로, 글을 고른 뒤 Tab을 누르면 바로 그리로 보낸다.
+  document.addEventListener('keydown', function (e) {
+    if (picker.hidden || dialog.open) return;
+    if (e.key === 'Escape') picker.hidden = true;
+    if (e.key === 'Tab' && !e.shiftKey && document.activeElement !== picker) { e.preventDefault(); picker.focus({ preventScroll: true }); }
+  });
+
+  // GitHub에서 서식, 태그, 목록으로 읽히지 않게 한다.
+  function escapeMd(text) {
+    return text.replace(/[\\`*_{}\[\]<>#|~$&]/g, '\\$&').replace(/^([-+=])/gm, '\\$1').replace(/^(\d+)([.)])/gm, '$1\\$2');
+  }
+  function mdLink(text, url) {
+    return '[' + escapeMd(text) + '](' + url.replace(/[()@]/g, function (c) { return '%' + c.charCodeAt(0).toString(16); }) + ')';
+  }
+  function quoted() {
+    if (!quote) return '';
+    return escapeMd(quote.text).split('\n').map(function (l) { return '> ' + l; }).join('\n>\n')
+      + '\n\n위치: ' + mdLink(quote.heading, quote.page + quote.hash)
+      + (quote.version ? ' · 판 ' + mdLink(quote.version, quote.versionUrl + (/^https:\/\/github\.com\//.test(quote.versionUrl) ? '' : quote.hash)) : '') + '\n\n';
+  }
+  function setQuote(q) {
+    quote = q;
+    quoteBox.hidden = !q;
+    form.elements.body.maxLength = BODY_MAX - quoted().length;
+    if (!q) return;
+    $('blockquote', quoteBox).textContent = q.text;
+    $('.note', quoteBox).textContent = '「' + q.heading + '」' + (q.version ? ' · 판 ' + q.version : '');
+  }
+  $('[data-fb-unquote]').addEventListener('click', function () { setQuote(null); form.elements.body.focus(); });
+  picker.addEventListener('click', function () {
+    setQuote(picked);
+    status.textContent = '';
+    picker.hidden = true;
+    openDialog();
+  });
 
   $('[data-fb-open]').addEventListener('click', openDialog);
 
@@ -1091,12 +1214,14 @@ window.rsJsRun = (function () {
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    // 인용문만 있는 제안이 되지 않게 한다.
+    if (!form.elements.body.value.trim()) { status.textContent = '제안 내용을 적어 주세요.'; form.elements.body.focus(); return; }
     var payload = {
       repo: REPO,
       doc_path: DOC,
       page_url: location.origin + location.pathname,
       page_title: document.title.split(' · ')[0],
-      body: form.elements.body.value,
+      body: quoted() + form.elements.body.value.trim(),
       evidence: form.elements.evidence.value,
       consent: consent.checked,
       contact: consent.checked ? form.elements.contact.value : '',
@@ -1116,6 +1241,7 @@ window.rsJsRun = (function () {
         return;
       }
       form.reset();
+      setQuote(null);
       contactBox.hidden = true; noContact.hidden = false;
       status.textContent = '접수되었습니다. 고맙습니다. ';
       if (r.data.url) {

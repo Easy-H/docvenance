@@ -62,7 +62,11 @@ $content
     <ul data-fb-list></ul>
   </section>
   <form data-fb-form>
-    <p class="note">보내 주신 내용은 이 저장소의 <strong>공개 GitHub 이슈</strong>로 올라갑니다. 로그인은 필요 없습니다.</p>
+    <div class="fb-quote" hidden data-fb-quote>
+      <div><span>고른 문장</span><button type="button" data-fb-unquote>빼기</button></div>
+      <blockquote></blockquote>
+      <p class="note"></p>
+    </div>
     <label><span>제안 내용 <span class="req">(필수)</span></span>
       <textarea name="body" rows="5" maxlength="10000" required></textarea>
     </label>
@@ -75,6 +79,7 @@ $content
     </label>
     <p class="note" data-fb-no-contact>동의하지 않으면 연락처는 받지 않습니다.</p>
     <div class="hp" aria-hidden="true"><label>웹사이트 <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <p class="note">보내 주신 내용은 이 저장소의 <strong>공개 GitHub 이슈</strong>로 올라갑니다. 로그인은 필요 없습니다.</p>
     <button class="primary" type="submit">보내기</button>
     <p class="status" role="status" data-fb-status></p>
   </form>

@@ -814,8 +814,8 @@ def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], 
 
 
 def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str], info: dict,
-              history: str = '') -> str:
-    """제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보, 인쇄 버튼."""
+              history: str = '', version: tuple[str, str] = ('', '')) -> str:
+    """제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보, 인쇄 버튼. version은 지금 판의 (이름, 주소)다."""
     link = lambda kind, text: (f'<a href="{html.escape(f"https://github.com/{repo}/{kind}/main/{urllib.parse.quote(md.as_posix())}")}" '
                                f'target="_blank" rel="noopener">{text}</a>')
     items = [link('blob', '원문 보기')]
@@ -829,7 +829,7 @@ def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite
     items.append('<button type="button" data-print>인쇄·PDF</button>')
     copy = '<button type="button" data-copy>복사</button>'
     close = ('<button class="icon-btn" type="button" aria-label="닫기" data-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>')
-    return (paper.byline(info) + f'<div class="page-meta">{"".join(items)}</div>\n'
+    return (paper.byline(info) + f'<div class="page-meta" data-version="{html.escape(version[0])}" data-version-url="{html.escape(version[1])}">{"".join(items)}</div>\n'
             f'<dialog class="fb cite" id="cite" aria-labelledby="cite-title"><div class="fb-head"><strong id="cite-title">이 문서 인용하기</strong>{close}</div>'
             f'<div><strong>인용문</strong>{copy.replace(" data-copy", " data-copy autofocus")}<p>{html.escape(cite[0])}</p></div>'
             f'<div><strong>BibTeX</strong>{copy}<pre>{html.escape(cite[1])}</pre></div></dialog>\n')
@@ -1205,10 +1205,12 @@ def main() -> int:
             article = text[text.index('<article'):text.rindex('</article>')]
             version, new = vault.version(p['page'], article, p['extra'])
         names = [x['name'] for x in p['info']['authors']]
-        cite = citation(p['md'], p['title'], site_name, names, base_url, a.repo, p['commit'], p['info']['doi'],
-                        vault.url(p['page'], version) if vault else
-                        f'{page_url(p["md"], base_url)}?v={p["v"][:10]}' if p.get('v') else '')
-        text = text.replace(META_MARK, page_meta(p['md'], a.repo, p['commit'], cite, p['info'], history), 1)
+        pinned = vault.url(p['page'], version) if vault else f'{page_url(p["md"], base_url)}?v={p["v"][:10]}' if p.get('v') else ''
+        cite = citation(p['md'], p['title'], site_name, names, base_url, a.repo, p['commit'], p['info']['doi'], pinned)
+        # 문장을 골라 보낸 제안에 남길 판. 판의 주소가 없으면 GitHub의 그 커밋으로 잇는다.
+        sha = p.get('v') or (p['commit'][0] if p['commit'] else '')
+        seen_as = (sha[:7], urllib.parse.quote(pinned or f'https://github.com/{a.repo}/blob/{sha}/{p["md"].as_posix()}', safe=':/?=%')) if sha else ('', '')
+        text = text.replace(META_MARK, page_meta(p['md'], a.repo, p['commit'], cite, p['info'], history, seen_as), 1)
         dest.write_text(text, encoding='utf-8')
         if new:
             vault.save(p['page'], version, text, p['extra'])
