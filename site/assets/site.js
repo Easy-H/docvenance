@@ -178,6 +178,27 @@ window.rsJsRun = (function () {
     if (body.classList.contains('nav-open') && !e.target.closest('.sidebar')) body.classList.remove('nav-open');
   });
 
+  // ------------------------------------------------------------ 인용 정보
+  var citeBtn = $('[data-cite]');
+  citeBtn.addEventListener('click', function () {
+    var panel = $('#cite');
+    panel.hidden = !panel.hidden;
+    citeBtn.setAttribute('aria-expanded', String(!panel.hidden));
+  });
+  document.querySelectorAll('[data-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var source = button.nextElementSibling;
+      var done = function (label) {
+        button.textContent = label;
+        setTimeout(function () { button.textContent = '복사'; }, 1500);
+      };
+      // 클립보드를 쓸 수 없으면 직접 복사할 수 있게 글을 선택해 준다.
+      var select = function () { getSelection().selectAllChildren(source); done('선택됨'); };
+      if (!navigator.clipboard) return select();
+      navigator.clipboard.writeText(source.textContent).then(function () { done('복사됨'); }, select);
+    });
+  });
+
   // ------------------------------------------------------------ 표 정렬
   // 본문 표의 머리글을 누르면 오름차순 → 내림차순 → 원래 순서로 바뀐다.
   // 열의 값이 모두 숫자로 시작하면(예: 0.193, −0.267, 9.65(안현민), 17\~30) 숫자로, 아니면 한국어 순서로 정렬한다.

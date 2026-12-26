@@ -58,6 +58,8 @@ SKIP = {'.git', '.github', 'node_modules', '__pycache__', '.venv', '_build', 'si
 CONFIG_KEYS = {
     'title': None,            # 사이트 이름. 없으면 README.md의 H1
     'home': None,             # 첫 화면으로 쓸 문서. 없으면 README.md
+    'authors': [],            # 저자 이름. 인용 정보에 쓴다. 비우면 저자를 뺀다
+    'url': None,              # 사이트 주소. 없으면 https://<주인>.github.io/<저장소>/
     'footer': None,           # 모든 페이지 아래에 붙는 Markdown
     'theme': {
         'accent': None,       # 강조색(링크, 버튼, 현재 위치). 예: "#3949ab"
@@ -260,15 +262,70 @@ def last_commits(docs: Path) -> dict[str, tuple[str, str]]:
     return out
 
 
-def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None) -> str:
-    """제목 아래에 놓는 최종 수정일, 변경 이력, 원문 링크."""
+def site_url(cfg: dict, repo: str) -> str:
+    """사이트의 절대 주소. 끝에 /를 붙인다."""
+    if cfg['url']:
+        return cfg['url'].rstrip('/') + '/'
+    owner, name = repo.split('/')
+    host = f'{owner.lower()}.github.io'
+    return f'https://{host}/' if name.lower() == host else f'https://{host}/{name}/'
+
+
+def readable_url(url: str) -> str:
+    """사람이 읽을 인용문에 쓰는 주소. 한글은 그대로 두고 공백, 괄호처럼 주소를 끊는 글자만 바꾼다."""
+    return ''.join(c if ord(c) > 127 else urllib.parse.quote(c, safe=":/-._~") for c in url)
+
+
+def tex_escape(s: str) -> str:
+    special = {'\\': r'\textbackslash{}', '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}
+    return ''.join(special.get(c, '\\' + c if c in '&%$#_{}' else c) for c in s)
+
+
+def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], base: str, repo: str,
+             commit: tuple[str, str] | None) -> tuple[str, str]:
+    """(인용문, BibTeX). 문서는 계속 바뀌므로 지금 판을 가리키는 GitHub 주소도 넣는다."""
+    page = out_dir(md).as_posix()
+    url = base + ('' if page == '.' else page + '/')
+    version = f'https://github.com/{repo}/blob/{commit[0]}/{md.as_posix()}' if commit else ''
+    parts = [', '.join(a.strip('{}') for a in authors)] if authors else []
+    parts.append(f'「{title}」')
+    if site_name != title:
+        parts.append(f'『{site_name}』')
+    if commit:
+        parts.append(f'{commit[1]} 수정')
+    text = '. '.join(parts) + f'. {readable_url(url)}' + (f' (인용한 판: {readable_url(version)})' if version else '')
+
+    # LaTeX에서 한글 주소가 깨지지 않게 BibTeX에는 %로 바꾼 주소를 넣는다.
+    quoted = lambda u: urllib.parse.quote(u, safe=':/')
+    fields = [('author', '{' + ' and '.join(authors) + '}')] if authors else []
+    fields.append(('title', '{{' + tex_escape(title) + '}}'))
+    if site_name != title:
+        fields.append(('howpublished', '{' + tex_escape(site_name) + '}'))
+    if commit:
+        year, month, _ = commit[1].split('-')
+        fields += [('year', '{' + year + '}'), ('month', 'jan feb mar apr may jun jul aug sep oct nov dec'.split()[int(month) - 1])]
+    fields.append(('url', '{' + quoted(url) + '}'))
+    if version:
+        fields.append(('note', r'{Version: \url{' + quoted(version) + '}}'))
+    # 같은 저장소의 문서끼리 겹치지 않게 경로로 만든 값을 붙인다.
+    key = '-'.join([repo.split('/')[1]] + ([commit[1][:4]] if commit else []) + [hashlib.sha256(md.as_posix().encode()).hexdigest()[:6]])
+    return text, '@misc{' + key + ',\n' + ',\n'.join(f'  {k} = {v}' for k, v in fields) + '\n}'
+
+
+def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str]) -> str:
+    """제목 아래에 놓는 최종 수정일, 변경 이력, 원문 링크, 인용 정보."""
     link = lambda kind, text: (f'<a href="{html.escape(f"https://github.com/{repo}/{kind}/main/{urllib.parse.quote(md.as_posix())}")}" '
                                f'target="_blank" rel="noopener">{text}</a>')
     items = [link('blob', '원문 보기')]
     if commit:
         date = commit[1]
         items = [f'<span>최종 수정 <time datetime="{date}">{date}</time></span>', link('commits', '변경 이력')] + items
-    return f'<div class="page-meta">{"".join(items)}</div>\n'
+    items.append('<button type="button" aria-expanded="false" aria-controls="cite" data-cite>인용</button>')
+    copy = '<button type="button" data-copy>복사</button>'
+    return (f'<div class="page-meta">{"".join(items)}</div>\n'
+            f'<div class="cite" id="cite" hidden>'
+            f'<div><strong>인용문</strong>{copy}<p>{html.escape(cite[0])}</p></div>'
+            f'<div><strong>BibTeX</strong>{copy}<pre>{html.escape(cite[1])}</pre></div></div>\n')
 
 
 def out_dir(md: PurePosixPath) -> PurePosixPath:
@@ -527,6 +584,8 @@ def main() -> int:
         shutil.copy2(docs / f, out / f)
 
     commits = last_commits(docs)
+    base_url = site_url(cfg, a.repo)
+    authors = [cfg['authors']] if isinstance(cfg['authors'], str) else [str(n) for n in cfg['authors']]
     search = []
     for md in md_list:
         page = out_dir(md)
@@ -539,7 +598,10 @@ def main() -> int:
         body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
         body = body.replace('data-run-img="', 'src="')
         # 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
-        meta = page_meta(md, a.repo, commits.get(unicodedata.normalize('NFC', md.as_posix())))
+        commit = commits.get(unicodedata.normalize('NFC', md.as_posix()))
+        plain_title = strip_tags(MD.renderInline(titles[md])).strip()
+        cite = citation(md, plain_title, site_name, authors, base_url, a.repo, commit)
+        meta = page_meta(md, a.repo, commit, cite)
         cut = body.index('</h1>') + len('</h1>\n') if body.startswith('<h1') else 0
         root = '../' * (0 if str(page) == '.' else len(page.parts)) or './'
         dest = out / page / 'index.html'
