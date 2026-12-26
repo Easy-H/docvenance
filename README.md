@@ -24,7 +24,7 @@ docs/                        기능별 문서
 
 | 문서 | 내용 |
 | --- | --- |
-| [수식, 각주, 표](docs/writing.md) | LaTeX 수식, 각주, 표 정렬 |
+| [수식, 각주, 표, 알림 상자, 체크리스트](docs/writing.md) | LaTeX 수식, 각주, 표 정렬, `> [!NOTE]`, `- [x]` |
 | [상호 참조와 미리보기](docs/references.md) | 그림·표·수식·절 번호, `[@이름]`, 미리보기 팝업 |
 | [참고문헌](docs/bibliography.md) | BibTeX, `[@인용키]`, 문헌 목록 |
 

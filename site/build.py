@@ -162,6 +162,50 @@ MD.add_render_rule('footnote_block_open', lambda self, tokens, idx, options, env
                    '<section class="footnotes" aria-label="각주">\n<ol>\n')
 
 
+# 알림 상자: GitHub과 같이 첫 줄이 > [!NOTE]인 인용문. 다른 요소 안에 있거나 내용이 없으면 보통 인용문으로 둔다.
+ALERTS = {'NOTE': '참고', 'TIP': '도움말', 'IMPORTANT': '중요', 'WARNING': '주의', 'CAUTION': '경고'}
+
+
+def _alert(state) -> None:
+    tokens = state.tokens
+    for i in range(len(tokens) - 3, -1, -1):
+        start, inline = tokens[i], tokens[i + 2]
+        if start.type != 'blockquote_open' or start.level or inline.type != 'inline':
+            continue
+        m = re.fullmatch(r'\[!(\w+)\][ \t]*', inline.content.split('\n')[0])
+        kind = m[1].upper() if m else ''
+        alone = '\n' not in inline.content  # 첫 문단이 [!NOTE]뿐이면 그 문단을 없앤다
+        if kind not in ALERTS or alone and tokens[i + 4].type == 'blockquote_close':
+            continue
+        end = next(t for t in tokens[i:] if t.type == 'blockquote_close' and t.level == start.level)
+        start.tag = end.tag = 'div'
+        start.attrSet('class', f'alert alert-{kind.lower()}')
+        title = Token('html_block', '', 0, content=f'<p class="alert-title">{ALERTS[kind]}</p>\n', block=True, level=start.level + 1)
+        if alone:
+            tokens[i + 1:i + 4] = [title]
+            continue
+        cut = next(n for n, t in enumerate(inline.children) if t.type in ('softbreak', 'hardbreak'))
+        inline.children = inline.children[cut + 1:]
+        inline.content = inline.content.split('\n', 1)[1]
+        tokens.insert(i + 1, title)
+
+
+# 체크리스트: GitHub과 같이 - [ ]와 - [x]로 시작하는 목록 항목. 읽는 사람이 바꿀 수는 없다.
+def _task(state) -> None:
+    tokens = state.tokens
+    for i, t in enumerate(tokens):
+        if t.type == 'list_item_open' and i + 2 < len(tokens) and tokens[i + 2].type == 'inline' and tokens[i + 1].type == 'paragraph_open':
+            inline = tokens[i + 2]
+            m = re.match(r'\[([ xX])\][ \t]+(?=\S)', inline.content)
+            if not m or inline.children[0].type != 'text' or not inline.children[0].content.startswith(m[0].rstrip()):
+                continue
+            done = m[1] != ' '
+            box = Token('html_inline', '', 0, content=f'<input type="checkbox" disabled{" checked" if done else ""} aria-label="{"완료" if done else "미완료"}"> ')
+            inline.children[0].content = inline.children[0].content[3:].lstrip()
+            inline.children.insert(0, box)
+            t.attrSet('class', 'task')
+
+
 # 상호 참조: 이름을 붙인 그림, 표, 수식, 절에 문서 순서대로 번호를 매기고, 본문의 [@이름]을 「그림 1」 같은 링크로 바꾼다.
 #   ![설명](그림.png){#fig-map}      표 다음 문단의 ": 설명 {#tbl-a}"      $$ … $$ (eq-a)      ## 제목 {#sec-a}
 #   실행 블록과 mermaid의 id=… caption="…", ```math id=…
@@ -347,6 +391,8 @@ def _number(state):
 
 
 MD.inline.ruler.before('link', 'xref', _xref_inline)
+MD.core.ruler.push('alert', _alert)
+MD.core.ruler.push('task', _task)
 MD.core.ruler.push('number', _number)
 MD.add_render_rule('xref', _xref_render)
 

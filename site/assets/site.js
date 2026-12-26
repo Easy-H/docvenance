@@ -1038,7 +1038,8 @@ window.rsJsRun = (function () {
   function plain(node, pre) {
     if (node.nodeType === 3) return pre ? node.data : node.data.replace(/\s+/g, ' ');
     if (node.nodeType === 1) {
-      if (node.matches('.anchor, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input, select, textarea')) return '';
+      if (node.matches('.anchor, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input:not(.task input), select, textarea')) return '';
+      if (node.matches('.task input')) return node.checked ? '[x] ' : '[ ] ';
       if (node.matches('br')) return '\n';
       if (node.matches('.katex')) {
         var tex = $('annotation', node);

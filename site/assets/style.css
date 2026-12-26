@@ -133,6 +133,18 @@ a:hover { text-decoration: underline; }
 .footnotes ::marker { font-variant-numeric: tabular-nums; }
 .markdown li > p { margin: .25rem 0; }
 .markdown blockquote { margin: 1rem 0; padding: .25rem 1rem; color: var(--fg-soft); border-left: .25rem solid var(--line); }
+/* 알림 상자. 글자색은 바탕과 대비되게 테마의 글자색을 섞는다 */
+.alert { --alert: #0969da; margin: 1rem 0; padding: .5rem 1rem; border-left: .25rem solid var(--alert); }
+.alert-tip { --alert: #1a7f37; }
+.alert-important { --alert: #8250df; }
+.alert-warning { --alert: #9a6700; }
+.alert-caution { --alert: #cf222e; }
+.markdown .alert > p { margin: .5rem 0; }
+.markdown .alert > .alert-title { color: color-mix(in srgb, var(--alert) 65%, var(--fg)); font-weight: 600; }
+/* 체크리스트 */
+.markdown .task { list-style: none; }
+.task > input, .task > p:first-child > input, .task :is(ins, del) > input { width: 1em; height: 1em; margin: 0 .25em 0 0; vertical-align: -.1em; accent-color: var(--accent); }
+.task > input, .task > p:first-child > input { margin-left: -1.35em; }
 .markdown code { padding: .15em .35em; border-radius: .25rem; background: var(--bg-soft); font: .875em var(--font-mono); }
 .markdown pre { overflow: auto; padding: 1rem; border-radius: .5rem; background: var(--bg-soft); line-height: 1.5; }
 .markdown pre code { padding: 0; background: none; }
