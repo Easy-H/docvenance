@@ -223,12 +223,22 @@ def test_page_in_frame(open_page):
     before = page.evaluate(dark)
     page.click('[data-theme-toggle]')
     page.wait_for_function(f'{dark} !== {str(before).lower()}')
+    # Safari는 안쪽 문서의 color-scheme이 틀과 다르면 바탕을 기기의 테마로 칠해 글자가 안 보인다.
+    assert page.evaluate("[document.querySelector('.rs-page').style.colorScheme, document.querySelector('.rs-page').contentDocument.documentElement.style.colorScheme]") == ['light' if before else 'dark'] * 2
     expect(inside.locator('#out')).to_have_text('5 이상: 1개')  # 테마를 바꿔도 읽는 사람이 바꾼 값은 남는다
     page.get_by_role('link', name='페이지 파일').hover()
     expect(page.locator('.preview').frame_locator('iframe').locator('#out')).to_have_text('2 이상: 2개')
     page.emulate_media(media='print')
     expect(box.locator('.run-out')).to_be_hidden()
     expect(box.locator('.run-light img')).to_be_visible()
+
+
+def test_page_of_one_theme_is_left_alone(open_page):
+    page = open_page('기능/', color_scheme='dark')
+    page.route('**/charts/*.html', lambda r: r.fulfill(content_type='text/html', body='<!doctype html><p>밝은 바탕만 생각한 페이지</p>'))
+    page.reload()
+    page.wait_for_function("document.querySelector('.rs-page')?.closest('.js-run').classList.contains('ready')")
+    assert page.evaluate("document.querySelector('.rs-page').contentDocument.documentElement.style.colorScheme") == ''
 
 
 @pytest.mark.parametrize('body, expected', [('height: 100vh', 480), ('height: 900px', 916)])

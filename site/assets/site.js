@@ -159,16 +159,32 @@ window.rsRenderEmbeds = (function () {
     });
   };
 
+  // 틀 안의 페이지에 사이트의 테마를 알린다. 안쪽의 prefers-color-scheme은 틀의 color-scheme을 따른다.
+  // Safari는 그러면서도 바탕은 기기의 테마로 칠하므로, 두 테마를 모두 받는 페이지면 안쪽 문서의 color-scheme도 하나로 정한다.
+  function setFrameTheme(frame) {
+    var scheme = frame.style.colorScheme = currentTheme().dark ? 'dark' : 'light';
+    var root = null;
+    try { root = frame.contentDocument.documentElement; } catch (e) { /* 다른 사이트로 넘어간 페이지 */ }
+    if (!root) return;
+    if (!root.dataset.rsScheme) {
+      var meta = root.querySelector('meta[name="color-scheme"]');
+      var takes = (meta ? meta.content : '') + ' ' + frame.contentWindow.getComputedStyle(root).colorScheme;
+      root.dataset.rsScheme = /light/.test(takes) && /dark/.test(takes) ? 'both' : 'one';
+    }
+    if (root.dataset.rsScheme === 'both') root.style.colorScheme = scheme;
+  }
+
   // 저장소의 HTML 파일을 틀(iframe)에 넣고, 내용이 자리 잡으면 치우는 함수를 돌려준다. height를 주면 높이를 고정한다.
   // 안쪽의 prefers-color-scheme은 틀의 color-scheme을 따르므로, 테마가 바뀌면 그것만 바꾼다(다시 열면 읽는 사람이 바꾼 값이 사라진다).
   window.rsPage = function (url, out, title, height) {
     var frame = document.createElement('iframe'), watch = null;
     frame.className = 'rs-page'; frame.title = title; frame.src = url;
-    frame.style.colorScheme = currentTheme().dark ? 'dark' : 'light';
+    setFrameTheme(frame);
     if (height) frame.style.height = height + 'px';
     out.appendChild(frame);
     return new Promise(function (done) {
       frame.onload = function () {
+        setFrameTheme(frame);
         var stop = function () { if (watch) watch.disconnect(); };
         var finish = function () { done(stop); }, quiet = setTimeout(finish, 300), limit = setTimeout(finish, 5000);
         var root = null;
@@ -217,7 +233,7 @@ window.rsRenderEmbeds = (function () {
       var out = box.querySelector('.run-out');
       var fallback = box.querySelector('.run-fallback');
       var frame = out.querySelector('.rs-page');
-      if (frame) { frame.style.colorScheme = currentTheme().dark ? 'dark' : 'light'; return; }
+      if (frame) { setFrameTheme(frame); return; }
       var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 그렸으면 앞의 결과는 무시한다
       if (box.rsClear) box.rsClear();
       box.rsClear = null;
