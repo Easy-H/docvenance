@@ -1,6 +1,19 @@
 # 제안하기
 
-사이트 오른쪽 아래 「!」로 받은 제안을 연구 저장소의 GitHub 이슈로 등록한다. 켜는 법은 [연구 저장소에 사이트 붙이기](getting-started.md), 접수처를 직접 만드는 법은 [접수처 설치](relay-setup.md)에 있다.
+사이트 오른쪽 아래 「!」로 받은 제안을 연구 저장소의 GitHub 이슈로 등록한다. 접수처는 이미 운영 중인 것을 그대로 쓰면 되고, 따로 만들 필요가 없다.
+
+## 접수처 붙이기
+
+1. [접수용 GitHub App 페이지](https://github.com/apps/research-site-relay)에서 「Install」을 누르고 제안을 받을 저장소를 고른다. 이미 설치한 계정이면 「Configure」로 들어가 Repository access에 저장소를 추가한다.
+2. 그 저장소에 「제안」 라벨을 만든다.
+3. `site.yml`의 `with:`에 접수처 주소를 넣고 push한다. 배포가 끝나면 사이트에 「!」 버튼이 나온다.
+
+   ```yaml
+       with:
+         feedback_endpoint: https://research-site-relay.revulet.workers.dev
+   ```
+
+사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다. 접수처를 자기 것으로 운영하려면 [접수처 직접 만들기](relay-setup.md)를 본다.
 
 ## 흐름
 
