@@ -1,0 +1,10 @@
+// 인물 관계
+digraph {
+  rankdir=LR
+  a [label="할아버지"]
+  b [label="아버지 이름이 긴 사람"]
+  c [label="아들", style=filled, fillcolor="#fff2cc"]
+  d [label="Grandson", shape=box]
+  a -> b [label="맏아들"]
+  b -> c; b -> d [color=red]
+}

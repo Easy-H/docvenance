@@ -36,7 +36,7 @@ tests/                       빌더 테스트
 
 ### 그림과 데이터
 
-선언한 파일을 저장소에 두고 문서에서 링크하면 그 자리에 펼쳐진다. 지도, 그래프, 악보, 구조식, 웹 페이지는 인쇄하거나 스크립트가 꺼졌을 때 쓸 정적 그림도 빌드할 때 만든다.
+선언한 파일을 저장소에 두고 문서에서 링크하면 그 자리에 펼쳐진다. 소리와 영상을 뺀 나머지는 인쇄하거나 스크립트가 꺼졌을 때 쓸 정적 그림도 빌드할 때 만든다.
 
 | 보일 것 | 적는 형식 | 문서에 적는 것 |
 | --- | --- | --- |
@@ -45,7 +45,10 @@ tests/                       빌더 테스트
 | [악보](docs/score.md) | ABC(`.abc`), MusicXML(`.musicxml`, `.mxl`) | 한 줄 링크 |
 | [화학식](docs/chemistry.md) | mhchem | 수식 안의 `\ce{…}` |
 | [분자 구조식](docs/chemistry.md#구조식) | SMILES(`.smi`) | 한 줄 링크 |
-| [지도](docs/map.md) | GeoJSON(`.geojson`) | 한 줄 링크나 `geojson` 블록 |
+| [관계도](docs/graphviz.md) | Graphviz(`.dot`, `.gv`) | 한 줄 링크 |
+| [3D 모델과 분자의 입체 구조](docs/model.md) | glTF(`.glb`), STL(`.stl`), PDB(`.pdb`) | 한 줄 링크 |
+| [PDF, 소리, 영상](docs/media.md) | `.pdf`, `.mp3`, `.mp4` 등 | 한 줄 링크 |
+| [지도](docs/map.md) | GeoJSON(`.geojson`), TopoJSON, KML, GPX | 한 줄 링크나 `geojson` 블록 |
 | [순서도와 간단한 차트](docs/mermaid.md) | [Mermaid](https://mermaid.js.org) | `mermaid` 블록 |
 | [선언으로 안 되는 화면](docs/graph.md#웹-페이지) | HTML(`.html`) | 한 줄 링크 |
 

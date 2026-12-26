@@ -17,8 +17,8 @@ from pathlib import Path
 ASSETS = ('assets/site.js', 'assets/style.css')
 MAP = {'assets/map.js', 'assets/land.json'}  # 지도가 있는 페이지만
 MAP_MARK = 'data-preview="map"'  # 지도와, 지도로 미리 보일 링크에 붙는 속성
-# 지도와 웹 페이지의 정적 그림. 같은 데이터로 찍어도 눈에 보이지 않을 만큼 색이 달라지므로 판을 비교할 때 뺀다. 데이터 파일은 비교에 들어간다.
-MAP_STILL = re.compile(r'(_run/(?:map|page)\d+-\d+-\w+\.png)(\?v=[0-9a-f]+)?')
+# 지도, 웹 페이지, PDF, 3D 모델의 정적 그림. 같은 데이터로 찍어도 눈에 보이지 않을 만큼 색이 달라지므로 판을 비교할 때 뺀다. 데이터 파일은 비교에 들어간다.
+MAP_STILL = re.compile(r'(_run/(?:map|page|pdf|model)\d+-\d+-\w+\.png)(\?v=[0-9a-f]+)?')
 ATTR = re.compile(r'\b(href|src)="([^"]*)"')
 
 

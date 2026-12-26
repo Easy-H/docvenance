@@ -260,6 +260,75 @@ def test_scores_molecules_and_chemistry(open_page):
     expect(page.locator('.preview .rs-mol svg')).to_have_count(2, timeout=20000)
 
 
+def test_pdf_diagrams_maps_and_media(open_page):
+    page = open_page('자료/', network=True, color_scheme='light')
+    expect(page.locator('.js-run.ready')).to_have_count(8, timeout=30000)
+    paper = page.locator('[id="두-쪽-문서"]')
+    expect(paper.locator('.file-tools')).to_contain_text('2 / 2')  # 주소의 #page=2
+    expect(paper.get_by_role('button', name='다음 쪽')).to_be_disabled()
+    paper.get_by_role('button', name='이전 쪽').click()
+    expect(paper.locator('.file-tools')).to_contain_text('1 / 2')
+    expect(paper.locator('canvas')).to_have_attribute('aria-label', '두 쪽 문서 1쪽')
+    page.click('[data-theme-toggle]')
+    expect(paper.locator('.file-tools')).to_contain_text('1 / 2')  # 테마를 바꿔도 읽던 쪽에 있다
+    expect(page.locator('[id="인물-관계"] .run-out g.node')).to_have_count(4, timeout=20000)
+    ink = page.locator('[id="인물-관계"] .run-out g.node').evaluate_all("els => els.map(e => getComputedStyle(e.querySelector('text')).fill)")
+    assert ink[2] == 'rgb(31, 35, 40)' and ink[0] != ink[2]  # 칠한 도형 안의 글은 바탕에 맞춘다
+    spot = page.locator('[id="답사-지점"] .rs-map path[aria-label="출발지"]')
+    spot.evaluate('e => e.focus({ preventScroll: true })')  # 화면이 움직이는 동안에는 아래의 링크가 마우스 밑에서 빠져나간다
+    page.keyboard.press('Enter')
+    popup = page.locator('[id="답사-지점"] .leaflet-popup-content')
+    expect(popup).to_contain_text('첫날 아침')
+    assert 'styleUrl' not in popup.inner_text()
+    assert page.evaluate("Promise.all([...document.querySelectorAll('.rs-media > :first-child')].map(m => m.readyState ? m.duration : new Promise(r => m.onloadedmetadata = () => r(m.duration))))") == [
+        pytest.approx(1, abs=.2)] * 2
+    expect(page.locator('.js-run.ready')).to_have_count(8, timeout=20000)
+    page.keyboard.press('Escape')
+    for name, inside in (('PDF 파일', 'canvas'), ('소리 파일', 'audio'), ('영상 파일', 'video'), ('관계 파일', 'svg g.node'), ('길 파일', '.rs-map path[aria-label="쉼터"]')):
+        page.get_by_role('link', name=name, exact=True).hover()
+        expect(page.locator(f'.preview {inside}').first).to_be_visible(timeout=20000)
+    page.emulate_media(media='print')
+    expect(page.locator('[id="짧은-소리"] .print-only')).to_have_text('소리 파일: 소리.mp3')
+    expect(page.locator('[id="짧은-소리"] audio')).to_be_hidden()
+    expect(paper.locator('.run-light img')).to_be_visible()
+
+
+def test_models(open_page):
+    page = open_page('자료/', network=True, color_scheme='light')
+    expect(page.locator('.js-run.ready')).to_have_count(8, timeout=30000)
+    for name in ('돌기둥', '탑-모형', '단백질-나선'):
+        view = page.locator(f'[id="{name}"] .run-out .rs-3d')
+        view.scroll_into_view_if_needed()
+        before = view.screenshot()
+        view.focus()
+        for _ in range(3):
+            page.keyboard.press('ArrowRight')
+        page.wait_for_timeout(200)
+        assert view.screenshot() != before, name
+    page.click('[data-theme-toggle]')
+    expect(page.locator('.js-run.ready')).to_have_count(8)
+    # 누르기 전에는 휠이 화면을 내린다
+    page.locator('[id="탑-모형"] .run-out .rs-3d').scroll_into_view_if_needed()
+    page.locator('[id="탑-모형"] .run-out .rs-3d').hover()
+    top = page.evaluate('scrollY')
+    page.mouse.wheel(0, -200)
+    page.wait_for_function('top => scrollY < top', arg=top)
+    page.get_by_role('link', name='3D 파일', exact=True).hover()
+    expect(page.locator('.preview .rs-3d canvas')).to_be_visible(timeout=20000)
+
+
+def test_big_model_opens_on_click(open_page):
+    page = open_page('자료/', network=True)
+    expect(page.locator('.js-run.ready')).to_have_count(8, timeout=30000)
+    page.evaluate('''() => { const at = [...document.querySelectorAll('.js-run')].find(b => b.closest('#탑-모형'));
+      at.rsClear && at.rsClear(); at.querySelector('.run-out').replaceChildren(); at.classList.remove('ready'); at.dataset.wait = '7'; window.rsRenderEmbeds(); }''')
+    box = page.locator('[id="탑-모형"] .js-run')
+    expect(box.locator('.run-fallback')).to_be_visible()
+    box.get_by_role('button', name='3D로 돌려 보기 (7MB)').click()
+    expect(box).to_have_class(re.compile('ready'), timeout=20000)
+    assert box.get_by_role('button').count() == 0
+
+
 @pytest.mark.parametrize('body, expected', [('height: 100vh', 480), ('height: 900px', 916)])
 def test_frame_height(open_page, body, expected):
     page = open_page('기능/')

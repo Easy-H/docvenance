@@ -1,4 +1,4 @@
-"""펼친 파일(지도, 그래프, 악보, 구조식, 웹 페이지)을 빌드할 때 Chrome에서 열어 정적 그림으로 꺼낸다. build.py가 사이트를 다 만든 뒤 부른다.
+"""펼친 파일(지도, 그래프, 악보, 구조식, 3D 모델, PDF, 웹 페이지)을 빌드할 때 Chrome에서 열어 정적 그림으로 꺼낸다. build.py가 사이트를 다 만든 뒤 부른다.
 
 - 만든 사이트를 이 컴퓨터 안에서만 열리는 임시 서버로 띄우고 실제 페이지를 연다. 상대 경로가 배포본과 똑같이 통한다.
 - 페이지마다 밝은·어두운 테마로 한 번씩 연다.
@@ -8,7 +8,11 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import os
 import re
+import signal
+import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -22,7 +26,7 @@ MARK = '''n => {
   const out = document.querySelector(`.js-run[data-snap="${n}"] > .run-out`);
   let k = 0;
   out.querySelectorAll('*').forEach(el => {
-    if (!(el.matches('canvas, .rs-map, iframe, video, object, embed, img[src^="blob:"]') || el.shadowRoot)) return;
+    if (!(el.matches('canvas, .rs-map, .rs-3d, iframe, video, object, embed, img[src^="blob:"]') || el.shadowRoot)) return;
     if (el.parentElement.closest('[data-snap-shot]')) return;
     el.setAttribute('data-snap-shot', k++);
   });
@@ -96,10 +100,19 @@ class Server(ThreadingHTTPServer):
 
 def launch(p):
     """설치된 Chrome을 쓰고, 없으면 playwright가 내려받은 Chromium을 쓴다."""
+    args = ['--enable-unsafe-swiftshader']  # 그래픽 카드가 없는 컴퓨터(GitHub Actions)에서도 3D를 그린다
     try:
-        return p.chromium.launch(channel='chrome')
+        return p.chromium.launch(channel='chrome', args=args)
     except Exception:
-        return p.chromium.launch()
+        return p.chromium.launch(args=args)
+
+
+def give_up() -> None:
+    """Mac의 Chrome은 켜고 20초쯤 지나면 업데이터를 띄우고, Playwright는 업데이터까지 끝나야 Chrome이 닫혔다고 본다. 몇 분씩 걸리므로
+    그림을 다 꺼내고 5초가 지나면 Playwright의 도우미 프로세스를 끝낸다."""
+    found = subprocess.run(['pgrep', '-P', str(os.getpid()), '-f', 'run-driver'], capture_output=True, text=True).stdout
+    for pid in found.split():
+        os.kill(int(pid), signal.SIGKILL)
 
 
 def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
@@ -114,6 +127,8 @@ def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     origin = f'http://127.0.0.1:{server.server_port}/'
     result: dict[int, dict] = {n: {'page': page} for page, ns in pages.items() for n in ns}
+    done, timer = False, threading.Timer(5, give_up)
+    timer.daemon = True
     try:
         with sync_playwright() as p:
             try:
@@ -153,8 +168,15 @@ def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
                     hit = next((e for e in errors if src and src in (e.stack or '')), None)
                     if hit:
                         result[n]['note'] = hit.message
+            done = True
+            if sys.platform == 'darwin':
+                timer.start()
             browser.close()
+    except Exception:
+        if not done:
+            raise
     finally:
+        timer.cancel()
         server.shutdown()
         server.server_close()
     # 저자가 만든 절대 주소에 임시 서버 주소가 남지 않게 한다.

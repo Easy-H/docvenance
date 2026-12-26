@@ -61,7 +61,7 @@ jobs:
       - name: 펼친 파일의 정적 그림 준비
         # 인쇄용 정적 그림을 미리 만들 때 쓴다. 펼칠 수 있는 파일의 링크도 찾는다. Chrome은 ubuntu-latest에 들어 있고, 없을 때만 Chromium을 내려받는다.
         run: |
-          if grep -rqiE --include='*.md' -e '^[[:space:]]*(```|~~~)[[:space:]]*geojson' -e '\](\(|:[[:space:]]*)<?[^:]*\.(geojson|vl\.json|vg\.json|abc|musicxml|mxl|smi|html?)([^[:alnum:]]|$)' docs; then
+          if grep -rqiE --include='*.md' -e '^[[:space:]]*(```|~~~)[[:space:]]*geojson' -e '\](\(|:[[:space:]]*)<?[^:]*\.(geojson|topojson|kml|gpx|vl\.json|vg\.json|dot|gv|abc|musicxml|mxl|smi|stl|glb|pdb|pdf|html?)([^[:alnum:]]|$)' docs; then
             fc-list | grep -q 'Noto Sans CJK' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; }
             pip install 'playwright>=1.49,<2'
             command -v google-chrome > /dev/null || playwright install --with-deps chromium

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Style id="a"><IconStyle><scale>1.2</scale></IconStyle></Style>
+<Placemark><name>출발지</name><description><![CDATA[<b>첫날</b> 아침]]></description><styleUrl>#a</styleUrl><Point><coordinates>126.1,41.1,120</coordinates></Point></Placemark>
+<Placemark><name>길</name><LineString><coordinates>126.1,41.1 126.6,41.5 127.0,41.4</coordinates></LineString></Placemark>
+</Document></kml>

@@ -276,8 +276,8 @@ def figure_open(name: str | None, kind: str = 'fig') -> Token:
     return Token('figure_open', 'figure', 1, attrs={'class': kind, **({'id': name} if name else {})}, block=True)
 
 
-# 파일 펼치기: 문단에 저장소 안의 CSV(TSV), GeoJSON, Vega-Lite(.vl.json)와 Vega(.vg.json), 악보(ABC, MusicXML), 분자 구조(SMILES), HTML을
-# 가리키는 링크만 있으면 그 자리에 표, 지도, 그래프, 악보, 구조식, 웹 페이지로 보인다.
+# 파일 펼치기: 문단에 저장소 안의 펼칠 수 있는 파일(PREVIEWS 가운데 EMBEDS에 있는 종류)을 가리키는 링크만 있으면
+# 그 자리에 표, 지도, 그래프, 악보, 3D 모델, 영상 등으로 보인다.
 # 링크의 글이 설명이 되고 번호가 붙는다. 이름은 링크의 글로 만들며, 끝에 {#이름}을 적으면 그것을 쓴다.
 # 글과 함께 있거나 목록, 인용문 안에 있는 링크는 그대로 둔다.
 def sole_link(inline: Token) -> Token | None:
@@ -298,10 +298,15 @@ def geojson_error(text: str) -> str | None:
     return None if isinstance(data, dict) and any(k in data for k in ('features', 'geometry', 'coordinates', 'geometries')) else 'GeoJSON이 아닙니다'
 
 
-# 펼칠 수 있는 파일. 종류 → (캡션의 종류, 알림에 쓸 이름, 파일 링크의 글)
+# 펼칠 수 있는 파일. 종류 → (캡션의 종류, 알림에 쓸 이름, 파일 링크의 글). 「자료」에는 번호를 붙이지 않는다.
 EMBEDS = {'csv': ('표', '표', ''), 'map': ('그림', '지도', 'GeoJSON 내려받기'),
           'graph': ('그래프', '그래프', '그래프 파일(Vega-Lite) 내려받기'), 'page': ('그래프', '웹 페이지', '따로 열기'),
-          'score': ('그림', '악보', '악보 파일 내려받기'), 'mol': ('그림', '구조식', '구조식 파일(SMILES) 내려받기')}
+          'score': ('그림', '악보', '악보 파일 내려받기'), 'mol': ('그림', '구조식', '구조식 파일(SMILES) 내려받기'),
+          'dot': ('그림', '관계도', '그래프 파일(Graphviz) 내려받기'), 'model': ('그림', '3D 모델', '3D 파일 내려받기'),
+          'pdf': ('자료', 'PDF', 'PDF 열기'), 'audio': ('자료', '소리', '소리 파일 내려받기'), 'video': ('자료', '영상', '영상 파일 내려받기')}
+LINK_WORDS = {'.vg.json': '그래프 파일(Vega) 내려받기', '.topojson': 'TopoJSON 내려받기', '.kml': 'KML 내려받기', '.gpx': 'GPX 내려받기'}
+BIG = 50_000_000  # 이보다 큰 파일을 펼치면 알린다. 저장소와 보관한 판마다 들어간다
+WAIT = 5_000_000  # 이보다 큰 3D 모델은 읽는 사람이 단추를 눌러야 불러온다(site.js의 미리보기도 같은 값을 쓴다)
 
 
 def file_kind(path: PurePosixPath) -> str | None:
@@ -347,6 +352,39 @@ def score_error(data: bytes, path: PurePosixPath) -> str | None:
     return None if root.tag in ('score-partwise', 'score-timewise') else 'MusicXML 악보가 아닙니다'
 
 
+def xml_root(data: bytes) -> str:
+    try:
+        return ElementTree.fromstring(data).tag.rpartition('}')[2]
+    except ElementTree.ParseError as e:
+        raise ValueError(f'XML이 아닙니다: {e}') from None
+
+
+def map_error(data: bytes, path: PurePosixPath) -> str | None:
+    kind = path.suffix.lower()
+    if kind in ('.kml', '.gpx'):
+        return None if xml_root(data) == kind[1:] else f'{kind[1:].upper()}이 아닙니다'
+    text = data.decode('utf-8-sig')
+    if kind == '.geojson':
+        return geojson_error(text)
+    try:
+        spec = json.loads(text)
+    except ValueError as e:
+        return f'JSON이 아닙니다: {e}'
+    return None if isinstance(spec, dict) and spec.get('type') == 'Topology' and spec.get('objects') else 'TopoJSON이 아닙니다'
+
+
+def dot_error(text: str) -> str | None:
+    text = re.sub(r'/\*.*?\*/|//[^\n]*|^\s*#[^\n]*', ' ', text, flags=re.S | re.M)
+    return None if re.match(r'\s*(strict\s+)?(di)?graph\b[^{]*\{', text, re.I) else 'Graphviz 그래프가 아닙니다(graph나 digraph로 시작해야 합니다)'
+
+
+def model_error(data: bytes, path: PurePosixPath) -> str | None:
+    kind = path.suffix.lower()
+    good = (data[:4] == b'glTF' if kind == '.glb' else re.search(rb'^(ATOM  |HETATM)', data, re.M) if kind == '.pdb'
+            else data[:5].lower() == b'solid' or len(data) >= 84 and len(data) >= 84 + 50 * int.from_bytes(data[80:84], 'little') > 84)
+    return None if good else f'{kind[1:].upper()} 파일이 아닙니다'
+
+
 def smiles_error(text: str) -> str | None:
     lines = [line.split()[0] for line in text.splitlines() if line.strip()]
     bad = next((s for s in lines if not re.fullmatch(r'[A-Za-z0-9@+\-\[\]()=#$:/\\.%*~]+', s)), None)
@@ -365,10 +403,12 @@ def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
     if data is None:
         return None  # 없는 파일은 rewrite_links가 알린다
     try:
+        if data.startswith(b'version https://git-lfs'):
+            raise ValueError('Git LFS에 둔 파일은 받지 않습니다. 저장소에 바로 올리세요')
         if kind == 'csv':
             shown = csvtable.render(data, path.name, env['file_link'](path) if 'file_link' in env else href)
             return '표', Token('html_block', '', 0, content=shown, block=True)
-        if kind == 'map' and (why := geojson_error(data.decode('utf-8-sig'))):
+        if kind == 'map' and (why := map_error(data, path)):
             raise ValueError(why)
         if kind == 'graph':
             check_graph(data.decode('utf-8-sig'), path, env)
@@ -376,17 +416,38 @@ def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
             raise ValueError(why)
         if kind == 'mol' and (why := smiles_error(data.decode('utf-8-sig'))):
             raise ValueError(why)
-        return EMBEDS[kind][0], Token('embed', '', 0, meta={'kind': kind, 'href': href, 'line': line}, block=True)
+        if kind == 'dot' and (why := dot_error(data.decode('utf-8-sig'))):
+            raise ValueError(why)
+        if kind == 'model' and (why := model_error(data, path)):
+            raise ValueError(why)
+        if kind == 'pdf' and b'%PDF-' not in data[:1024]:
+            raise ValueError('PDF가 아닙니다')
+        if not data:
+            raise ValueError('비어 있습니다')
+        if len(data) > BIG:
+            env.get('notice', lambda _: None)(f'{env["md"]}: {line}행: {path}은(는) {len(data) // 1_000_000}MB입니다. 저장소와 보관한 판마다 들어가니 줄이는 것이 좋습니다')
+        return EMBEDS[kind][0], Token('embed', '', 0, meta={'kind': kind, 'href': href, 'line': line, 'size': len(data)}, block=True)
     except ValueError as e:
         env.get('notice', lambda _: None)(f'{env["md"]}: {line}행: {path}을(를) 펼치지 못해 링크로 둡니다: {e}')
         return None
 
 
-def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '') -> str:
-    """지도, 그래프, 악보, 구조식, 웹 페이지. 브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 빌드가 만든다(fill_snaps)."""
+def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '', size: int = 0) -> str:
+    """소리와 영상은 브라우저의 재생기로, 나머지(지도, 그래프, 악보, 구조식, 3D 모델, PDF, 웹 페이지)는 스크립트로 보인다. 브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 빌드가 만든다(fill_snaps)."""
     if 'old' in env:
         return gone(env['old']['url']) + '\n'
+    if href:
+        how = 'target="_blank" rel="noopener"' if kind in ('page', 'pdf') else 'download'
+        name = PurePosixPath(urllib.parse.unquote(href.partition('#')[0]))
+        words = next((w for end, w in LINK_WORDS.items() if name.name.lower().endswith(end)), EMBEDS[kind][2])
+        tools = f'<div class="file-tools"><a href="{html.escape(href)}" {how}>{words}</a></div>'
+    if kind in ('audio', 'video'):
+        # 종이에는 재생기 대신 파일 이름을 찍는다.
+        return (f'<div class="rs-media"><{kind} controls preload="metadata"{" playsinline" * (kind == "video")} src="{html.escape(href)}"></{kind}>'
+                f'<p class="print-only">{EMBEDS[kind][1]} 파일: {html.escape(name.name)}</p>{tools}</div>\n')
     attrs, inner = f' data-preview="{kind}"', '<div class="run-out"></div>'
+    if kind == 'model' and size > WAIT:
+        attrs += f' data-wait="{round(size / 1_000_000)}"'
     if not href:
         attrs += f' data-geojson="{html.escape(text)}"'
     if 'snaps' in env:
@@ -395,14 +456,12 @@ def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '')
         attrs += f' data-snap="{n}"'
         inner += f'<!--rs-snap:{n}--><!--/rs-snap:{n}-->'
     if href:
-        how = 'target="_blank" rel="noopener"' if kind == 'page' else 'download'
-        words = EMBEDS[kind][2].replace('Vega-Lite', 'Vega') if href.lower().endswith('.vg.json') else EMBEDS[kind][2]
-        inner += f'<div class="file-tools"><a href="{html.escape(href)}" {how}>{words}</a></div>'
+        inner += tools
     return f'<div class="js-run"{attrs}>{inner}</div>\n'
 
 
 MD.add_render_rule('embed', lambda self, tokens, idx, options, env:
-                   embed_box(env, *(tokens[idx].meta[k] for k in ('kind', 'line', 'href'))))
+                   embed_box(env, *(tokens[idx].meta[k] for k in ('kind', 'line', 'href')), size=tokens[idx].meta['size']))
 
 
 def heading_slugs(tokens: list[Token], env: dict) -> set[str]:
@@ -445,7 +504,7 @@ def _number(state):
     def add(name, kind, line, why='', caption=''):
         """이름을 등록하고 번호를 매긴다. kind가 None이면 가리킬 수 없고, why는 그 까닭이다."""
         label = None
-        if kind and numbered.get(kind, True):
+        if kind in counts and numbered.get(kind, True):
             counts[kind] += 1
             label = f'식 ({counts[kind]})' if kind == '식' else f'{kind} {counts[kind]}'
         if name in xref:
@@ -586,7 +645,9 @@ MD.add_render_rule('xref', _xref_render)
 # 글이 [그림 1](문서.md#fig-map)처럼 번호로 끝나고 번호 붙은 것을 가리키면 실제 번호로 바꾼다.
 # 다른 문서의 번호를 알아야 하므로 모든 문서를 읽은 뒤(env의 docs)에 부른다.
 PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'), '.geojson': 'map', '.html': 'page', '.htm': 'page',
-            **dict.fromkeys(('.abc', '.musicxml', '.mxl'), 'score'), '.smi': 'mol',
+            **dict.fromkeys(('.topojson', '.kml', '.gpx'), 'map'), **dict.fromkeys(('.dot', '.gv'), 'dot'),
+            **dict.fromkeys(('.abc', '.musicxml', '.mxl'), 'score'), '.smi': 'mol', **dict.fromkeys(('.stl', '.glb', '.pdb'), 'model'),
+            '.pdf': 'pdf', **dict.fromkeys(('.mp3', '.m4a', '.ogg', '.opus', '.wav', '.flac'), 'audio'), **dict.fromkeys(('.mp4', '.m4v', '.webm'), 'video'),
             **dict.fromkeys(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif'), 'image'),
             **dict.fromkeys(('.txt', '.json', '.py', '.r', '.js', '.ts', '.css', '.sh', '.sql', '.yaml', '.yml', '.toml', '.bib', '.tex', '.log', '.xml'), 'text')}
 NUMBERED = r'(?:(?:그림|그래프|표) ?\d+|식 ?\(?\d+\)?|\d+(?:\.\d+)*절)'

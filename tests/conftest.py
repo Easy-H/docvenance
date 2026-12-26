@@ -19,6 +19,10 @@ LONG = (f'# 만주 연구\n\n첫머리 𠀀𠀁 글.\n\n## 자료\n\n{FILLER * 4
         f'## 특수 & 절\n\n{FILLER}누르하치 여진족 Apple\n\n<details><summary>접은 글</summary>\n\n숨은코드말\n\n</details>\n\n## 마지막\n\n홍타이지\n')
 
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128  # 기본값 5로는 파일이 많은 페이지에서 접속이 끊긴다
+
+
 def build(docs, out, *args, repo='owner/repo', env=None):
     """(종료 코드, 표준 출력, 표준 오류)"""
     clean = {k: v for k, v in os.environ.items() if k != 'GITHUB_ACTIONS'}
@@ -74,7 +78,7 @@ def url(site):
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args):
             pass
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(site.out.parent)))
+    server = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(site.out.parent)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f'http://127.0.0.1:{server.server_port}/repo/'
     server.shutdown()

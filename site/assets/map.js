@@ -38,7 +38,7 @@ window.rsDrawMap = (function () {
   function check(list) {
     var visit = function (c) {
       if (typeof c[0] !== 'number') return c.forEach(visit);
-      if (Math.abs(c[0]) > 180 || Math.abs(c[1]) > 85) throw new Error('좌표가 범위를 벗어났습니다(경도 -180~180, 위도 -85~85, 경도가 먼저): ' + c.slice(0, 2).join(', '));
+      if (Math.abs(c[0]) > 180 || Math.abs(c[1]) > 90) throw new Error('좌표가 범위를 벗어났습니다(경도 -180~180, 위도 -90~90, 경도가 먼저): ' + c.slice(0, 2).join(', '));
     };
     list.forEach(function geometry(g) {
       if (g.type === 'Feature') { if (g.geometry) geometry(g.geometry); }

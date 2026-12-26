@@ -85,6 +85,44 @@ def test_scores_molecules_and_vega_are_opened(site):
     assert all((kept / f).exists() for f in ('files/가락.abc', 'files/노래.musicxml', 'files/약.smi', 'charts/원.vg.json', 'data/표.csv'))
 
 
+def test_media_diagrams_maps_and_models_are_opened(site):
+    page = site.page('자료')
+    for name, kind, label, link in (('인물-관계', 'dot', '그림 1', '그래프 파일(Graphviz) 내려받기'), ('가-구역', 'map', '그림 2', 'TopoJSON 내려받기'), ('답사-지점', 'map', '그림 3', 'KML 내려받기'),
+                                    ('걸은-길', 'map', '그림 4', 'GPX 내려받기'), ('돌기둥', 'model', '그림 5', '3D 파일 내려받기'), ('탑-모형', 'model', '그림 6', '3D 파일 내려받기'),
+                                    ('단백질-나선', 'model', '그림 7', '3D 파일 내려받기'), ('두-쪽-문서', 'pdf', '', 'PDF 열기')):
+        figure = section(page, f'<figure class="fig" id="{name}">', '</figure>')
+        assert f'data-preview="{kind}"' in figure and link in figure and figure.count('class="js-snap') == 2
+        assert f'{label}:</strong>' in figure if label else 'cap-n' not in figure  # 자료에는 번호를 붙이지 않는다
+        assert '<svg' in figure if kind == 'dot' else re.search(rf'_run/{kind}\d+-1-dark\.png', figure)
+    assert 'data-wait' not in page
+    for name, tag, file in (('짧은-소리', 'audio', '소리.mp3'), ('짧은-영상', 'video', '영상.mp4')):
+        figure = section(page, f'<figure class="fig" id="{name}">', '</figure>')
+        assert f'<{tag} controls preload="metadata"' in figure and f'src="../files/{file}"' in figure and 'js-run' not in figure
+    kept = next((site.out / 'v').glob('*/자료')).parent
+    assert all((kept / 'files' / f).exists() for f in ('두 쪽.pdf', '소리.mp3', '영상.mp4', '관계.dot', '걸은 길.gpx', '탑.glb')) and (kept / 'assets/map.js').exists()
+
+
+def test_big_models_wait_for_the_reader(make, tmp_path):
+    import struct
+    (tmp_path / 'docs').mkdir()
+    n = 110_000
+    (tmp_path / 'docs/a.stl').write_bytes(bytes(80) + struct.pack('<I', n) + struct.pack('<12fH', 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0) * n)
+    r = make({'README.md': '# 가\n\n[큰 것](a.stl)\n'})
+    page = (r.out / 'index.html').read_text(encoding='utf-8')
+    assert r.code == 0 and 'data-wait="6"' in page and page.count('class="js-snap') == 2, r.stdout + r.stderr
+
+
+def test_wrong_media_diagrams_maps_and_models(make):
+    bad = {'a.pdf': '글', 'b.dot': '글', 'c.topojson': '{"type": "FeatureCollection"}', 'd.kml': '<gpx/>', 'e.gpx': '<gpx>', 'f.stl': '글', 'g.glb': '글', 'h.pdb': '글',
+           'i.mp4': 'version https://git-lfs.github.com/spec/v1\n', 'j.mp3': ''}
+    r = make({'README.md': '# 가\n\n' + ''.join(f'[{f}]({f})\n\n' for f in [*bad, 'k.gv']), **bad, 'k.gv': 'graph { a -> b }'})
+    said = r.stdout + r.stderr
+    assert r.code == 0, r.stderr
+    for f in bad:
+        assert f'{f}을(를) 펼치지 못해' in said
+    assert 'Git LFS' in said and '관계도(23행)의 대기 그림을 만들지 못했습니다' in said
+
+
 def test_stills_are_the_same_every_time(site, tmp_path):
     # 다르면 본문이 그대로여도 배포할 때마다 새 판이 생긴다.
     docs = tmp_path / 'docs'
@@ -94,7 +132,8 @@ def test_stills_are_the_same_every_time(site, tmp_path):
     for name in 'ab':
         code, _, stderr = build(docs, tmp_path / name)
         assert code == 0, stderr
-        pages.append((tmp_path / name / '형식/index.html').read_text(encoding='utf-8'))
+        # PNG로 찍은 것은 색이 조금 달라질 수 있어 판을 비교할 때 뺀다(archive.py의 MAP_STILL).
+        pages.append([re.sub(r'(\.png)\?v=\w+', r'\1', (tmp_path / name / page / 'index.html').read_text(encoding='utf-8')) for page in ('형식', '자료')])
     assert pages[0] == pages[1]
 
 
@@ -321,7 +360,7 @@ def locations(out):
 def test_sitemap(site):
     found = locations(site.out)
     paths = {unquote(u.removeprefix(SITE)) for u in found}
-    assert paths == {'', '기능/', '형식/', '긴 글/', 'cases/', 'cases/건주 여진/'}  # 숨김과 보관한 판(v/)은 없다
+    assert paths == {'', '기능/', '형식/', '자료/', '긴 글/', 'cases/', 'cases/건주 여진/'}  # 숨김과 보관한 판(v/)은 없다
     assert all(u.isascii() for u in found)
     assert all(re.fullmatch(r'\d{4}-\d\d-\d\d', date) for (date,) in found.values())
 
@@ -330,7 +369,7 @@ def test_feed(site):
     root = ElementTree.parse(site.out / 'feed.xml').getroot()
     entries = root.findall(ATOM + 'entry')
     get = lambda e, name: e.findtext(ATOM + name)
-    assert {get(e, 'title') for e in entries} == {'소개', '기능', '여러 형식', '만주 연구', '사례', '건주 여진 & 부'}
+    assert {get(e, 'title') for e in entries} == {'소개', '기능', '여러 형식', '자료 파일', '만주 연구', '사례', '건주 여진 & 부'}
     assert {e.find(ATOM + 'link').get('href') for e in entries} == set(locations(site.out))
     times = [datetime.fromisoformat(get(e, 'updated').replace('Z', '+00:00')) for e in entries]
     assert times == sorted(times, reverse=True) and all(t.tzinfo for t in times)
@@ -434,7 +473,7 @@ def test_errors_are_annotated_on_github(make):
 @pytest.mark.parametrize('text, needed', [
     ('```geojson', True), ('[지도](../data/a.geojson)', True), ('[그래프](charts/a.vl.json){#a}', True),
     ('[페이지](charts/a.html)', True), ('[페이지](<charts/가 나.html>)', True), ('[페이지]: charts/a.html', True),
-    ('[악보](a.abc)', True), ('[악보](a.musicxml)', True), ('[구조](a.smi)', True), ('[그래프](a.vg.json)', True), ('[값](a.json)', False), ('[표](a.csv)', False), ('[밖](https://example.com/a.html)', False), ('```js run', False), ('a.html 파일', False)])
+    ('[악보](a.abc)', True), ('[악보](a.musicxml)', True), ('[구조](a.smi)', True), ('[그래프](a.vg.json)', True), ('[문서](a.pdf#page=2)', True), ('[관계](a.dot)', True), ('[길](a.gpx)', True), ('[모형](a.glb)', True), ('[소리](a.mp3)', False), ('[밖](https://example.com/a.pdf)', False), ('[값](a.json)', False), ('[표](a.csv)', False), ('[밖](https://example.com/a.html)', False), ('```js run', False), ('a.html 파일', False)])
 def test_workflow_installs_chrome_driver_when_needed(tmp_path, text, needed):
     # 빠지면 빌드는 성공하지만 인쇄용 정적 그림이 없다.
     flow = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')

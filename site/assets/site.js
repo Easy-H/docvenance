@@ -65,7 +65,7 @@ window.rsRenderMermaid = function () {
   });
 };
 
-// 펼친 파일(지도, 그래프, 악보, 구조식, 웹 페이지): 빌더가 만든 div.js-run(data-preview="map|graph|score|mol|page")에 옆의 링크가 가리키는 파일(지도는 data-geojson도)을 보인다.
+// 펼친 파일(지도, 그래프, 악보, 구조식, 3D 모델, PDF, 웹 페이지): 빌더가 만든 div.js-run(data-preview="map|graph|dot|score|mol|model|pdf|page")에 옆의 링크가 가리키는 파일(지도는 data-geojson도)을 보인다.
 // 테마를 바꾸면 다시 그린다. 대기 그림(.run-fallback)은 처음부터 보이고, 다 그려 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
 window.rsRenderEmbeds = (function () {
   var here = document.currentScript.src;
@@ -133,6 +133,44 @@ window.rsRenderEmbeds = (function () {
   var ABC = [['abcjs@6.7.3/dist/abcjs-basic-min.js', 'sha384-7FwdlK0Td0gOOtFTcUymgFHmpCKEObB1/99Ddjh7jBsLNTJJWVUqZ90IDtMBQtdm']];
   var OSMD = [['opensheetmusicdisplay@3.0.0/build/opensheetmusicdisplay.min.js', 'sha384-BvGELjnvuscwJK84Xwt8yzm5PQJJNINcqI9zCpdZAnNrd8L9OAJISKpw3Vtw5nf6']];
   var SMILES = [['smiles-drawer@2.4.2/dist/smiles-drawer.min.js', 'sha384-LRC4uaF5O8kDk4KFwnk94mk+AeK6RoE29vlm6X+xyfdW59ImqvrHZRWy89CgUcSs']];
+  var DOT = [['@viz-js/viz@3.32.0/dist/viz-global.js', 'sha384-jEBQYD8dVT8bgi10SyP4TCqUsQLP9ZrVF6hEsMzSnB6juQYl/LerH0Zt4xb0bbHD']];
+  var TOPO = [['topojson-client@3.1.0/dist/topojson-client.min.js', 'sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67']];
+  var KML = [['@tmcw/togeojson@7.1.4/dist/togeojson.umd.js', 'sha384-19gzTZb6yS6knptNA9h4CfAUWNJe2tycYj7DA0G4pfxBgZ/mjwAzS1BiJnnkuBft']];
+  var PDB = [['3dmol@3.0.0/build/3Dmol-min.js', 'sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R']];
+  // import로만 쓸 수 있는 라이브러리: 이름 → [주소, 해시, {코드 안에서 부르는 이름: 여기의 이름}]
+  var PDFJS = 'pdfjs-dist@6.5.438/', THREE = 'three@0.188.0/';
+  var MODULES = {
+    pdf: [PDFJS + 'legacy/build/pdf.min.mjs', 'sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe'],
+    pdfWorker: [PDFJS + 'legacy/build/pdf.worker.min.mjs', 'sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+'],
+    threeCore: [THREE + 'build/three.core.min.js', 'sha384-/G9KyhRndq5peZHkugkg7ilFZtpCWJ+pcSqJV3w6O25tUsZpFYX6tZVuEXKSKZGh'],
+    three: [THREE + 'build/three.module.min.js', 'sha384-kpr3QEh3zBB1JNRR3Gw6ivsRaHFnU6x5SBj7N0Pu3WQQp2BBy+C6pUvpRFEmHj41', { './three.core.js': 'threeCore', './three.core.min.js': 'threeCore' }],
+    orbit: [THREE + 'examples/jsm/controls/OrbitControls.js', 'sha384-SI/9FNp6Nsln63lGAFjkNogkYfVn0E6wkWnoxFT6ttNnAJIEZ3/vK3RWkRva1Pzi', { three: 'three' }],
+    room: [THREE + 'examples/jsm/environments/RoomEnvironment.js', 'sha384-vBQfaHIRdSnkUJcsOCavG/3jpvBJ67UdYmJIR/i8o2plEQWhnpJTKvj3Iz3uRKUi', { three: 'three' }],
+    stl: [THREE + 'examples/jsm/loaders/STLLoader.js', 'sha384-dL3KNNPSYMz2iyQuQHSMHkN19LA9SHb/8SIqpaglNsKwYudeUesKiy5hOasEGFQL', { three: 'three' }],
+    geometry: [THREE + 'examples/jsm/utils/BufferGeometryUtils.js', 'sha384-65p+GPQcBt/f6G9qP+LWQ5IX0YnfcR8fYP/cmA/jfQZdLl4vyNHljgic0CpKDABy', { three: 'three' }],
+    skeleton: [THREE + 'examples/jsm/utils/SkeletonUtils.js', 'sha384-Pozn8j5+YFr3ak8Pm90ayqDrGYn/DV7vVs/YIIqzJhzeJT0LQksoS1fZQ5lfsYlw', { three: 'three' }],
+    glb: [THREE + 'examples/jsm/loaders/GLTFLoader.js', 'sha384-K9NJDXbqsc0eNF4aM7pRZbnfuDCdqFY2ks2a5S1xPVR/vz4n+EPRhOF4K4+V352r',
+      { three: 'three', '../utils/BufferGeometryUtils.js': 'geometry', '../utils/SkeletonUtils.js': 'skeleton' }],
+  };
+  // import에는 무결성 해시를 적을 수 없으므로, 해시를 확인하며 받은 코드를 blob 주소로 만들어 쓴다. 안에서 부르는 다른 모듈도 그 주소로 바꾼다.
+  var blobs = {};
+  function moduleUrl(name) {
+    var m = MODULES[name], uses = Object.keys(m[2] || {});
+    return blobs[name] = blobs[name] || Promise.all([
+      fetch('https://cdn.jsdelivr.net/npm/' + m[0], { integrity: m[1] }).then(function (r) { return r.text(); }),
+      Promise.all(uses.map(function (u) { return moduleUrl(m[2][u]); })),
+    ]).then(function (got) {
+      var code = got[0].replace(/\bfrom\s*(['"])([^'"\n]+)\1/g, function (all, q, from) {
+        var at = uses.indexOf(from);
+        return at < 0 ? all : 'from "' + got[1][at] + '"';
+      });
+      return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    }).catch(function (e) { delete blobs[name]; throw e; });
+  }
+  function modules(names, what) {
+    return Promise.all(names.map(function (n) { return moduleUrl(n).then(function (u) { return import(u); }); }))
+      .catch(function (e) { console.error(e); throw new Error(what + ' 라이브러리를 불러오지 못했습니다'); });
+  }
   function library(files, name) {
     files.ready = files.ready || Promise.all(files.map(function (f) {
       return new Promise(function (done, fail) {
@@ -192,6 +230,238 @@ window.rsRenderEmbeds = (function () {
         });
       });
     });
+  };
+
+  // 지도 파일을 GeoJSON으로 읽는다. TopoJSON은 topojson-client가, KML과 GPX는 togeojson이 바꾼다.
+  window.rsGeo = function (url) {
+    var type = new URL(url).pathname.toLowerCase().split('.').pop();
+    if (type === 'topojson') {
+      return Promise.all([window.rsJson(url), library(TOPO, '지도')]).then(function (got) {
+        var all = [];
+        Object.keys(got[0].objects).forEach(function (name) {
+          var one = window.topojson.feature(got[0], got[0].objects[name]);
+          all = all.concat(one.type === 'FeatureCollection' ? one.features : [one]);
+        });
+        return { type: 'FeatureCollection', features: all };
+      });
+    }
+    if (type !== 'kml' && type !== 'gpx') return window.rsJson(url);
+    return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(KML, '지도')]).then(function (got) {
+      var data = window.toGeoJSON[type](new DOMParser().parseFromString(got[0].replace(/^\uFEFF/, ''), 'text/xml'));
+      data.features.forEach(function (f) {
+        var from = f && f.properties || {}, to = {};
+        // 모양을 정하는 값과 점마다의 시각은 도형을 눌렀을 때 보일 것이 아니다.
+        Object.keys(from).forEach(function (k) {
+          var v = from[k];
+          if (/^(style|stroke|fill|icon|label-|marker|visibility$|_gpxType$|coordinateProperties$|@)/.test(k)) return;
+          if (v && v['@type'] === 'html') v = v.value;
+          if (/^desc/.test(k) && typeof v === 'string') v = new DOMParser().parseFromString(v, 'text/html').body.textContent.trim();
+          to[k] = v;
+        });
+        if (f) f.properties = to;
+      });
+      return { type: 'FeatureCollection', features: data.features.filter(Boolean) };
+    });
+  };
+
+  // Graphviz(.dot, .gv). 색을 정하지 않은 곳(검정)은 글자색을 따르고, 색을 칠한 도형 안의 글은 바탕에 맞춰 검거나 희게 한다.
+  window.rsDot = function (url, out) {
+    var div = drawing(out);
+    div.classList.add('rs-dot');
+    return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(DOT, 'Graphviz')]).then(function (got) {
+      return window.Viz.instance().then(function (viz) {
+        var done = viz.render(got[0].replace(/^\uFEFF/, ''), { format: 'svg', graphAttributes: { bgcolor: 'transparent', fontname: 'Arial' }, nodeAttributes: { fontname: 'Arial' }, edgeAttributes: { fontname: 'Arial' } });
+        // 한글의 폭을 어림한다는 알림은 고칠 것이 없으므로 뺀다.
+        var errors = done.errors.filter(function (e) { return !/non-ASCII character/.test(e.message); });
+        var wrong = errors.filter(function (e) { return e.level === 'error'; })[0] || errors[0];
+        if (done.status !== 'success') throw new Error(wrong ? wrong.message : 'Graphviz가 그리지 못했습니다');
+        if (wrong) out.dataset.warn = wrong.message;
+        var svg = document.importNode(new DOMParser().parseFromString(done.output, 'image/svg+xml').documentElement, true);
+        div.appendChild(svg);
+        svg.style.fill = 'currentColor';
+        svg.querySelectorAll('*').forEach(function (el) {
+          ['fill', 'stroke'].forEach(function (name) { if (/^(black|#000000)$/.test(el.getAttribute(name) || '')) el.setAttribute(name, 'currentColor'); });
+          if (el.tagName === 'text') el.removeAttribute('font-family');
+        });
+        svg.querySelectorAll('g.node').forEach(function (g) {
+          var shape = [].filter.call(g.querySelectorAll('polygon, ellipse, path'), function (el) { return !/^(none|transparent|currentColor|url.*)$/.test(el.getAttribute('fill') || 'none'); })[0];
+          var c = shape && (getComputedStyle(shape).fill.match(/[\d.]+/g) || []).map(Number);
+          if (!c || c.length < 3 || c[3] === 0) return;
+          var ink = (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000 > 140 ? '#1f2328' : '#ffffff';
+          g.querySelectorAll('text').forEach(function (t) { if (!t.hasAttribute('fill') || t.getAttribute('fill') === 'currentColor') t.setAttribute('fill', ink); });
+        });
+      });
+    });
+  };
+
+  // PDF. pages가 있으면 그 안에 쪽을 넘기는 단추를 둔다. 주소 끝의 #page=3은 처음 보일 쪽이다.
+  // 브라우저의 PDF 보기는 휴대폰에서 틀 안에 나오지 않으므로 PDF.js로 그린다. 보이는 쪽에 필요한 부분만 내려받는다.
+  window.rsPdf = function (url, out, title, pages) {
+    var div = document.createElement('div'), nav = document.createElement('span'), task = null, stopped = false;
+    div.className = 'rs-pdf';
+    out.appendChild(div);
+    return Promise.all([modules(['pdf'], 'PDF'), moduleUrl('pdfWorker')]).then(function (got) {
+      var lib = got[0][0], cdn = 'https://cdn.jsdelivr.net/npm/' + PDFJS;
+      lib.GlobalWorkerOptions.workerSrc = got[1];
+      task = lib.getDocument({ url: url.split('#')[0], cMapUrl: cdn + 'cmaps/', cMapPacked: true, standardFontDataUrl: cdn + 'standard_fonts/', wasmUrl: cdn + 'wasm/',
+        disableAutoFetch: true, disableStream: true, isEvalSupported: false });
+      return task.promise;
+    }).then(function (pdf) {
+      var now = Math.min(Math.max(Number((/[#&]page=(\d+)/.exec(url) || [])[1]) || 1, 1), pdf.numPages), turn = 0;
+      function draw(n) {
+        var mine = ++turn;
+        return pdf.getPage(n).then(function (page) {
+          var canvas = document.createElement('canvas'), size = page.getViewport({ scale: 1 });
+          var view = page.getViewport({ scale: (div.clientWidth || 680) / size.width * Math.min(devicePixelRatio || 1, 2) });
+          canvas.width = Math.round(view.width); canvas.height = Math.round(view.height);
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', title + ' ' + n + '쪽');
+          return page.render({ canvas: canvas, viewport: view }).promise.then(function () {
+            if (mine !== turn || stopped) return;
+            div.replaceChildren(canvas);
+            now = n;
+            if (pages && pdf.numPages > 1) show();
+          });
+        });
+      }
+      function show() {
+        if (!nav.firstChild) {
+          [['이전', -1], ['', 0], ['다음', 1]].forEach(function (b) {
+            var el = nav.appendChild(document.createElement(b[1] ? 'button' : 'span'));
+            if (!b[1]) { el.setAttribute('aria-live', 'polite'); return; }
+            el.type = 'button'; el.textContent = b[0]; el.setAttribute('aria-label', b[0] + ' 쪽');
+            el.addEventListener('click', function () {
+              var to = now + b[1];
+              if (to >= 1 && to <= pdf.numPages) draw(to).catch(function (e) { nav.children[1].textContent = ' ' + to + '쪽을 그리지 못했습니다 '; console.error(e); });
+            });
+          });
+          pages.prepend(nav);
+        }
+        nav.children[0].disabled = now === 1;
+        nav.children[1].textContent = ' ' + now + ' / ' + pdf.numPages + ' ';
+        nav.children[2].disabled = now === pdf.numPages;
+      }
+      return draw(now);
+    }).then(function () {
+      return function () { stopped = true; nav.remove(); task.destroy(); };
+    }, function (e) {
+      if (task) task.destroy();
+      throw e && e.name === 'PasswordException' ? new Error('비밀번호가 걸린 PDF입니다') : e;
+    });
+  };
+
+  // 3D. STL과 GLB는 three.js가, 분자 구조(.pdb)는 3Dmol.js가 그린다. 끌어서 돌리고, 한 번 누른 뒤에만 휠로 키운다.
+  // 휴대폰에서 위아래로 미는 것은 화면을 내리는 데 쓴다. 바탕은 비워 두므로 테마가 바뀌어도 다시 그리지 않는다.
+  window.rsModel = function (url, out, title, height) {
+    var div = document.createElement('div'), type = new URL(url).pathname.toLowerCase().split('.').pop();
+    div.className = 'rs-3d';
+    div.style.height = height + 'px';
+    div.tabIndex = 0;
+    div.setAttribute('role', 'application');
+    div.setAttribute('aria-label', '3D 모델: ' + title);
+    div.setAttribute('aria-description', '화살표로 돌리고 +와 -로 키우거나 줄입니다');
+    out.appendChild(div);
+    var wheel = false;
+    div.addEventListener('wheel', function (e) { if (!wheel) e.stopPropagation(); }, true);
+    div.addEventListener('pointerdown', function () { wheel = true; });
+    div.addEventListener('pointerleave', function () { wheel = false; });
+    return (type === 'pdb' ? molecule() : solid()).then(function (view) {
+      div.addEventListener('keydown', function (e) {
+        var turn = { ArrowLeft: [-15, 'y'], ArrowRight: [15, 'y'], ArrowUp: [-15, 'x'], ArrowDown: [15, 'x'] }[e.key];
+        var zoom = { '+': 1.2, '=': 1.2, '-': 1 / 1.2 }[e.key];
+        if (e.ctrlKey || e.metaKey || e.altKey || !turn && !zoom) return;
+        e.preventDefault();
+        if (turn) view.turn(turn[0], turn[1]); else view.zoom(zoom);
+      });
+      var watch = new ResizeObserver(function () { if (div.clientWidth) view.resize(); });
+      watch.observe(div);
+      return function () { watch.disconnect(); view.clear(); };
+    });
+
+    function molecule() {
+      return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(PDB, '3D')]).then(function (got) {
+        var viewer = window.$3Dmol.createViewer(div, { backgroundAlpha: 0, antialias: true });
+        if (!viewer) throw new Error('이 브라우저는 3D(WebGL)를 지원하지 않습니다');
+        var model = viewer.addModel(got[0], 'pdb');
+        // 단백질과 핵산은 띠로, 나머지(약, 이온)는 막대로 보인다. 물은 뺀다.
+        var chain = model.selectedAtoms({ atom: ['CA', 'P'], hetflag: false }).length > 3;
+        viewer.setStyle({}, chain ? { cartoon: { color: 'spectrum' } } : { stick: {}, sphere: { scale: .25 } });
+        if (chain) viewer.setStyle({ hetflag: true }, { stick: {} });
+        viewer.setStyle({ resn: ['HOH', 'WAT'] }, {});
+        viewer.zoomTo();
+        if (div.clientWidth && div.clientWidth < height) viewer.zoom(div.clientWidth / height); // 높이에 맞춰 키우므로 좁은 화면에서는 줄인다
+        viewer.render();
+        return {
+          turn: function (deg, axis) { viewer.rotate(deg, axis); viewer.render(); },
+          zoom: function (by) { viewer.zoom(by); viewer.render(); },
+          resize: function () { viewer.resize(); viewer.render(); },
+          clear: function () { viewer.clear(); lose(div.querySelector('canvas')); },
+        };
+      });
+    }
+    // 화면에서 사라진 3D의 그래픽 메모리를 바로 돌려준다. 브라우저는 한 번에 열여섯 개쯤만 연다.
+    function lose(canvas) {
+      var gl = canvas && canvas.getContext('webgl2'), ext = gl && gl.getExtension('WEBGL_lose_context');
+      if (ext) ext.loseContext();
+    }
+
+    function solid() {
+      return Promise.all([fetched(url).then(function (r) { return r.arrayBuffer(); }), modules(['three', 'orbit', 'room', type], '3D')]).then(function (got) {
+        var T = got[1][0], file = got[0], Loader = got[1][3][type === 'stl' ? 'STLLoader' : 'GLTFLoader'];
+        if (type === 'stl') {
+          var shape = new Loader().parse(file);
+          shape.computeVertexNormals(); // 면의 방향을 0으로 비워 둔 파일이 많다
+          var part = new T.Mesh(shape, new T.MeshStandardMaterial({ color: '#aeb6c2', roughness: .6, metalness: .1, side: T.DoubleSide, vertexColors: !!shape.hasColors }));
+          part.rotation.x = -Math.PI / 2; // STL은 위가 z축이다
+          return [T, got[1], part];
+        }
+        return new Loader().parseAsync(file, new URL('.', url).href).then(function (g) { return [T, got[1], g.scene]; });
+      }).then(function (got) {
+        var T = got[0], renderer;
+        try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); }
+        catch (e) { throw new Error('이 브라우저는 3D(WebGL)를 지원하지 않습니다'); }
+        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+        div.appendChild(renderer.domElement);
+        var scene = new T.Scene(), room = new T.PMREMGenerator(renderer), pivot = new T.Group();
+        // 고르게 비추는 빛은 줄이고, 보는 쪽 왼쪽 위에서 비추는 빛을 더해 면을 구별하게 한다.
+        scene.environmentIntensity = .35;
+        scene.environment = room.fromScene(new got[1][2].RoomEnvironment(), .04).texture;
+        pivot.add(got[2]);
+        scene.add(pivot);
+        var ball = new T.Box3().setFromObject(pivot).getBoundingSphere(new T.Sphere()), r = ball.radius;
+        if (!(r > 0) || !isFinite(r)) { renderer.dispose(); renderer.forceContextLoss(); throw new Error('3D 파일에 보일 모양이 없습니다'); }
+        got[2].position.sub(ball.center);
+        var camera = new T.PerspectiveCamera(35, 1, r / 100, r * 100), far = 0;
+        var lamp = new T.DirectionalLight('#ffffff', 1.6);
+        lamp.position.set(-1, 1.5, 1);
+        camera.add(lamp);
+        scene.add(camera);
+        var controls = new got[1][1].OrbitControls(camera, renderer.domElement);
+        controls.enablePan = false;
+        controls.minDistance = r / 5; controls.maxDistance = r * 20;
+        var draw = function () { renderer.render(scene, camera); };
+        var resize = function () {
+          var w = div.clientWidth || 680, h = div.clientHeight || height;
+          renderer.setSize(w, h);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          // 좁은 쪽에 맞춰 전체가 보이게 물러난다. 폭이 바뀌어도 읽는 사람이 키운 정도는 지킨다.
+          var half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect)), next = r / Math.sin(half) * 1.05;
+          if (far) camera.position.multiplyScalar(next / far); else camera.position.set(.8, .5, 1).setLength(next);
+          far = next;
+          controls.update();
+          draw();
+        };
+        controls.addEventListener('change', draw);
+        resize();
+        return {
+          turn: function (deg, axis) { pivot.rotation[axis] += deg * Math.PI / 180; draw(); },
+          zoom: function (by) { camera.position.divideScalar(by); controls.update(); draw(); },
+          resize: resize,
+          clear: function () { controls.dispose(); room.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
+        };
+      });
+    }
   };
 
   // 분자 구조식(.smi). 한 줄에 분자 하나, SMILES 뒤에 빈칸을 두고 이름을 적는다.
@@ -313,18 +583,19 @@ window.rsRenderEmbeds = (function () {
   };
   // 펼친 파일: 종류 → 결과 칸에 그리고, 치우는 함수를 돌려주는 함수
   var fileOf = function (box) { return box.querySelector('.file-tools a').href; };
+  var titleOf = function (box) { var c = box.parentNode.querySelector('figcaption'); return c ? c.textContent : ''; };
   var EMBEDS = {
     map: function (box, out) {
-      return window.rsMap(box.dataset.geojson ? JSON.parse(box.dataset.geojson) : window.rsJson(fileOf(box)), out, 420)
+      return window.rsMap(box.dataset.geojson ? JSON.parse(box.dataset.geojson) : window.rsGeo(fileOf(box)), out, 420)
         .then(function (m) { return m && function () { m.remove(); }; });
     },
     graph: function (box, out) { return window.rsGraph(fileOf(box), out); },
     score: function (box, out) { return window.rsScore(fileOf(box), out); },
     mol: function (box, out) { return window.rsMol(fileOf(box), out); },
-    page: function (box, out) {
-      var caption = box.parentNode.querySelector('figcaption');
-      return window.rsPage(fileOf(box), out, caption ? caption.textContent : '');
-    },
+    dot: function (box, out) { return window.rsDot(fileOf(box), out); },
+    pdf: function (box, out) { return window.rsPdf(fileOf(box), out, titleOf(box), box.querySelector('.file-tools')); },
+    model: function (box, out) { return window.rsModel(fileOf(box), out, titleOf(box), 420); },
+    page: function (box, out) { return window.rsPage(fileOf(box), out, titleOf(box)); },
   };
 
   return function () {
@@ -333,6 +604,18 @@ window.rsRenderEmbeds = (function () {
       var fallback = box.querySelector('.run-fallback');
       var frame = out.querySelector('.rs-page');
       if (frame) { setFrameTheme(frame); return; }
+      if (out.querySelector('.rs-pdf, .rs-3d')) return; // 테마와 상관없다. 읽는 사람이 넘긴 쪽과 돌린 방향을 지킨다
+      // 큰 3D 모델은 단추를 눌러야 불러온다. 빌드가 정적 그림을 만들 때(data-snap)는 바로 그린다.
+      if (box.dataset.wait && !box.dataset.snap) {
+        var tools = box.querySelector('.file-tools');
+        if (tools.querySelector('button')) return;
+        var open = document.createElement('button');
+        open.type = 'button';
+        open.textContent = '3D로 돌려 보기 (' + box.dataset.wait + 'MB)';
+        open.addEventListener('click', function () { delete box.dataset.wait; open.remove(); window.rsRenderEmbeds(); });
+        tools.prepend(open);
+        return;
+      }
       var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 그렸으면 앞의 결과는 무시한다
       if (box.rsClear) box.rsClear();
       box.rsClear = null;
@@ -489,6 +772,7 @@ window.rsRenderEmbeds = (function () {
   // 다른 문서와 파일은 그때 받아 온다. 링크의 종류(data-preview)는 빌더가 붙인다(build.py의 resolve_links).
   // 터치 화면에서는 한 번 누르면 미리보기, 미리보기의 「본문에서 보기」나 한 번 더 누르면 그 자리로 간다. 문서 링크는 바로 그 문서로 간다.
   (function () {
+    var cleanup = null; // 미리보기에 그린 것을 치우는 함수
     var LINKS = '.markdown .footnote-ref a, .markdown a.xref, .markdown a.ref-cite, .markdown a[data-preview]';
     var pop = null, owner = null, timer = 0, touch = false;
     var waiting = null, pages = {}; // 받는 중인 링크, 받아 둔 다른 문서
@@ -509,8 +793,8 @@ window.rsRenderEmbeds = (function () {
           if (box.width) b.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
         }
       });
-      // 지도와 웹 페이지는 복사해서 쓸 수 없으므로 정적 그림을 보인다.
-      copy.querySelectorAll('.js-run:is(:has(.rs-map), [data-preview="page"]):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
+      // 지도와 웹 페이지, 3D 모델은 복사해서 쓸 수 없으므로 정적 그림을 보인다.
+      copy.querySelectorAll('.js-run:is(:has(.rs-map), [data-preview="page"], [data-preview="model"]):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
       copy.querySelectorAll('.footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
       return copy;
     }
@@ -538,6 +822,7 @@ window.rsRenderEmbeds = (function () {
       waiting = null;
       if (!pop) return;
       pop.remove();
+      if (cleanup) { cleanup(); cleanup = null; }
       owner.removeAttribute('aria-describedby');
       pop = owner = null;
     }
@@ -577,10 +862,19 @@ window.rsRenderEmbeds = (function () {
       var div = document.createElement('div');
       div.className = 'preview-embed';
       setTimeout(function () {
-        draw(div).catch(function (e) { div.replaceChildren(note('보이지 못했습니다: ' + e.message)); }).then(function () { if (div.isConnected) place(); });
+        draw(div).then(function (clear) {
+          if (typeof clear !== 'function') return;
+          if (div.isConnected) cleanup = clear; else clear();
+        }).catch(function (e) { div.replaceChildren(note('보이지 못했습니다: ' + e.message)); }).then(function () { if (div.isConnected) place(); });
         place();
       });
       return [div];
+    }
+    function player(kind, url) {
+      var el = document.createElement(kind);
+      el.controls = true; el.preload = 'metadata'; el.playsInline = true; el.src = url;
+      el.onloadedmetadata = function () { place(); };
+      return Promise.resolve([el]);
     }
     // 파일 종류(data-preview) → 주소를 받아 보일 요소들을 돌려주는 함수
     var FILES = {
@@ -610,11 +904,22 @@ window.rsRenderEmbeds = (function () {
         });
       },
       map: function (url) {
-        return window.rsJson(url).then(function (data) { return drawn(function (div) { return window.rsMap(data, div, 240); }); });
+        return window.rsGeo(url).then(function (data) { return drawn(function (div) { return window.rsMap(data, div, 240); }); });
       },
       graph: function (url) { return Promise.resolve(drawn(function (div) { return window.rsGraph(url, div); })); },
       score: function (url) { return Promise.resolve(drawn(function (div) { return window.rsScore(url, div); })); },
       mol: function (url) { return Promise.resolve(drawn(function (div) { return window.rsMol(url, div); })); },
+      dot: function (url) { return Promise.resolve(drawn(function (div) { return window.rsDot(url, div); })); },
+      pdf: function (url) { return Promise.resolve(drawn(function (div) { return window.rsPdf(url, div, 'PDF'); })); },
+      model: function (url) {
+        return fetch(url, { method: 'HEAD' }).then(function (r) {
+          var size = Number(r.headers.get('content-length'));
+          if (size > 5e6) return [note(Math.round(size / 1e6) + 'MB 파일이라 미리 보이지 않습니다.')]; // build.py의 WAIT와 같은 값
+          return drawn(function (div) { return window.rsModel(url, div, '미리보기', 240); });
+        });
+      },
+      audio: function (url) { return player('audio', url); },
+      video: function (url) { return player('video', url); },
       page: function (url) { return Promise.resolve(drawn(function (div) { return window.rsPage(url, div, '미리보기', 300); })); },
       image: function (url) {
         return new Promise(function (done, fail) {

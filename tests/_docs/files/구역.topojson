@@ -1,0 +1,1 @@
+{"type": "Topology", "objects": {"구역": {"type": "GeometryCollection", "geometries": [{"type": "Polygon", "properties": {"이름": "가 구역"}, "arcs": [[0]]}]}}, "arcs": [[[125, 41], [127, 41], [127, 43], [125, 43], [125, 41]]]}
