@@ -40,6 +40,7 @@ from string import Template
 import archive
 import bib
 import csvtable
+import feed
 import jssnap
 import paper
 import timemachine
@@ -92,6 +93,7 @@ CONFIG_KEYS = {
         'hide_commits': [],   # 보이지 않을 판(커밋 해시 앞 7자 이상, 따옴표로 감싼다)
     },
     'backlinks': True,        # false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
+    'feed': True,             # false면 바뀐 문서를 알리는 Atom 피드(feed.xml)를 만들지 않는다
     'number_sections': False,  # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
     'python_requirements': None,  # ```python run 블록이 쓰는 패키지 목록 파일(예: analysis/requirements.txt). 빌드 워크플로가 설치한다
 }
@@ -764,8 +766,8 @@ def collect(docs: Path) -> tuple[list[PurePosixPath], list[PurePosixPath]]:
     return md, other
 
 
-def last_commits(docs: Path) -> dict[str, tuple[str, str]]:
-    """파일마다 마지막으로 바뀐 커밋: {경로: (커밋 해시, 날짜)}. git 기록이 없거나 일부만 받았으면 비어 있다."""
+def last_commits(docs: Path) -> dict[str, tuple[str, str, str]]:
+    """파일마다 마지막으로 바뀐 커밋: {경로: (커밋 해시, 날짜, 시각)}. git 기록이 없거나 일부만 받았으면 비어 있다."""
     def git(*args: str) -> str:
         return subprocess.run(['git', '-C', str(docs), '-c', 'core.quotepath=off', *args],
                               capture_output=True, text=True, encoding='utf-8', check=True).stdout
@@ -774,15 +776,15 @@ def last_commits(docs: Path) -> dict[str, tuple[str, str]]:
         # 일부만 받은 기록(shallow)에서는 모든 파일이 마지막 커밋에 바뀐 것처럼 나오므로 쓰지 않는다.
         if git('rev-parse', '--is-shallow-repository').strip() != 'false':
             return {}
-        log = git('log', '--relative', '--name-only', '--format=%x01%H %cs')
+        log = git('log', '--relative', '--name-only', '--format=%x01%H %cs %cI')
     except (OSError, subprocess.CalledProcessError):
         return {}
-    out: dict[str, tuple[str, str]] = {}
+    out: dict[str, tuple[str, str, str]] = {}
     for commit in log.split('\x01')[1:]:
         head, *names = commit.splitlines()
-        sha, date = head.split()
+        sha, date, time = head.split()
         for name in filter(None, names):
-            out.setdefault(unicodedata.normalize('NFC', name), (sha, date))
+            out.setdefault(unicodedata.normalize('NFC', name), (sha, date, time))
     return out
 
 
@@ -867,7 +869,7 @@ def tex_escape(s: str) -> str:
 
 
 def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], base: str, repo: str,
-             commit: tuple[str, str] | None, doi: str = '', version: str = '') -> tuple[str, str]:
+             commit: tuple[str, str, str] | None, doi: str = '', version: str = '') -> tuple[str, str]:
     """(인용문, BibTeX). 문서는 계속 바뀌므로 지금 판을 가리키는 주소도 넣는다. 보관한 판(version)이 없으면 GitHub의 원문이다."""
     url = page_url(md, base)
     version = version or (f'https://github.com/{repo}/blob/{commit[0]}/{md.as_posix()}' if commit else '')
@@ -898,7 +900,7 @@ def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], 
     return text, '@misc{' + key + ',\n' + ',\n'.join(f'  {k} = {v}' for k, v in fields) + '\n}'
 
 
-def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str], info: dict,
+def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str, str] | None, cite: tuple[str, str], info: dict,
               history: str = '', version: tuple[str, str] = ('', '')) -> str:
     """제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보, 인쇄 버튼. version은 지금 판의 (이름, 주소)다."""
     link = lambda kind, text: (f'<a href="{html.escape(f"https://github.com/{repo}/{kind}/main/{urllib.parse.quote(md.as_posix())}")}" '
@@ -1291,6 +1293,9 @@ def main() -> int:
             warnings.append('지난 판을 보관하려면 git 저장소여야 합니다')
         else:
             vault = archive.Archive(a.archive.resolve(), out, head, base_url, {f.as_posix() for f in other})
+    # 목차에서 뺀 문서는 사이트맵과 피드에도 넣지 않는다. 문서 저장소에 같은 이름의 파일이 있으면 그것을 그대로 둔다.
+    listed = [md for md in md_list if md.as_posix() not in cfg['nav']['hide']]
+    has_feed = cfg['feed'] and any(unicodedata.normalize('NFC', md.as_posix()) in commits for md in listed)
     search, pages = [], []
     # 다른 문서의 번호를 참조할 수 있게, 모든 문서를 읽어 번호를 매긴 다음 본문을 만든다.
     plain_titles = {md: strip_tags(MD.renderInline(titles[md])).strip() for md in md_list}
@@ -1322,18 +1327,20 @@ def main() -> int:
         # 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
         commit = commits.get(unicodedata.normalize('NFC', md.as_posix()))
         info = paper.read(cfg, front[md][0], md.as_posix() if front[md][0] else 'configure.yaml', warnings.append)
-        pages.append({'md': md, 'page': page.as_posix(), 'title': plain_title, 'commit': commit, 'info': info,
+        full_url = urllib.parse.quote(page_url(md, base_url), safe=':/')
+        summary = description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib', 'docs', 'md')} | {'xref': {}})
+        pages.append({'url': full_url, 'summary': summary, 'authors': [x['name'].strip('{}') for x in info['authors']], 'md': md, 'page': page.as_posix(), 'title': plain_title, 'commit': commit, 'info': info,
                       'extra': data_files(md, sources[md])})
         cut = body.index('</h1>') + len('</h1>\n') if body.startswith('<h1') else 0
         root = '../' * (0 if str(page) == '.' else len(page.parts)) or './'
+        feed_link = f'<p class="feed-link"><a href="{root}feed.xml">Atom 피드</a></p>' if has_feed else ''
         dest = out / page / 'index.html'
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(template.substitute(
             title=html.escape(titles[md]),
             site_name=html.escape(site_name),
-            link_preview=link_preview(plain_title, site_name, description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib', 'docs', 'md')} | {'xref': {}}),
-                                      urllib.parse.quote(page_url(md, base_url), safe=':/'))
-            + paper.head(info, plain_title, urllib.parse.quote(page_url(md, base_url), safe=':/'), commit[1] if commit else None),
+            link_preview=link_preview(plain_title, site_name, summary, full_url) + paper.head(info, plain_title, full_url, commit[1] if commit else None)
+            + (f'\n<link rel="alternate" type="application/atom+xml" title="{html.escape(site_name)}" href="{root}feed.xml">' if has_feed else ''),
             root=root,
             nav=nav_html(tree, md),
             toc=toc_html(toc),
@@ -1346,7 +1353,7 @@ def main() -> int:
             theme_style=theme_style(theme),
             default_theme=theme['default'] if theme['default'] in ('light', 'dark') else '',
             html_class='' if theme['animation'] else ' no-motion',
-            footer=f'<footer class="site-footer">{footer}</footer>',
+            footer=f'<footer class="site-footer">{footer}{feed_link}</footer>',
             math_css=MATH_CSS if has_math else '',
             math_js=(MATH_JS if has_math else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
             + (RUN_STYLE if any('class="run-code"' in bodies[p] for p in {md} | doc_refs) else '') + (JS_RUN_START if 'class="js-run"' in body else ''),
@@ -1408,6 +1415,12 @@ def main() -> int:
     if vault and (size := vault.publish()) > 700_000_000:
         notices.append(f'보관한 판이 {size // 1_000_000}MB입니다. GitHub Pages 사이트는 1GB까지입니다')
     (out / 'assets' / 'search.json').write_text(json.dumps([search_entry(*s, snaps) for s in search], ensure_ascii=False), encoding='utf-8')
+    shown = [p for p in pages if p['md'] in listed]
+    if PurePosixPath('sitemap.xml') not in files:
+        (out / 'sitemap.xml').write_text(feed.sitemap(shown), encoding='utf-8')
+    if has_feed and PurePosixPath('feed.xml') not in files:
+        text = feed.atom([p for p in shown if p['commit']], site_name, urllib.parse.quote(base_url, safe=':/'), a.repo.split('/')[0])
+        (out / 'feed.xml').write_text(text, encoding='utf-8')
     (out / '.nojekyll').write_text('')
     for w in notices:
         # GitHub Actions에서는 실행 요약에 경고로 보인다.

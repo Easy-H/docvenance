@@ -2,6 +2,9 @@
 import json
 import re
 import shutil
+from datetime import datetime
+from urllib.parse import unquote
+from xml.etree import ElementTree
 
 import pytest
 from conftest import ROOT, build, commit, versions
@@ -73,6 +76,62 @@ def test_search_index_keeps_old_keys(site):
     # 보관한 지난 판의 site.js가 지금 색인을 읽는다.
     for d in json.loads((site.out / 'assets/search.json').read_text(encoding='utf-8')):
         assert isinstance(d['u'], str) and isinstance(d['t'], str) and isinstance(d['x'], str)
+
+
+# ---------------------------------------------------------------- 사이트맵과 피드
+
+SITE = 'https://owner.github.io/repo/'
+ATOM = '{http://www.w3.org/2005/Atom}'
+
+
+def locations(out):
+    urls = ElementTree.parse(out / 'sitemap.xml').getroot()
+    return {u[0].text: [x.text for x in u[1:]] for u in urls}
+
+
+def test_sitemap(site):
+    found = locations(site.out)
+    paths = {unquote(u.removeprefix(SITE)) for u in found}
+    assert paths == {'', '기능/', '긴 글/', 'cases/', 'cases/건주 여진/'}  # 숨김과 보관한 판(v/)은 없다
+    assert all(u.isascii() for u in found)
+    assert all(re.fullmatch(r'\d{4}-\d\d-\d\d', date) for (date,) in found.values())
+
+
+def test_feed(site):
+    root = ElementTree.parse(site.out / 'feed.xml').getroot()
+    entries = root.findall(ATOM + 'entry')
+    get = lambda e, name: e.findtext(ATOM + name)
+    assert {get(e, 'title') for e in entries} == {'소개', '기능', '만주 연구', '사례', '건주 여진 & 부'}
+    assert {e.find(ATOM + 'link').get('href') for e in entries} == set(locations(site.out))
+    times = [datetime.fromisoformat(get(e, 'updated').replace('Z', '+00:00')) for e in entries]
+    assert times == sorted(times, reverse=True) and all(t.tzinfo for t in times)
+    assert get(root, 'updated') == get(entries[0], 'updated')
+    ids = [get(e, 'id') for e in entries]
+    assert len(set(ids)) == len(ids) and all(re.match(r'tag:owner\.github\.io,\d{4}-\d\d-\d\d:/repo/', i) for i in ids)
+    assert entries[0].find(f'{ATOM}author/{ATOM}name').text == '홍길동'
+
+
+def test_feed_is_linked_from_every_page(site):
+    for page in [p for p in site.out.rglob('index.html')]:
+        links = re.findall(r'href="([^"]*feed\.xml)"', page.read_text(encoding='utf-8'))
+        assert len(links) == 2 and {(page.parent / x).resolve() for x in links} == {(site.out / 'feed.xml').resolve()}, page
+
+
+def test_no_feed_without_history_or_when_turned_off(make, tmp_path):
+    r = make({'README.md': '# 가\n'})
+    assert not (r.out / 'feed.xml').exists() and 'feed.xml' not in (r.out / 'index.html').read_text(encoding='utf-8')
+    assert locations(r.out) == {SITE: []}
+    commit(r.docs, '첫 판')
+    assert (make({}).out / 'feed.xml').exists()
+    assert not (make({'configure.yaml': 'feed: false\n'}).out / 'feed.xml').exists()
+
+
+def test_own_files_are_kept_and_odd_text_is_valid_xml(make):
+    r = make({'README.md': '# A & B < C\n\n글\x0b "따옴표" 끝\n', 'sitemap.xml': '<내것/>'})
+    commit(r.docs, '첫 판')
+    r = make({})
+    assert (r.out / 'sitemap.xml').read_text(encoding='utf-8') == '<내것/>'
+    assert ElementTree.parse(r.out / 'feed.xml').getroot().findtext(f'{ATOM}entry/{ATOM}title') == 'A & B < C'
 
 
 # ---------------------------------------------------------------- 판 보관

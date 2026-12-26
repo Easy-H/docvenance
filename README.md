@@ -22,6 +22,7 @@ tests/                       빌더 테스트
 | [설정(configure.yaml)](docs/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, 목차 순서 |
 | [PR 검증](docs/pull-request.md) | 합치기 전에 배포 없이 빌드를 확인하고 미리보기 받기 |
 | [검색](docs/search.md) | 절 단위 검색, 찾은 말 칠하기, 키보드 조작 |
+| [사이트맵과 피드](docs/feed.md) | `sitemap.xml`, 바뀐 문서를 알리는 Atom 피드 |
 
 ### 글쓰기
 
