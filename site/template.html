@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title · $site_name</title>
+<link rel="stylesheet" href="${root}assets/style.css">
+<script>
+  // 깜빡임 없이 저장된 테마를 먼저 적용한다.
+  (function () { var t = localStorage.getItem('rs-theme'); if (t) document.documentElement.dataset.theme = t; })();
+</script>
+</head>
+<body data-root="$root" data-repo="$repo" data-endpoint="$endpoint" data-doc="$doc_path">
+<header class="topbar">
+  <button class="icon-btn nav-toggle" type="button" aria-label="목차 열기" data-nav-toggle>☰</button>
+  <a class="site-name" href="$root">$site_name</a>
+  <div class="search">
+    <input type="search" placeholder="검색" aria-label="검색" data-search>
+    <ul class="search-results" hidden data-search-results></ul>
+  </div>
+  <button class="icon-btn" type="button" aria-label="밝게/어둡게" title="밝게/어둡게" data-theme-toggle>◐</button>
+  <a class="icon-btn gh-link" href="$repo_url" target="_blank" rel="noopener" title="GitHub 저장소">GitHub</a>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="문서 목록">$nav</nav>
+  <main class="content">
+    <article class="markdown">
+      <div class="page-actions"><a href="$source_url" target="_blank" rel="noopener">원문 보기</a></div>
+$content
+    </article>
+  </main>
+  <aside class="toc" aria-label="이 문서의 목차">$toc</aside>
+</div>
+
+<button class="fb-open" type="button" title="이 문서에 지적하기" aria-label="이 문서에 지적하기" data-fb-open>!<span class="fb-count" hidden data-fb-count></span></button>
+
+<dialog class="fb" data-fb>
+  <div class="fb-head">
+    <strong>이 문서에 지적하기</strong>
+    <button class="icon-btn" type="button" aria-label="닫기" data-fb-close>✕</button>
+  </div>
+  <section class="fb-issues" data-fb-issues hidden>
+    <p class="fb-sub">이 문서에 들어온 지적</p>
+    <ul data-fb-list></ul>
+  </section>
+  <form data-fb-form>
+    <p class="note">보내 주신 내용은 이 저장소의 <strong>공개 GitHub 이슈</strong>로 올라갑니다. 로그인은 필요 없습니다.</p>
+    <label><span>지적 내용 <span class="req">(필수)</span></span>
+      <textarea name="body" rows="5" maxlength="10000" required></textarea>
+    </label>
+    <label><span>근거 자료 <span class="opt">(선택: 사료, 논문, 쪽수 등)</span></span>
+      <textarea name="evidence" rows="3" maxlength="5000"></textarea>
+    </label>
+    <label class="check"><input type="checkbox" name="consent"> 연락처를 공개 이슈에 함께 올리는 데 동의합니다</label>
+    <label hidden data-fb-contact><span>연락처 <span class="opt">(이메일 등, 공개됩니다)</span></span>
+      <input type="text" name="contact" maxlength="200" autocomplete="email">
+    </label>
+    <p class="note" data-fb-no-contact>동의하지 않으면 연락처는 받지 않습니다.</p>
+    <div class="hp" aria-hidden="true"><label>웹사이트 <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <button class="primary" type="submit">보내기</button>
+    <p class="status" role="status" data-fb-status></p>
+  </form>
+  <p class="note" data-fb-closed hidden>지적하기 접수처를 준비하고 있습니다.</p>
+</dialog>
+
+<script src="${root}assets/site.js"></script>
+</body>
+</html>

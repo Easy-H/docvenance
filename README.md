@@ -4,7 +4,7 @@
 
 ```
 .github/workflows/build.yml  재사용 워크플로. 연구 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
-site/                        MkDocs Material 빌더. 목차 자동 생성, 페이지마다 「이 문서에 지적하기」 폼
+site/                        사이트 빌더(build.py, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 지적하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 ```
 
@@ -51,6 +51,13 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 
 목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.py`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
 
+## 사이트 빌더
+
+- 사이트 생성기(MkDocs 등)를 쓰지 않고 `site/build.py`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it-py` 하나다(`site/requirements.txt`).
+- `markdown-it-py`는 GitHub과 같은 CommonMark 기준이라 2칸 들여쓴 하위 목록, 표, `\~`가 저장소 화면과 같게 나온다.
+- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 지적하기)은 `site/assets/site.js`에 있다.
+- 지적하기 모달은 저장소의 「지적」 이슈를 GitHub API로 읽어, 이 문서에 들어온 지적을 보여 주고 버튼에 건수를 표시한다. 이슈 본문의 `<!-- doc: 경로 -->`(접수처가 넣는다)나 페이지 주소로 문서를 구분한다. 방문자마다 GitHub API를 시간당 60번까지 부를 수 있어 목록은 5분 동안 브라우저에 저장해 둔다.
+
 ## 처음 설정
 
 1. **research-site 공개**: 연구 저장소의 워크플로가 이 저장소를 내려받으므로 공개 저장소여야 한다. 비밀 값은 들어 있지 않다.
@@ -71,7 +78,8 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 ```sh
 # 사이트
 pip install -r site/requirements.txt
-python site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion --serve
+python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion
+python3 -m http.server -d _build/site   # http://localhost:8000
 
 # 접수처(이슈를 만들지 않고 만들 내용을 응답으로 돌려준다)
 cd relay

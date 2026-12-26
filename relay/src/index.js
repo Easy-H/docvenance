@@ -8,7 +8,9 @@
 // 요청 수 제한: wrangler.toml의 PER_IP(IP별), GLOBAL(전체) 바인딩
 
 const LABEL = '지적';
-const LIMITS = { title: 200, body: 10000, evidence: 5000, contact: 200, url: 500, request: 64 * 1024 };
+const LIMITS = { title: 200, body: 10000, evidence: 5000, contact: 200, url: 500, doc: 300, request: 64 * 1024 };
+// 사이트가 이 문서의 지적만 골라 보여 줄 수 있도록 이슈 본문에 원본 문서 경로를 숨겨 둔다.
+const DOC_PATH = /^[^<>\n]+\.md$/;
 
 const repos = (env) => String(env.ALLOWED_REPOS || '').split(',').map((s) => s.trim()).filter(Boolean);
 const origin = (env) => String(env.ALLOWED_ORIGIN || '').replace(/\/+$/, '');
@@ -44,6 +46,8 @@ export function buildIssue(input) {
     parts.push('', '### 연락처', '', `\`${contact}\` (제출자가 공개에 동의함)`);
   }
   parts.push('', '---', '', '_문서 사이트의 지적하기 폼으로 접수됨_');
+  const doc = String(input.doc_path || '');
+  if (doc && doc.length <= LIMITS.doc && DOC_PATH.test(doc) && !doc.includes('--')) parts.push('', `<!-- doc: ${doc} -->`);
   return { title: `[지적] ${title}`, body: parts.join('\n'), labels: [LABEL] };
 }
 

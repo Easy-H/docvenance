@@ -1,0 +1,221 @@
+// 문서 사이트의 화면 동작: 테마, 목차 열기, 검색, 지적하기 모달과 이 문서에 들어온 지적 목록.
+(function () {
+  var body = document.body;
+  var ROOT = body.dataset.root;
+  var REPO = body.dataset.repo;
+  var ENDPOINT = body.dataset.endpoint;
+  var DOC = body.dataset.doc;
+  var $ = function (sel, el) { return (el || document).querySelector(sel); };
+
+  // ------------------------------------------------------------ 테마
+  $('[data-theme-toggle]').addEventListener('click', function () {
+    var root = document.documentElement;
+    var dark = root.dataset.theme
+      ? root.dataset.theme === 'dark'
+      : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    localStorage.setItem('rs-theme', root.dataset.theme);
+  });
+
+  // ------------------------------------------------------------ 좁은 화면의 목차
+  $('[data-nav-toggle]').addEventListener('click', function () {
+    body.classList.toggle('nav-open');
+  });
+
+  // ------------------------------------------------------------ 검색
+  var input = $('[data-search]');
+  var results = $('[data-search-results]');
+  var index = null;
+
+  function loadIndex() {
+    if (index) return Promise.resolve(index);
+    return fetch(ROOT + 'assets/search.json').then(function (r) { return r.json(); }).then(function (d) { return (index = d); });
+  }
+
+  function snippet(text, q) {
+    var i = text.toLowerCase().indexOf(q);
+    if (i < 0) return text.slice(0, 80);
+    var s = Math.max(0, i - 30);
+    return (s ? '…' : '') + text.slice(s, i + q.length + 50) + '…';
+  }
+
+  function show(items, q) {
+    results.innerHTML = '';
+    if (!q) { results.hidden = true; return; }
+    if (!items.length) {
+      var li = document.createElement('li');
+      li.className = 'empty'; li.textContent = '찾은 문서가 없습니다.';
+      results.append(li);
+    }
+    items.slice(0, 12).forEach(function (d) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.href = ROOT + d.u;
+      var t = document.createElement('strong'); t.textContent = d.t;
+      var p = document.createElement('span'); p.textContent = snippet(d.x, q);
+      a.append(t, p); li.append(a); results.append(li);
+    });
+    results.hidden = false;
+  }
+
+  input.addEventListener('input', function () {
+    var q = input.value.trim().toLowerCase();
+    loadIndex().then(function (docs) {
+      var terms = q.split(/\s+/).filter(Boolean);
+      var hits = docs.map(function (d) {
+        var hay = (d.t + ' ' + d.x).toLowerCase();
+        if (!terms.every(function (t) { return hay.indexOf(t) >= 0; })) return null;
+        var score = terms.reduce(function (s, t) { return s + (d.t.toLowerCase().indexOf(t) >= 0 ? 10 : 0) + hay.split(t).length - 1; }, 0);
+        return { d: d, s: score };
+      }).filter(Boolean).sort(function (a, b) { return b.s - a.s; }).map(function (h) { return h.d; });
+      show(hits, terms[0] || '');
+    });
+  });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { input.value = ''; show([], ''); }
+    if (e.key === 'Enter') { var a = $('a', results); if (a) location.href = a.href; }
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.search')) results.hidden = true;
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+      e.preventDefault(); input.focus();
+    }
+  });
+
+  // ------------------------------------------------------------ 지적하기
+  var dialog = $('[data-fb]');
+  var form = $('[data-fb-form]');
+  var countBadge = $('[data-fb-count]');
+  var issuesBox = $('[data-fb-issues]');
+  var list = $('[data-fb-list]');
+  var CACHE_KEY = 'rs-issues:' + REPO;
+  var CACHE_MS = 5 * 60 * 1000;
+
+  if (!ENDPOINT) {
+    form.hidden = true;
+    $('[data-fb-closed]').hidden = false;
+  }
+
+  $('[data-fb-open]').addEventListener('click', function () {
+    dialog.showModal();
+    if (!form.hidden) form.elements.body.focus();
+  });
+  $('[data-fb-close]').addEventListener('click', function () { dialog.close(); });
+  dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+
+  // 이 문서에 들어온 지적: 공개 저장소의 「지적」 이슈를 읽어 이 문서 것만 고른다.
+  function pageUrls() {
+    var here = location.origin + location.pathname;
+    var decoded = here;
+    try { decoded = decodeURI(here); } catch (e) { /* 그대로 */ }
+    return [here, decoded];
+  }
+
+  function belongsHere(issue) {
+    var text = issue.body || '';
+    if (text.indexOf('<!-- doc: ' + DOC + ' -->') >= 0) return true;
+    var decodedText = text;
+    try { decodedText = decodeURI(text); } catch (e) { /* 그대로 */ }
+    return pageUrls().some(function (u) {
+      return text.indexOf('(' + u + ')') >= 0 || decodedText.indexOf('(' + u + ')') >= 0;
+    });
+  }
+
+  function fetchIssues() {
+    try {
+      var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+      if (c && Date.now() - c.at < CACHE_MS) return Promise.resolve(c.issues);
+    } catch (e) { /* 캐시 무시 */ }
+    var url = 'https://api.github.com/repos/' + REPO + '/issues?labels=' + encodeURIComponent('지적') + '&state=all&per_page=100';
+    return fetch(url, { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (all) {
+        var issues = all.filter(function (i) { return !i.pull_request; }).map(function (i) {
+          return { n: i.number, t: i.title, s: i.state, u: i.html_url, d: i.created_at, b: i.body };
+        });
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), issues: issues })); } catch (e) { /* 무시 */ }
+        return issues;
+      });
+  }
+
+  function renderIssues() {
+    fetchIssues().then(function (issues) {
+      var mine = issues.filter(function (i) { return belongsHere({ body: i.b }); });
+      list.innerHTML = '';
+      countBadge.hidden = mine.length === 0;
+      countBadge.textContent = mine.length;
+      issuesBox.hidden = mine.length === 0;
+      mine.forEach(function (i) {
+        var li = document.createElement('li');
+        var state = document.createElement('span');
+        state.className = 'state ' + i.s;
+        state.textContent = i.s === 'open' ? '열림' : '닫힘';
+        var a = document.createElement('a');
+        a.href = i.u; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = i.t.replace(/^\[지적\]\s*/, '') + ' #' + i.n;
+        var date = document.createElement('time');
+        date.textContent = i.d.slice(0, 10);
+        li.append(state, a, date);
+        list.append(li);
+      });
+    }).catch(function () { /* 목록을 못 읽어도 폼은 그대로 쓴다 */ });
+  }
+  renderIssues();
+
+  var consent = form.elements.consent;
+  var contactBox = $('[data-fb-contact]');
+  var noContact = $('[data-fb-no-contact]');
+  var status = $('[data-fb-status]');
+  var submit = $('button[type=submit]', form);
+
+  consent.addEventListener('change', function () {
+    contactBox.hidden = !consent.checked;
+    noContact.hidden = consent.checked;
+    if (!consent.checked) form.elements.contact.value = '';
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var payload = {
+      repo: REPO,
+      doc_path: DOC,
+      page_url: location.origin + location.pathname,
+      page_title: document.title.split(' · ')[0],
+      body: form.elements.body.value,
+      evidence: form.elements.evidence.value,
+      consent: consent.checked,
+      contact: consent.checked ? form.elements.contact.value : '',
+      website: form.elements.website.value
+    };
+    submit.disabled = true;
+    status.textContent = '보내는 중…';
+    fetch(ENDPOINT + '/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      if (!r.ok) {
+        status.textContent = r.data.error || '접수하지 못했습니다. 잠시 뒤에 다시 보내 주세요.';
+        return;
+      }
+      form.reset();
+      contactBox.hidden = true; noContact.hidden = false;
+      status.textContent = '접수되었습니다. 고맙습니다. ';
+      if (r.data.url) {
+        var a = document.createElement('a');
+        a.href = r.data.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '등록된 이슈 보기';
+        status.append(a);
+      }
+      sessionStorage.removeItem(CACHE_KEY);
+      setTimeout(renderIssues, 1500);
+    }).catch(function () {
+      status.textContent = '접수처에 연결하지 못했습니다. 잠시 뒤에 다시 보내 주세요.';
+    }).finally(function () {
+      submit.disabled = false;
+    });
+  });
+})();
