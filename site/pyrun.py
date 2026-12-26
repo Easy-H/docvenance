@@ -1,16 +1,19 @@
 """```python run 블록을 실행하는 별도 프로세스. build.py가 문서마다, 테마(light, dark)마다 한 번씩 부른다.
 
 입력(JSON 파일): {"blocks": [코드...], "cwd": 문서가 있는 폴더, "theme": "light"|"dark", "out": 그림 폴더, "prefix": 파일 이름 앞부분}
-출력(표준 출력 JSON): 블록마다 결과 목록 [{"type": "text"|"html"|"img", ...}] 와, 오류가 난 블록의 번호와 traceback
+출력(표준 출력 JSON): 블록마다 결과 목록 [{"type": "text"|"html"|"img", ...}] 와, 오류가 난 블록의 번호와 traceback, export한 이름 → 파일
 
 - 블록은 문서 순서대로 같은 이름공간에서 실행한다(앞 블록의 변수를 뒤 블록이 쓴다). 작업 폴더는 문서가 있는 폴더다.
 - print 출력은 글로, display(값)은 표(DataFrame)나 글로, 그림(matplotlib)은 plt.show() 자리나 블록 끝에서 SVG로 남긴다.
+- export(이름, 값)은 값을 JSON으로 저장한다. js run 블록이 load(이름)으로 읽는다. 난수를 써도 밝은 그림과 데이터가 맞게 light에서만 저장한다.
 - 그림은 테마 색(글자, 격자, 계열 8색)을 미리 맞춰 두고 배경은 투명하게 저장한다."""
 import contextlib
 import html
 import io
 import json
+import math
 import os
+import re
 import sys
 import traceback
 
@@ -45,6 +48,41 @@ def style(theme: str) -> dict:
         'figure.facecolor': 'none', 'axes.facecolor': 'none', 'savefig.transparent': True,
         'figure.figsize': (7, 4), 'figure.dpi': 100, 'savefig.bbox': 'tight',
     }
+
+
+def flat(frame):
+    """이름 붙은 인덱스(groupby 결과 등)는 열로 펴서 머리글이 한 줄이 되게 한다."""
+    plain = type(frame.index).__name__ == 'RangeIndex' and frame.index.name is None
+    return frame if plain else frame.reset_index()
+
+
+def to_plain(v):
+    """export한 값을 JSON에 담을 수 있는 값으로 바꾼다. 빈 값(NaN, NaT)과 무한대는 JSON에 없으므로 null로 둔다."""
+    if v is None or isinstance(v, (bool, str)):
+        return v
+    if type(v).__name__ in ('NaTType', 'NAType'):
+        return None
+    if isinstance(v, float):
+        return float(v) if math.isfinite(v) else None
+    if isinstance(v, int):
+        return int(v)
+    if isinstance(v, dict):
+        return {str(k): to_plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [to_plain(x) for x in v]
+    if hasattr(v, 'to_frame') and hasattr(v, 'index') and not hasattr(v, 'columns'):  # Series
+        v = v.to_frame()
+    if hasattr(v, 'to_html') and hasattr(v, 'columns'):  # DataFrame → 행마다 객체 하나
+        frame = flat(v)
+        cols = [str(c) for c in frame.columns]
+        if len(set(cols)) != len(cols):
+            raise ValueError(f'export: 이름이 같은 열이 있습니다: {cols}')
+        return [dict(zip(cols, map(to_plain, row))) for row in frame.itertuples(index=False, name=None)]
+    if hasattr(v, 'dtype') and hasattr(v, 'tolist'):  # numpy
+        return to_plain((v.astype('datetime64[us]') if v.dtype.kind == 'M' else v).tolist())
+    if hasattr(v, 'isoformat'):  # 날짜와 시각
+        return v.isoformat()
+    raise TypeError(f'export: {type(v).__name__} 값은 내보낼 수 없습니다')
 
 
 def main() -> None:
@@ -82,15 +120,25 @@ def main() -> None:
             elif hasattr(v, 'to_frame') and not hasattr(v, 'columns'):
                 display(v.to_frame())
             elif hasattr(v, 'to_html') and hasattr(v, 'columns'):
-                # 이름 붙은 인덱스(groupby 결과 등)는 열로 펴서 머리글이 한 줄이 되게 한다.
-                plain = type(v.index).__name__ == 'RangeIndex' and v.index.name is None
-                frame = v if plain else v.reset_index()
-                current.append({'type': 'html', 'html': frame.to_html(border=0, classes='run-table', na_rep='', index=False)})
+                current.append({'type': 'html', 'html': flat(v).to_html(border=0, classes='run-table', na_rep='', index=False)})
             else:
                 current.append({'type': 'text', 'text': str(v) + '\n'})
 
+    exports: dict[str, str] = {}
+
+    def export(name, value):
+        if not isinstance(name, str) or not re.fullmatch(r'[\w-]+', name):
+            raise ValueError(f'export: 이름에는 글자, 숫자, _, -만 쓸 수 있습니다: {name!r}')
+        if name in exports:
+            raise ValueError(f'export: 이 문서에서 이미 쓴 이름입니다: {name}')
+        exports[name] = f'{name}.json'
+        data = json.dumps(to_plain(value), ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+        if job['theme'] == 'light':
+            with open(os.path.join(job['out'], exports[name]), 'w', encoding='utf-8') as f:
+                f.write(data)
+
     plt.show = lambda *a, **k: save_figures()
-    ns = {'__name__': '__main__', 'display': display}
+    ns = {'__name__': '__main__', 'display': display, 'export': export}
     error = None
     for i, code in enumerate(job['blocks']):
         current = []
@@ -107,7 +155,7 @@ def main() -> None:
             break
         results.append(current)
     plt.close('all')
-    json.dump({'results': results, 'error': error}, sys.__stdout__, ensure_ascii=False)
+    json.dump({'results': results, 'error': error, 'exports': exports}, sys.__stdout__, ensure_ascii=False)
 
 
 if __name__ == '__main__':

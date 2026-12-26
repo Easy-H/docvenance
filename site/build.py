@@ -26,6 +26,7 @@ import html
 import json
 import posixpath
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -96,15 +97,14 @@ _fence = MD.renderer.rules['fence']
 def _math_fence(self, tokens, idx, options, env):
     token = tokens[idx]
     lang = token.info.strip().lower()
+    run, opts, _ = run_info(token.info)
     if lang == 'math':
         return f'<div class="math block">\n{html.escape(token.content)}</div>\n'
-    if lang == 'python run':
+    if run == 'python':
         # 빌드할 때 미리 실행한 결과(run_python)를 넣는다.
         return env.get('py', {}).get(token.map[0], '')
-    if lang == 'js run':
-        # 브라우저에서 실행한다(site.js의 rsJsRun). base는 이 문서가 있는 폴더의 주소로, csv() 같은 상대 경로의 기준이다.
-        return (f'<div class="js-run" data-base="{html.escape(env.get("base", "./"))}" data-code="{html.escape(token.content)}">'
-                '<div class="run-out"></div></div>\n' + run_code(token.content, 'js'))
+    if run == 'js':
+        return js_box(token.content, opts, env)
     if lang == 'mermaid':
         # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
         return f'<pre class="mermaid">{html.escape(token.content)}</pre>\n'
@@ -163,11 +163,75 @@ RUN_STYLE = '''<style>
   :root:not([data-theme="light"]) .run-light { display: none; }
   :root:not([data-theme="light"]) .run-dark { display: block; }
 }
+.py-run:empty { margin: 0; }
+.run-caption { margin-top: .5rem; color: var(--fg-soft); font-size: .85rem; text-align: center; }
+/* 대체 그림이 있으면 실행이 끝날 때까지(또는 실패하면 계속) 그 그림을 보인다. 그동안 결과 칸은 폭을 잴 수 있게 높이만 없앤다 */
+.js-run.ready > .run-fallback { display: none; }
+.js-run:not(.ready):has(> .run-fallback) > .run-out { height: 0; overflow: hidden; visibility: hidden; }
+.run-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
 .run-text { margin: .5rem 0; font-size: .85rem; }
 .run-error { margin: .5rem 0; padding: .75rem 1rem; border: 1px solid #dc3c3d; border-radius: .5rem; font-size: .85rem; white-space: pre-wrap; }
 .run-code { margin: 0 0 1rem; font-size: .85rem; }
 .run-code summary { color: var(--fg-soft); cursor: pointer; }
 </style>'''
+
+
+RUN_OPTIONS = {'python': {'id', 'caption'}, 'js': {'id', 'caption', 'fallback'}}
+
+
+def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
+    """코드 블록 머리글(python run id=… caption="…")을 (언어, 옵션, 잘못된 점)으로 읽는다. 실행 블록이 아니면 언어가 None이다."""
+    m = re.fullmatch(r'(python|js)\s+run(?:\s+(.*))?', info.strip(), re.I)
+    if not m:
+        return None, {}, []
+    lang, opts, errors = m.group(1).lower(), {}, []
+    try:
+        words = shlex.split(m.group(2) or '')
+    except ValueError:
+        return lang, {}, ['따옴표가 닫히지 않았습니다']
+    for word in words:
+        key, eq, value = word.partition('=')
+        if not eq or key not in RUN_OPTIONS[lang]:
+            errors.append(f'모르는 옵션 {word}')
+        elif key in opts:
+            errors.append(f'{key}를 두 번 적었습니다')
+        elif not value or (key != 'caption' and not re.fullmatch(r'[\w-]+', value)):
+            errors.append(f'{key}의 값이 잘못되었습니다: {value!r}')
+        else:
+            opts[key] = value
+    return lang, opts, errors
+
+
+def run_box(kind: str, opts: dict, attrs: str, inner: str, caption: str | None) -> str:
+    tag = 'figure' if caption else 'div'
+    ident = f' id="{html.escape(opts["id"])}"' if 'id' in opts else ''
+    note = f'<figcaption class="run-caption">{html.escape(caption)}</figcaption>' if caption else ''
+    return f'<{tag} class="{kind}"{ident}{attrs}>{inner}{note}</{tag}>\n'
+
+
+def js_box(code: str, opts: dict, env: dict) -> str:
+    """js run 블록. 브라우저에서 실행한다(site.js의 rsJsRun).
+
+    base는 이 문서가 있는 폴더의 주소로, csv() 같은 상대 경로의 기준이다. exports는 load()가 읽는 이름 → 주소다.
+    대체 그림은 처음부터 보이게 두고 실행이 끝나면 숨긴다. 스크립트가 전혀 돌지 않아도 그림이 남는다."""
+    static = env.get('static', {}).get(opts.get('fallback'))
+    caption = opts.get('caption') or (static or {}).get('caption')
+    attrs = f' data-base="{html.escape(env.get("base", "./"))}" data-code="{html.escape(code)}"'
+    if env.get('exports'):
+        attrs += f' data-exports="{html.escape(json.dumps(env["exports"], ensure_ascii=False))}"'
+    inner = '<div class="run-out"></div>'
+    if static and static['figs']:
+        inner += f'<div class="run-fallback">{fig_html(static["figs"], caption)}</div>'
+    return run_box('js-run', opts, attrs, inner, caption) + run_code(code, 'js')
+
+
+def fig_html(figs: list[tuple[str, str, int]], caption: str | None) -> str:
+    out = []
+    for light, dark, n in figs:
+        alt = html.escape(caption or f'그림 {n}')
+        out.append(f'<img class="run-fig run-light" data-run-img="_run/{light}" alt="{alt}">'
+                   f'<img class="run-fig run-dark" data-run-img="_run/{dark}" alt="{alt}">')
+    return ''.join(out)
 
 
 def run_code(code: str, lang: str) -> str:
@@ -176,10 +240,31 @@ def run_code(code: str, lang: str) -> str:
 
 
 def run_python(md: PurePosixPath, source: str, docs: Path, fig_dir: Path, warn) -> dict:
-    """문서의 ```python run 블록을 light, dark 테마로 한 번씩 실행해 블록 시작 줄 → 결과 HTML을 돌려준다."""
-    blocks = [t for t in MD.parse(source) if t.type == 'fence' and t.info.strip().lower() == 'python run']
+    """문서의 ```python run 블록을 light, dark 테마로 한 번씩 실행한다. 돌려주는 값은 렌더링할 때 쓰는 env의 항목이다.
+
+    py: 블록 시작 줄 → 결과 HTML, static: 블록 id → 대체 그림, exports: export한 이름 → 주소"""
+    blocks, ids, fallbacks = [], {}, []
+    for t in MD.parse(source):
+        lang, opts, errors = run_info(t.info) if t.type == 'fence' else (None, {}, [])
+        if not lang:
+            continue
+        where = f'{md}: {lang} run 블록({t.map[0] + 1}행)'
+        for e in errors:
+            warn(f'{where}: {e}')
+        if opts.get('id') in ids:
+            warn(f'{where}: 이미 쓴 id {opts["id"]}')
+        elif 'id' in opts:
+            ids[opts['id']] = lang
+        if 'fallback' in opts:
+            fallbacks.append((where, opts['fallback']))
+        if lang == 'python':
+            blocks.append(t)
+    for where, name in fallbacks:
+        if ids.get(name) != 'python':
+            warn(f'{where}: fallback={name}인 python run 블록이 없습니다')
     if not blocks:
         return {}
+    used = {name for _, name in fallbacks}
     fig_dir.mkdir(parents=True, exist_ok=True)
     passes = {}
     for theme in ('light', 'dark'):
@@ -202,25 +287,37 @@ def run_python(md: PurePosixPath, source: str, docs: Path, fig_dir: Path, warn) 
         i = light['error']['block']
         last = light['error']['traceback'].strip().splitlines()[-1]
         warn(f'{md}: python run 블록({blocks[i].map[0] + 1}행)에서 오류: {last}')
-    out = {}
+    out, static = {}, {}
     for i, t in enumerate(blocks):
-        parts = []
+        opts = run_info(t.info)[1]
+        # 대체 그림으로 쓰는 블록의 그림은 제자리 대신 js run 자리에 나온다. 글과 표는 제자리에 둔다.
+        moved = opts.get('id') in used
+        parts, figs = [], []
         items_l = light['results'][i] if i < len(light['results']) else []
         items_d = dark['results'][i] if i < len(dark['results']) else []
         for j, item in enumerate(items_l):
             if item['type'] == 'img':
                 d = items_d[j] if j < len(items_d) and items_d[j]['type'] == 'img' else item
-                alt = f'그림 {item["n"]}'
-                parts.append(f'<img class="run-fig run-light" data-run-img="_run/{item["file"]}" alt="{alt}">'
-                             f'<img class="run-fig run-dark" data-run-img="_run/{d["file"]}" alt="{alt}">')
+                fig = (item['file'], d['file'], item['n'])
+                figs.append(fig)
+                if not moved:
+                    parts.append(fig_html([fig], opts.get('caption')))
             elif item['type'] == 'html':
                 parts.append(item['html'])
             elif item['type'] == 'error':
                 parts.append(f'<pre class="run-error">{html.escape(item["text"])}</pre>')
             else:
                 parts.append(f'<pre class="run-text"><code>{html.escape(item["text"])}</code></pre>')
-        out[t.map[0]] = f'<div class="py-run">{"".join(parts)}</div>\n' + run_code(t.content, 'python')
-    return out
+        if moved:
+            static.setdefault(opts['id'], {'figs': figs, 'caption': opts.get('caption')})
+            if not figs and not light['error']:
+                warn(f'{md}: python run 블록({t.map[0] + 1}행): 대체 그림으로 쓰이지만 그림이 없습니다')
+        out[t.map[0]] = (run_box('py-run', opts, '', ''.join(parts), None if moved else opts.get('caption'))
+                         + run_code(t.content, 'python'))
+    # 내용이 바뀌면 주소도 바뀌게 해서, 배포 직후 브라우저가 예전 데이터를 쓰지 않게 한다.
+    exports = {name: f'_run/{urllib.parse.quote(file)}?v={hashlib.sha256((fig_dir / file).read_bytes()).hexdigest()[:10]}'
+               for name, file in light['exports'].items() if (fig_dir / file).exists()}
+    return {'py': out, 'static': static, 'exports': exports}
 
 
 # ---------------------------------------------------------------- 문서 모으기
@@ -621,7 +718,7 @@ def main() -> int:
         page = out_dir(md)
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
         env = {'base': './' if base == '.' else base + '/',
-               'py': run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
+               **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
         for mark in missing_footnotes(sources[md]):
             warnings.append(f'{md}: 내용이 없는 각주 {mark}')
         body, toc = add_heading_ids(MD.render(sources[md], env))

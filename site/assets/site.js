@@ -54,7 +54,9 @@ window.rsRenderMermaid = function () {
 };
 
 // js run: 빌더가 div.js-run의 data-code에 담아 둔 코드를 모듈로 실행한다. 테마를 바꾸면 다시 실행한다.
-// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), theme({dark, palette, fg, soft, bg, line}).
+// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), load(이름), theme({dark, palette, fg, soft, bg, line}).
+// load(이름)은 같은 문서의 python run 블록이 export(이름, 값)으로 내보낸 데이터다.
+// 대체 그림(.run-fallback)은 처음부터 보이고, 실행이 끝나 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
 // import 문은 모듈 맨 위로 옮기고 나머지는 async 함수 안에서 실행하므로 await를 바로 쓸 수 있다.
 window.rsJsRun = (function () {
   var modules = new Map();
@@ -138,6 +140,14 @@ window.rsJsRun = (function () {
       text: function (path) { return get(path).then(function (r) { return r.text(); }); },
       json: function (path) { return get(path).then(function (r) { return r.json(); }); },
       csv: function (path) { return get(path).then(function (r) { return r.text(); }).then(parseCsv); },
+      load: function (name) {
+        var files = JSON.parse(box.dataset.exports || '{}');
+        if (!Object.prototype.hasOwnProperty.call(files, name)) return Promise.reject(new Error('export한 적 없는 데이터: ' + name));
+        return fetch(new URL(files[name], location.href)).then(function (r) {
+          if (!r.ok) throw new Error(name + ' 데이터를 읽지 못했습니다(' + r.status + ')');
+          return r.json();
+        });
+      },
     };
   }
 
@@ -145,7 +155,8 @@ window.rsJsRun = (function () {
     if (!modules.has(src)) {
       var imports = (src.match(IMPORT) || []).join('\n');
       var body = src.replace(IMPORT, '');
-      var code = imports + '\nexport default async function ({ el, display, csv, json, text, theme }) {\n' + body + '\n}\n';
+      // 안쪽 중괄호: 저자가 load 같은 이름의 변수를 따로 만들어도 충돌하지 않는다.
+      var code = imports + '\nexport default async function ({ el, display, csv, json, text, load, theme }) {{\n' + body + '\n}}\n';
       var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       modules.set(src, import(url));
     }
@@ -155,10 +166,25 @@ window.rsJsRun = (function () {
   return function () {
     document.querySelectorAll('.js-run').forEach(function (box) {
       var out = box.querySelector('.run-out');
+      var fallback = box.querySelector('.run-fallback');
+      var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 실행했으면 앞 실행의 결과는 무시한다
       out.replaceChildren();
+      box.classList.remove('ready');
+      box.querySelectorAll('.run-note').forEach(function (n) { n.remove(); });
       load(box.dataset.code)
         .then(function (m) { return m.default(helpers(box, out)); })
+        .then(function () { if (turn === box.rsTurn) box.classList.add('ready'); })
         .catch(function (e) {
+          if (turn !== box.rsTurn) return;
+          if (fallback) {
+            console.error(e);
+            out.replaceChildren();
+            var note = document.createElement('p');
+            note.className = 'run-note';
+            note.textContent = '동적 그림을 실행하지 못해 정적 그림을 보여 줍니다. 실행 오류: ' + (e && e.message ? e.message : e);
+            fallback.after(note);
+            return;
+          }
           var pre = document.createElement('pre');
           pre.className = 'run-error';
           pre.textContent = '실행 오류: ' + (e && e.message ? e.message : e);
@@ -232,6 +258,7 @@ window.rsJsRun = (function () {
     };
     var changes = [];
     document.querySelectorAll('.run-out').forEach(function (out) {
+      if (out.parentNode.querySelector('.run-fallback')) return; // 대체 그림을 찍는다
       // 캔버스는 안의 색을 가려 바꿀 수 없으므로 어두운 바탕째 찍는다.
       if (out.querySelector('canvas, iframe')) { out.classList.add('print-as-is'); return; }
       out.querySelectorAll('*').forEach(function (el) {
