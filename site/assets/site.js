@@ -343,10 +343,12 @@ window.rsJsRun = (function () {
 
   // ------------------------------------------------------------ 미리보기
   // 각주 번호나 [@이름] 참조에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
+  // 다른 문서의 것([@문서.md#이름])은 그 페이지를 받아 와 보인다.
   // 터치 화면에서는 한 번 누르면 미리보기, 미리보기의 「본문에서 보기」나 한 번 더 누르면 그 자리로 간다.
   (function () {
     var LINKS = '.markdown .footnote-ref a, .markdown a.xref, .markdown a.ref-cite';
     var pop = null, owner = null, timer = 0, touch = false;
+    var waiting = null, pages = {}; // 받는 중인 링크, 받아 둔 다른 문서
 
     function copyOf(el) {
       var copy = el.cloneNode(true);
@@ -364,7 +366,7 @@ window.rsJsRun = (function () {
           if (box.width) b.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
         }
       });
-      copy.querySelectorAll('.footnote-backref, .anchor, iframe, script, .run-note').forEach(function (x) { x.remove(); });
+      copy.querySelectorAll('.footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
       return copy;
     }
 
@@ -394,17 +396,43 @@ window.rsJsRun = (function () {
 
     function hide() {
       clearTimeout(timer);
+      waiting = null;
       if (!pop) return;
       pop.remove();
       owner.removeAttribute('aria-describedby');
       pop = owner = null;
     }
 
+    var elsewhere = function (link) { return link.matches('.xref-doc'); };
+    function load(url) {
+      return pages[url] = pages[url] || fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (text) {
+        var doc = new DOMParser().parseFromString(text, 'text/html');
+        // 그 문서를 기준으로 적은 주소를 여기서도 통하게 한다.
+        doc.querySelectorAll('article.markdown a[href], article.markdown [src]').forEach(function (el) {
+          var name = el.hasAttribute('src') ? 'src' : 'href';
+          el.setAttribute(name, new URL(el.getAttribute(name), url).href);
+        });
+        return doc;
+      }).catch(function (e) { delete pages[url]; throw e; });
+    }
+
     function show(link) {
       clearTimeout(timer);
-      if (owner === link) return;
+      if (owner === link || waiting === link) return;
       hide();
-      var target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      var id = decodeURIComponent(link.hash.slice(1));
+      if (!elsewhere(link)) { open(link, document.getElementById(id)); return; }
+      waiting = link;
+      // 터치 화면에서 미리보기를 띄우지 못하면 그 문서로 간다.
+      var leave = function () { if (waiting === link) { waiting = null; if (touch) location.href = link.href; } };
+      load(link.href.split('#')[0]).then(function (doc) {
+        var target = doc.getElementById(id);
+        if (!target) { leave(); return; }
+        if (waiting === link) { waiting = null; open(link, target); }
+      }).catch(leave);
+    }
+
+    function open(link, target) {
       if (!target) return;
       pop = document.createElement('div');
       pop.className = 'preview markdown';
@@ -413,13 +441,20 @@ window.rsJsRun = (function () {
       pop.appendChild(content(target));
       if (touch) {
         var go = document.createElement('a');
-        go.className = 'preview-go'; go.href = link.hash; go.textContent = '본문에서 보기';
+        go.className = 'preview-go'; go.href = elsewhere(link) ? link.href : link.hash; go.textContent = elsewhere(link) ? '그 문서에서 보기' : '본문에서 보기';
         go.addEventListener('click', function () { setTimeout(hide); });
         pop.appendChild(go);
       }
       owner = link;
       link.setAttribute('aria-describedby', 'preview');
+      if (elsewhere(link)) {
+        pop.querySelectorAll('pre.mermaid').forEach(function (el) {
+          var note = document.createElement('p'); note.textContent = '다이어그램은 그 문서에서 볼 수 있습니다.';
+          el.replaceWith(note);
+        });
+      }
       body.appendChild(pop);
+      if (elsewhere(link)) window.rsRenderMath();
       // 아래에 자리가 없고 위가 더 넓으면 위에 놓는다.
       var r = link.getClientRects()[0] || link.getBoundingClientRect();
       var w = pop.offsetWidth, h = pop.offsetHeight, gap = 6;
@@ -439,7 +474,7 @@ window.rsJsRun = (function () {
       var link = linkOf(e);
       if (link) later(function () { show(link); }, 200);
       else if (pop) later(hide, 250); // 미리보기로 마우스를 옮길 틈을 둔다
-      else clearTimeout(timer);
+      else { clearTimeout(timer); waiting = null; }
     });
     document.addEventListener('focusin', function (e) {
       var link = linkOf(e);
@@ -743,7 +778,7 @@ window.rsJsRun = (function () {
     var article = $('article.markdown'), terms = split(q || ''), nodes = [], text = '';
     clearFind();
     var walk = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
-      return n.parentElement.closest('.anchor, .page-meta, .byline, dialog, script, style, svg, .math, .mermaid, [hidden]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      return n.parentElement.closest('.anchor, .page-meta, .byline, .cited-by, dialog, script, style, svg, .math, .mermaid, [hidden]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     } });
     while (walk.nextNode()) { nodes.push({ node: walk.currentNode, at: text.length }); text += walk.currentNode.data; }
     var k = 0;
@@ -1195,7 +1230,7 @@ window.rsJsRun = (function () {
   function plain(node, pre) {
     if (node.nodeType === 3) return pre ? node.data : node.data.replace(/\s+/g, ' ');
     if (node.nodeType === 1) {
-      if (node.matches('.anchor, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input:not(.task input), select, textarea')) return '';
+      if (node.matches('.anchor, .cited-by, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input:not(.task input), select, textarea')) return '';
       if (node.matches('.task input')) return node.checked ? '[x] ' : '[ ] ';
       if (node.matches('br')) return '\n';
       if (node.matches('.katex')) {

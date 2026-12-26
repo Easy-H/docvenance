@@ -29,6 +29,7 @@ time_machine:
   enabled: false                  # true면 문서의 이전 판을 사이트에서 볼 수 있다
   hide: [README.md]               # 타임머신을 만들지 않을 문서
   hide_commits: ["1a2b3c4"]       # 보이지 않을 판. 커밋 해시 앞 7자 이상을 따옴표로 감싼다
+backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다
 number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
 python_requirements: analysis/requirements.txt  # ```python run 블록이 쓰는 추가 패키지
 ```

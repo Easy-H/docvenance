@@ -91,6 +91,7 @@ CONFIG_KEYS = {
         'hide': [],           # 타임머신을 만들지 않을 문서
         'hide_commits': [],   # 보이지 않을 판(커밋 해시 앞 7자 이상, 따옴표로 감싼다)
     },
+    'backlinks': True,        # false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
     'number_sections': False,  # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
     'python_requirements': None,  # ```python run 블록이 쓰는 패키지 목록 파일(예: analysis/requirements.txt). 빌드 워크플로가 설치한다
 }
@@ -211,6 +212,7 @@ def _task(state) -> None:
 #   실행 블록과 mermaid의 id=… caption="…", ```math id=…
 # 같은 [@키]가 참고문헌(configure.yaml의 bibliography)에 있으면 (홍길동, 2024) 같은 인용이 되고, 인용한 문헌의 목록이 문서 끝에 붙는다.
 #   [@kim2024]   [@kim2024, 12쪽; @lee2023]   홍길동[-@kim2024](연도만)
+# 다른 문서의 것은 [@문서.md#이름]으로 가리킨다. 그 문서의 번호를 알아야 하므로 모든 문서를 읽은 뒤(env의 docs) 글로 만든다.
 # env에 xref가 있을 때(문서 본문을 만들 때)만 동작한다.
 MARK = re.compile(r'\s*\{#([\w-]+)\}\s*$')
 
@@ -219,7 +221,7 @@ def _xref_inline(state, silent):
     m = re.compile(r'\[(-?@[^\[\]\n]+)\](?!\()').match(state.src, state.pos)
     if not m or 'xref' not in state.env:
         return False
-    parts = [re.fullmatch(r'\s*(-?)@(\w[\w:./+-]*)\s*(?:,\s*(.+?))?\s*', p) for p in m.group(1).split(';')]
+    parts = [re.fullmatch(r'\s*(-?)@([^\s#;,][^#;,]*#[\w-]+|\w[\w:./+-]*)\s*(?:,\s*(.+?))?\s*', p) for p in m.group(1).split(';')]
     if not all(parts):
         return False
     if not silent:
@@ -228,8 +230,38 @@ def _xref_inline(state, silent):
     return True
 
 
+def find_doc_ref(key: str, env: dict) -> tuple[PurePosixPath | None, str]:
+    """문서.md#이름 → (문서, 참조에 나올 글). 찾지 못하면 (None, 까닭). 경로는 링크처럼 지금 문서를 기준으로 하고 .md는 빼도 된다."""
+    path, _, name = key.partition('#')
+    rel = posixpath.normpath(posixpath.join(env['md'].parent.as_posix(), urllib.parse.unquote(path)))
+    md = next((p for p in map(PurePosixPath, (rel, rel + '.md', rel + '/README.md')) if p in env['docs']), None)
+    if md is None:
+        return None, f'{path}: 그런 문서가 없습니다'
+    doc = env['docs'][md]
+    if name not in doc['xref']:
+        return None, f'{md}에 {name}이라는 이름이 없습니다'
+    text = doc['xref'][name]['text']
+    if not text:
+        return None, doc['xref'][name]['why']
+    if md == env['md']:
+        return md, text
+    return md, f'「{doc["title"]}」' + ('의 ' if text.startswith('「') else ' ') + text
+
+
 def _xref_render(self, tokens, idx, options, env):
     meta = tokens[idx].meta
+    if meta.get('mode') == 'doc' and 'docs' in env:
+        key = meta['items'][0][0]
+        md, text = find_doc_ref(key, env)
+        if md is None:
+            env.get('warn', lambda _: None)(f'{env["md"]}: {meta["where"]}참조 {meta["src"]}: {text}')
+            return html.escape(meta['src'])
+        frag = '#' + html.escape(key.partition('#')[2])
+        if md == env['md']:
+            return f'<a class="xref" href="{frag}">{html.escape(text)}</a>'
+        env.setdefault('doc_refs', set()).add(md)
+        url = urllib.parse.quote(posixpath.relpath(md.as_posix(), env['md'].parent.as_posix()))
+        return f'<a class="xref xref-doc" href="{url}{frag}">{html.escape(text)}</a>'
     if meta.get('mode') == 'ref':
         name = meta['items'][0][0]
         return f'<a class="xref" href="#{html.escape(name)}">{html.escape(env["xref"][name]["text"])}</a>'
@@ -355,12 +387,21 @@ def _number(state):
         i += 1
     state.tokens = out
     refs, cited = env.get('bib', {}), []
-    for t in out:
+    for k, t in enumerate(out):
         for c in (t.children or []) if t.type == 'inline' else []:
             if c.type != 'xref':
                 continue
             keys = [k for k, _, _ in c.meta['items']]
-            say = lambda why: warn(f'{env.get("md")}: {f"{t.map[0] + 1}행: " if t.map else ""}참조 {c.meta["src"]}: {why}')
+            where = f'{t.map[0] + 1}행: ' if t.map else ''
+            say = lambda why: warn(f'{env.get("md")}: {where}참조 {c.meta["src"]}: {why}')
+            if any('#' in key for key in keys):
+                if len(keys) > 1 or c.meta['items'][0][1:] != (False, None):
+                    say('다른 문서의 것은 하나씩 이름만 적습니다')
+                elif k and out[k - 1].type == 'heading_open':
+                    say('제목 안에서는 다른 문서의 것을 가리킬 수 없습니다')
+                else:
+                    c.meta.update(mode='doc', where=where)
+                continue
             both = [k for k in keys if k in xref and k in refs]
             missing = [k for k in keys if k not in xref and k not in refs]
             if both:
@@ -667,7 +708,7 @@ def gone_box(token: Token, run: str, opts: dict, env: dict, label: str | None) -
     return run_box('tm-fig', opts, '', gone(old['url'], changed), caption, label)
 
 
-def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: set, files: set, dirs: set, seen: set[str]) -> list[dict]:
+def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: set, files: set, dirs: set, seen: set[str], tables: dict) -> list[dict]:
     """문서의 판을 최신부터 렌더링한다. 판이 하나뿐이면 비어 있다. seen에는 본 커밋을 모은다."""
     versions = timemachine.history(docs, unicodedata.normalize('NFC', md.as_posix()))
     seen |= {v['sha'] for v in versions}
@@ -686,7 +727,7 @@ def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: se
         runs = [(t, *run_info(t.info)[:2]) for t in MD.parse(text) if t.type == 'fence' and run_info(t.info)[0] in ('python', 'js', 'static')]
         used = {o['fallback'] for _, _, o in runs if 'fallback' in o}
         codes = [t.content for t, _, _ in runs]
-        env = {'xref': {}, 'number_sections': cfg['number_sections'], 'warn': lambda w: None, 'bib': refs, 'md': path,
+        env = {'xref': {}, 'number_sections': cfg['number_sections'], 'warn': lambda w: None, 'bib': refs, 'md': path, 'docs': tables,
                'static': {o['id']: o for _, lang, o in runs if lang == 'python' and o.get('id') in used},
                'read': lambda rel: timemachine.show(docs, sha, rel.as_posix()), 'file_link': lambda rel: blob(rel, 'raw'),
                'old': {'url': blob(path), 'before': before}}
@@ -1089,6 +1130,56 @@ def toc_html(toc: list) -> str:
     return f'<p class="toc-title">이 문서의 목차</p><ul>{items}</ul>'
 
 
+# ---------------------------------------------------------------- 역링크
+
+BACKLINKS_MARK = '<!--rs-backlinks-->'  # 템플릿에서 본문 바로 뒤
+
+
+def mentions(body: str, page: str, md_of: dict[str, PurePosixPath]) -> tuple[dict, dict]:
+    """완성된 본문에서 ({가리킨 문서: 절 목록}, {인용한 문헌의 키: 절 목록}). 절은 (앵커, 제목)이고 첫 제목 앞이면 ('', '')이다."""
+    docs, cites, here = {}, {}, ('', '')
+    for m in re.finditer(r'<h([1-6]) id="([^"]*)">(.*?)</h\1>|<li id="(fn(\d+))"|<a\b[^>]*?\bhref="([^"]*)"', body, re.S):
+        if m[1]:
+            name = strip_tags(strip_footnote_marks(re.sub(r'<a class="anchor".*?</a>', '', m[3]))).strip()
+            here = (html.unescape(m[2]), name) if m[1] != '1' else ('', '')
+            # 제목 안에 건 링크도 센다.
+            urls = re.findall(r'href="([^"]*)"', m[3])
+        elif m[4]:
+            here, urls = (m[4], f'각주 {m[5]}'), []
+        else:
+            urls = [m[6]]
+        for url in map(html.unescape, urls):
+            if url.startswith('#ref-'):
+                found, key = cites, url[5:]
+            elif not url or re.match(r'[a-z][a-z0-9+.-]*:|#|/', url, re.I):
+                continue
+            else:
+                path = urllib.parse.unquote(re.split(r'[?#]', url)[0])
+                found, key = docs, md_of.get(posixpath.normpath(posixpath.join(page, path))) if path.endswith('/') else None
+            if key and here not in found.setdefault(key, []):
+                found[key].append(here)
+    return docs, cites
+
+
+def backlinks_html(found: list[tuple[str, str, list]]) -> str:
+    """이 문서를 언급한 문서 목록. found는 [(주소, 제목, 절 목록)]."""
+    if not found:
+        return ''
+    rows = ''
+    for url, title, places in found:
+        named = [p for p in places if p[0]]
+        links = ', '.join(f'<a href="{html.escape(url)}#{html.escape(urllib.parse.quote(slug))}">{html.escape(name)}</a>' for slug, name in named[:3])
+        more = f' 외 {len(named) - 3}곳' if len(named) > 3 else ''
+        rows += f'<li><a href="{html.escape(url)}">{html.escape(title)}</a>{f"<span> › {links}{more}</span>" if links else ""}</li>\n'
+    return f'<section class="backlinks" aria-labelledby="backlinks-title">\n<h2 id="backlinks-title">이 문서를 언급한 문서</h2>\n<ul>\n{rows}</ul>\n</section>'
+
+
+def cited_by_html(found: list[tuple[str, str, list]]) -> str:
+    links = ', '.join(f'<a href="{html.escape(url)}{"#" + html.escape(urllib.parse.quote(places[0][0])) if places[0][0] else ""}">{html.escape(title)}</a>'
+                      for url, title, places in found)
+    return f'<span class="cited-by">이 문헌을 인용한 다른 문서: {links}</span>'
+
+
 # ---------------------------------------------------------------- 검색
 
 def search_entry(url: str, title: str, body: str, snaps: list[dict]) -> dict:
@@ -1201,24 +1292,35 @@ def main() -> int:
         else:
             vault = archive.Archive(a.archive.resolve(), out, head, base_url, {f.as_posix() for f in other})
     search, pages = [], []
+    # 다른 문서의 번호를 참조할 수 있게, 모든 문서를 읽어 번호를 매긴 다음 본문을 만든다.
+    plain_titles = {md: strip_tags(MD.renderInline(titles[md])).strip() for md in md_list}
+    envs, parsed, bodies, tocs, tables = {}, {}, {}, {}, {}
     for md in md_list:
         page = out_dir(md)
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
-        env = {'xref': {}, 'number_sections': cfg['number_sections'], 'warn': warnings.append,
+        env = {'xref': {}, 'docs': tables, 'number_sections': cfg['number_sections'], 'warn': warnings.append,
                'bib': refs, 'read': lambda rel: (docs / rel).read_bytes() if rel in files else None,
                'base': './' if base == '.' else base + '/', 'page': page.as_posix(), 'md': md, 'snaps': snaps,
                **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
         for mark in missing_footnotes(sources[md]):
             warnings.append(f'{md}: 내용이 없는 각주 {mark}')
-        body, toc = add_heading_ids(MD.render(sources[md], env))
+        envs[md], parsed[md] = env, MD.parse(sources[md], env)
+        tables[md] = {'title': plain_titles[md], 'xref': env['xref']}
+    for md in md_list:
+        env = envs[md]
+        body, toc = add_heading_ids(MD.renderer.render(parsed[md], MD.options, env))
         for slug in set(re.findall(r'<h[1-6] id="([^"]+)"', body)) & {k for k, v in env['xref'].items()}:
             if body.count(f' id="{slug}"') > 1:
                 warnings.append(f'{md}: 이름 {slug}: 절 제목의 주소와 겹칩니다')
         body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
-        body = body.replace('data-run-img="', 'src="')
+        bodies[md], tocs[md] = body.replace('data-run-img="', 'src="'), toc
+    for md in md_list:
+        page, env, body, toc, plain_title = out_dir(md), envs[md], bodies[md], tocs[md], plain_titles[md]
+        # 다른 문서의 수식과 그림을 미리보기로 띄우는 데 필요한 것도 불러온다.
+        doc_refs = env.get('doc_refs', set())
+        has_math = any('class="math ' in bodies[p] for p in {md} | doc_refs)
         # 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
         commit = commits.get(unicodedata.normalize('NFC', md.as_posix()))
-        plain_title = strip_tags(MD.renderInline(titles[md])).strip()
         info = paper.read(cfg, front[md][0], md.as_posix() if front[md][0] else 'configure.yaml', warnings.append)
         pages.append({'md': md, 'page': page.as_posix(), 'title': plain_title, 'commit': commit, 'info': info,
                       'extra': data_files(md, sources[md])})
@@ -1229,7 +1331,7 @@ def main() -> int:
         dest.write_text(template.substitute(
             title=html.escape(titles[md]),
             site_name=html.escape(site_name),
-            link_preview=link_preview(plain_title, site_name, description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib')} | {'xref': {}}),
+            link_preview=link_preview(plain_title, site_name, description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib', 'docs', 'md')} | {'xref': {}}),
                                       urllib.parse.quote(page_url(md, base_url), safe=':/'))
             + paper.head(info, plain_title, urllib.parse.quote(page_url(md, base_url), safe=':/'), commit[1] if commit else None),
             root=root,
@@ -1245,9 +1347,9 @@ def main() -> int:
             default_theme=theme['default'] if theme['default'] in ('light', 'dark') else '',
             html_class='' if theme['animation'] else ' no-motion',
             footer=f'<footer class="site-footer">{footer}</footer>',
-            math_css=MATH_CSS if 'class="math ' in body else '',
-            math_js=(MATH_JS if 'class="math ' in body else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
-            + (RUN_STYLE if 'class="run-code"' in body else '') + (JS_RUN_START if 'class="js-run"' in body else ''),
+            math_css=MATH_CSS if has_math else '',
+            math_js=(MATH_JS if has_math else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
+            + (RUN_STYLE if any('class="run-code"' in bodies[p] for p in {md} | doc_refs) else '') + (JS_RUN_START if 'class="js-run"' in body else ''),
         ), encoding='utf-8')
         search.append(('' if str(page) == '.' else page.as_posix() + '/', titles[md], body))
 
@@ -1257,13 +1359,26 @@ def main() -> int:
             (out / 'assets' / name).unlink()
     # 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.
     seen: set[str] = set()
+    # 이 문서를 언급한 문서와, 같은 문헌을 인용한 문서. 목차에서 뺀 문서가 언급한 것은 세지 않는다.
+    linked: dict[PurePosixPath, list] = {}
+    cited: dict[str, list] = {}
+    if cfg['backlinks']:
+        md_of = {out_dir(md).as_posix(): md for md in md_list}
+        for md in md_list:
+            if md.as_posix() in cfg['nav']['hide']:
+                continue
+            to_docs, to_refs = mentions(bodies[md], out_dir(md).as_posix(), md_of)
+            for target, places in to_docs.items():
+                linked.setdefault(target, []).append((md, places))
+            for key, places in to_refs.items():
+                cited.setdefault(key, []).append((md, places))
     libs = {'math': tag_urls(MATH_CSS + MATH_JS), 'mermaid': tag_urls(MERMAID_JS)}
     for p in pages:
         dest = out / p['page'] / 'index.html'
         history = ''
         # 기록이 일부만 있으면(commits가 비면) 만들지 않는다.
         if tm['enabled'] and commits and p['md'].as_posix() not in tm['hide']:
-            versions = old_versions(p['md'], docs, cfg, a.repo, md_set, files, dirs, seen)
+            versions = old_versions(p['md'], docs, cfg, a.repo, md_set, files, dirs, seen, tables)
             if versions:
                 history = timemachine.write(out / p['page'] / '_history', versions, libs)
             # 판이 하나뿐이어도 나중에 바뀌면 이 주소로 지금 판이 열린다.
@@ -1280,9 +1395,13 @@ def main() -> int:
         sha = p.get('v') or (p['commit'][0] if p['commit'] else '')
         seen_as = (sha[:7], urllib.parse.quote(pinned or f'https://github.com/{a.repo}/blob/{sha}/{p["md"].as_posix()}', safe=':/?=%')) if sha else ('', '')
         text = text.replace(META_MARK, page_meta(p['md'], a.repo, p['commit'], cite, p['info'], history, seen_as), 1)
-        dest.write_text(text, encoding='utf-8')
         if new:
-            vault.save(p['page'], version, text, p['extra'])
+            vault.save(p['page'], version, text.replace(BACKLINKS_MARK, ''), p['extra'])
+        # 다른 문서가 바뀌었다고 이 문서의 새 판이 생기지 않게, 판을 정하고 보관한 뒤에 넣는다.
+        others = lambda found: [(rel_url(out_dir(md), PurePosixPath(p['page'])), plain_titles[md], places) for md, places in found if md != p['md']]
+        text = text.replace(BACKLINKS_MARK, backlinks_html(others(linked.get(p['md'], []))), 1)
+        text = re.sub(r'(<li id="ref-([^"]+)">.*?)(</li>)', lambda m: m[1] + (cited_by_html(o) if (o := others(cited.get(html.unescape(m[2]), []))) else '') + m[3], text)
+        dest.write_text(text, encoding='utf-8')
     for c in tm['hide_commits'] if tm['enabled'] and commits else []:
         if isinstance(c, str) and not any(s.startswith(c.lower()) for s in seen):
             warnings.append(f'configure.yaml: time_machine.hide_commits의 {c}는 문서의 판이 아닙니다')

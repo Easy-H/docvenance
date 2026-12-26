@@ -170,6 +170,7 @@ a:hover { text-decoration: underline; }
 .eq-n, .sec-n { font-variant-numeric: tabular-nums; }
 .sec-n { margin-right: .25em; }
 .xref { white-space: nowrap; }
+.xref-doc { white-space: normal; }
 /* 타임머신: 이전 판 보기 */
 .no-js [data-tm], .no-js [data-cite], .no-js [data-print], .tm-old [data-cite] { display: none; }
 .tm-bar { position: sticky; top: var(--topbar-height); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0 0 1.5rem; padding: .55rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .85rem; line-height: 1.5; }
@@ -227,6 +228,11 @@ span.tm-gone { display: inline-block; padding: .25rem .75rem; border: 1px dashed
 .byline + .page-meta { margin-top: 0; }
 .markdown .references { padding-left: 1.5rem; list-style: none; }
 .references li { text-indent: -1.5rem; }
+.cited-by { display: block; color: var(--fg-soft); font-size: .85em; text-indent: 0; }
+.backlinks { width: 100%; max-width: var(--content-width); margin: 2.5rem 0 1.5rem; padding-top: .75rem; border-top: 1px solid var(--line); font-size: .9rem; }
+.backlinks h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.backlinks ul { margin: 0; padding-left: 1.25rem; }
+.backlinks span { color: var(--fg-soft); }
 .preview .references li, .preview { text-indent: 0; }
 .old-version { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
 /* 각주 번호와 참조에 올리면 그 자리에서 보이는 미리보기(site.js) */
@@ -426,7 +432,7 @@ html { scroll-behavior: smooth; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
   .markdown .tm-now { outline: 0; }
-  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .tm, .tm-bar button, .tm-bar label, .tm-nav, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .tm, .tm-bar button, .tm-bar label, .tm-nav, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }
