@@ -1,0 +1,52 @@
+# 연구 저장소에 사이트 붙이기
+
+1. `.github/workflows/site.yml`을 추가한다.
+
+   ```yaml
+   name: 문서 사이트
+   on:
+     push:
+       branches: [main]
+     workflow_dispatch:
+   permissions:
+     contents: read
+     pages: write
+     id-token: write
+   concurrency:
+     group: pages
+     cancel-in-progress: true
+   jobs:
+     site:
+       uses: Easy-H/research-site-kit/.github/workflows/build.yml@main
+       with:
+         # 제안 접수처 주소. 이 줄이 없으면 제안하기(「!」) 버튼이 나오지 않는다.
+         feedback_endpoint: https://research-site-relay.revulet.workers.dev
+   ```
+
+2. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
+3. 제안을 받으려면 [접수용 GitHub App](https://github.com/apps/research-site-relay)을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다. 누구나 자기 저장소에 설치해 쓸 수 있고, 사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다.
+
+## 워크플로 입력값
+
+| 입력 | 기본값 | 뜻 |
+| --- | --- | --- |
+| `feedback_endpoint` | 비어 있음 | 제안 접수처 주소. 비우면 제안하기 버튼과 모달을 넣지 않는다 |
+| `site_repository` | `Easy-H/research-site-kit` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
+| `site_ref` | `main` | 빌더의 브랜치나 태그 |
+| `archive_versions` | `false` | 인용한 시점의 페이지를 보관한다([판 보관](archive.md)) |
+
+## 목차 규칙
+
+목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.py`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
+
+## 배포 흐름
+
+```
+연구 저장소에 push
+  → 연구 저장소의 site.yml이 build.yml 호출
+  → 사이트 빌드, https://easy-h.github.io/<저장소>/ 에 배포
+```
+
+---
+
+[← 기능 차례](../README.md#문서)
