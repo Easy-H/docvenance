@@ -18,9 +18,24 @@
   });
 
   // ------------------------------------------------------------ 좁은 화면의 목차
-  $('[data-nav-toggle]').addEventListener('click', function () {
+  $('[data-nav-toggle]').addEventListener('click', function (e) {
+    e.stopPropagation();
     body.classList.toggle('nav-open');
   });
+  document.addEventListener('click', function (e) {
+    if (body.classList.contains('nav-open') && !e.target.closest('.sidebar')) body.classList.remove('nav-open');
+  });
+
+  // ------------------------------------------------------------ 오른쪽 목차: 지금 읽는 절 표시
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    var heads = tocLinks.map(function (a) { return document.getElementById(decodeURIComponent(a.hash.slice(1))); }).filter(Boolean);
+    var spy = new IntersectionObserver(function (entries) {
+      var current = heads.filter(function (h) { return h.getBoundingClientRect().top < innerHeight * 0.35; }).pop() || heads[0];
+      tocLinks.forEach(function (a) { a.classList.toggle('active', decodeURIComponent(a.hash.slice(1)) === current.id); });
+    }, { rootMargin: '0px 0px -60% 0px' });
+    heads.forEach(function (h) { spy.observe(h); });
+  }
 
   // ------------------------------------------------------------ 검색
   var input = $('[data-search]');
@@ -98,12 +113,28 @@
     $('[data-fb-closed]').hidden = false;
   }
 
-  $('[data-fb-open]').addEventListener('click', function () {
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function openDialog() {
+    dialog.classList.remove('closing');
     dialog.showModal();
+    requestAnimationFrame(function () { dialog.classList.add('shown'); });
     if (!form.hidden) form.elements.body.focus();
-  });
-  $('[data-fb-close]').addEventListener('click', function () { dialog.close(); });
-  dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+  }
+
+  // 닫을 때도 사라지는 움직임을 보여 준 뒤 닫는다.
+  function closeDialog() {
+    if (!dialog.open) return;
+    if (reduced) { dialog.classList.remove('shown'); dialog.close(); return; }
+    dialog.classList.add('closing');
+    dialog.classList.remove('shown');
+    setTimeout(function () { dialog.close(); dialog.classList.remove('closing'); }, 220);
+  }
+
+  $('[data-fb-open]').addEventListener('click', openDialog);
+  $('[data-fb-close]').addEventListener('click', closeDialog);
+  dialog.addEventListener('click', function (e) { if (e.target === dialog) closeDialog(); });
+  dialog.addEventListener('cancel', function (e) { e.preventDefault(); closeDialog(); });
 
   // 이 문서에 들어온 지적: 공개 저장소의 「지적」 이슈를 읽어 이 문서 것만 고른다.
   function pageUrls() {
@@ -145,6 +176,7 @@
       var mine = issues.filter(function (i) { return belongsHere({ body: i.b }); });
       list.innerHTML = '';
       countBadge.hidden = mine.length === 0;
+      $('[data-fb-open]').classList.toggle('has-issues', mine.some(function (i) { return i.s === 'open'; }));
       countBadge.textContent = mine.length;
       issuesBox.hidden = mine.length === 0;
       mine.forEach(function (i) {
