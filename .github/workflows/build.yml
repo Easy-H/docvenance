@@ -12,7 +12,7 @@ on:
 
 env:
   # Cloudflare Worker 접수처 주소(공개돼도 되는 값). 비우면 폼이 「준비 중」으로 보인다.
-  FEEDBACK_ENDPOINT: ''
+  FEEDBACK_ENDPOINT: 'https://research-site-relay.revulet.workers.dev'
 
 jobs:
   build:
