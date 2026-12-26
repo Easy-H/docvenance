@@ -2,6 +2,8 @@
 
 연구 저장소의 Markdown 문서를 웹 사이트로 만들고, 사이트에서 받은 제안을 해당 저장소의 GitHub 이슈로 등록한다. 연구 저장소에는 문서와 짧은 호출 워크플로 하나만 둔다.
 
+**그림은 코드가 아니라 선언으로 적는다.** 무엇을 어떻게 보일지 적은 파일을 저장소에 두고, 문서에서는 링크만 건다. 빌더가 그 자리에 그림을 펼친다. 그래프는 Vega-Lite, 순서도는 Mermaid 같은 선언적 시각화 문법을 쓰므로 이 빌더가 없어도 다른 도구에서 열 수 있다.
+
 ```
 .github/workflows/build.yml  재사용 워크플로. 연구 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
 site/                        사이트 빌더(build.py와 기능별 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
@@ -34,12 +36,15 @@ tests/                       빌더 테스트
 
 ### 그림과 데이터
 
-| 문서 | 내용 | 실행하는 때 |
+선언한 파일을 저장소에 두고 문서에서 링크하면 그 자리에 펼쳐진다. 지도, 그래프, 웹 페이지는 인쇄하거나 스크립트가 꺼졌을 때 쓸 정적 그림도 빌드할 때 만든다.
+
+| 보일 것 | 적는 형식 | 문서에 적는 것 |
 | --- | --- | --- |
-| [CSV 표](docs/csv-table.md) | 한 줄로 적은 CSV 링크를 표로 펼치기. 정렬, 필터, 내려받기 | 실행할 코드 없음 |
-| [그래프와 웹 페이지](docs/graph.md) | 한 줄로 적은 Vega-Lite(`.vl.json`)와 HTML 링크를 펼치기 | 브라우저. 인쇄용 정적 그림은 빌드 |
-| [Mermaid 다이어그램과 차트](docs/mermaid.md) | `mermaid`. 순서도, 막대·꺾은선 | 읽는 사람의 브라우저 |
-| [지도](docs/map.md) | 한 줄로 적은 GeoJSON 링크와 `geojson` 블록을 지도로 펼치기 | 브라우저. 인쇄용 정적 그림은 빌드 |
+| [표](docs/csv-table.md) | CSV(`.csv`). 정렬, 필터, 내려받기가 붙는다 | 한 줄 링크 |
+| [그래프](docs/graph.md) | [Vega-Lite](https://vega.github.io/vega-lite/)(`.vl.json`) | 한 줄 링크 |
+| [지도](docs/map.md) | GeoJSON(`.geojson`) | 한 줄 링크나 `geojson` 블록 |
+| [순서도와 간단한 차트](docs/mermaid.md) | [Mermaid](https://mermaid.js.org) | `mermaid` 블록 |
+| [선언으로 안 되는 화면](docs/graph.md#웹-페이지) | HTML(`.html`) | 한 줄 링크 |
 
 ### 인용과 이전 판
 

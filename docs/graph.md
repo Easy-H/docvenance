@@ -1,6 +1,6 @@
 # 그래프와 웹 페이지
 
-그래프는 [Vega-Lite](https://vega.github.io/vega-lite/) 파일로 그린다. 슬라이더와 계산을 직접 짜야 하면 HTML 파일을 쓴다. 둘 다 파일을 가리키는 링크만 한 문단에 적으면 그 자리에 펼쳐진다. GitHub에서는 보통 링크로 보인다.
+그래프는 선언적 시각화 문법인 [Vega-Lite](https://vega.github.io/vega-lite/) 파일로 적는다. 그리는 코드 대신 어떤 데이터를 어느 축과 색에 놓을지만 적으면 된다. 선언으로 안 되는 화면은 HTML 파일을 쓴다. 둘 다 파일을 가리키는 링크만 한 문단에 적으면 그 자리에 펼쳐진다. GitHub에서는 보통 링크로 보인다.
 
 ```markdown
 [경기당 득점](charts/runs.vl.json)
@@ -34,6 +34,35 @@
 - 슬라이더, 선택, 확대는 Vega-Lite의 [`params`](https://vega.github.io/vega-lite/docs/parameter.html)로 만든다.
 - CSV는 UTF-8이어야 한다. 데이터 파일이 없으면 빌드가 실패한다. JSON이 깨졌거나 Vega-Lite가 아니면 링크로 두고 빌드 기록에 알린다.
 - Vega-Lite는 그래프가 있는 페이지에서만 CDN(jsDelivr)에서 불러온다. 불러오지 못하면 빌드할 때 그린 정적 그림이 남는다.
+
+### 범례를 눌러 끄고 켜기
+
+읽는 사람이 범례의 항목을 누르면 그 계열이 사라지고, 다시 누르면 나타난다.
+
+```json
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/runs.csv"},
+  "params": [{
+    "name": "shown",
+    "select": {"type": "point", "fields": ["리그"], "toggle": "true", "clear": false},
+    "bind": {"legend": "click[event.item && event.item.datum && (event.item.datum.value == 'MLB' || event.item.datum.value == 'KBO')]"},
+    "value": [{"리그": "MLB"}, {"리그": "KBO"}]
+  }],
+  "transform": [{"filter": {"param": "shown", "empty": false}}],
+  "mark": "line",
+  "encoding": {
+    "x": {"field": "연도", "type": "quantitative", "scale": {"domain": [1982, 2025]}, "axis": {"format": "d"}},
+    "y": {"field": "득점", "type": "quantitative", "scale": {"domain": [0, 6]}},
+    "color": {"field": "리그", "scale": {"domain": ["MLB", "KBO"]}}
+  }
+}
+```
+
+- `value`에는 처음에 보일 항목을 모두 적고, `bind`의 조건에도 같은 항목을 적는다. `"bind": "legend"`로 줄이면 그래프의 다른 곳을 눌러도 직전에 누른 항목이 뒤집힌다.
+- 색과 축의 `domain`을 적어 둔다. 없으면 끈 항목이 범례에서 사라져 다시 켤 수 없고, 축도 움직인다.
+- `layer`를 쓰면 `params`는 그 범례가 처음 나오는 층에, `filter`는 끄고 켤 층마다 적는다.
+- 테마를 바꾸면 그래프를 다시 그리므로 모두 켜진 처음 모습으로 돌아간다.
 
 ## 웹 페이지
 
