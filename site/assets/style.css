@@ -71,7 +71,7 @@ a:hover { text-decoration: underline; }
 /* ---------------------------------------------------------------- 배치 */
 .layout { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--toc-width); max-width: calc(var(--sidebar-width) + var(--content-width) + var(--toc-width) + 6rem); margin: 0 auto; }
 .sidebar, .toc { position: sticky; top: var(--topbar-height); align-self: start; max-height: calc(100vh - var(--topbar-height)); overflow: auto; padding: 1.5rem 1rem; font-size: .875rem; line-height: 1.5; }
-.content { min-width: 0; padding: 1.5rem 2rem 6rem; }
+.content { min-width: 0; padding: 1.5rem 2rem 2rem; }
 .markdown { max-width: var(--content-width); animation: rise .35s var(--ease); }
 .markdown :target { animation: flash 1.2s var(--ease); }
 
@@ -190,7 +190,8 @@ a:hover { text-decoration: underline; }
   .nav-toggle { display: inline-flex; }
   .sidebar { position: fixed; inset: var(--topbar-height) auto 0 0; width: min(20rem, 85vw); z-index: 15; max-height: none; background: var(--bg); border-right: 1px solid var(--line); box-shadow: 8px 0 24px rgba(0,0,0,.15); transform: translateX(-105%); visibility: hidden; transition: transform var(--mid) var(--ease), visibility 0s linear var(--mid); }
   body.nav-open .sidebar { transform: none; visibility: visible; transition: transform var(--mid) var(--ease), visibility 0s; }
-  .content { padding: 1.25rem 1rem 6rem; }
+  /* 좁은 화면에서는 버튼 묶음이 본문 위에 놓이므로, 맨 아래 내용이 가리지 않게 버튼 높이(최대 4개 + 아래 간격)만큼 비운다 */
+  .content { padding: 1.25rem 1rem calc(4 * 2.9rem + 3 * .5rem + 1.5rem); }
   .search { width: 9rem; }
   .fab { right: 1rem; bottom: 1rem; gap: .5rem; }
   .fab-btn, .fb-open { width: 2.9rem; height: 2.9rem; }
@@ -222,5 +223,5 @@ html { scroll-behavior: smooth; }
 .no-motion *, .no-motion *::before, .no-motion *::after, .no-motion ::backdrop { animation: none !important; transition: none !important; }
 
 /* 푸터(configure.yaml의 footer) */
-.site-footer { max-width: var(--content-width); margin-top: 4rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .875rem; line-height: 1.6; }
+.site-footer { max-width: var(--content-width); margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .875rem; line-height: 1.6; }
 .site-footer p { margin: .25rem 0; }
