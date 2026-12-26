@@ -5,7 +5,7 @@
 #   permissions: { contents: read, pages: write, id-token: write }
 #   jobs:
 #     site:
-#       uses: Easy-H/research-site/.github/workflows/build.yml@main
+#       uses: Easy-H/research-site-kit/.github/workflows/build.yml@main
 #       with:
 #         feedback_endpoint: https://….workers.dev   # 없으면 지적하기 버튼이 나오지 않는다
 
@@ -19,9 +19,9 @@ on:
         type: string
         default: ''
       site_repository:
-        description: 빌더를 가져올 저장소. research-site를 포크했다면 포크한 저장소로 바꾼다
+        description: 빌더를 가져올 저장소. research-site-kit을 포크했다면 포크한 저장소로 바꾼다
         type: string
-        default: Easy-H/research-site
+        default: Easy-H/research-site-kit
       site_ref:
         description: 빌더의 브랜치나 태그
         type: string
@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: docs
-      - name: research-site 가져오기
+      - name: research-site-kit 가져오기
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.site_repository }}

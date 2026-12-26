@@ -1,4 +1,4 @@
-# research-site
+# research-site-kit
 
 연구 저장소의 Markdown 문서를 웹 사이트로 만들고, 사이트에서 받은 지적을 해당 저장소의 GitHub 이슈로 등록한다. 연구 저장소에는 문서와 짧은 호출 워크플로 하나만 둔다.
 
@@ -44,7 +44,7 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
      cancel-in-progress: true
    jobs:
      site:
-       uses: Easy-H/research-site/.github/workflows/build.yml@main
+       uses: Easy-H/research-site-kit/.github/workflows/build.yml@main
        with:
          # 지적 접수처 주소. 이 줄이 없으면 지적하기(「!」) 버튼이 나오지 않는다.
          feedback_endpoint: https://research-site-relay.revulet.workers.dev
@@ -58,7 +58,7 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 | 입력 | 기본값 | 뜻 |
 | --- | --- | --- |
 | `feedback_endpoint` | 비어 있음 | 지적 접수처 주소. 비우면 지적하기 버튼과 모달을 넣지 않는다 |
-| `site_repository` | `Easy-H/research-site` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
+| `site_repository` | `Easy-H/research-site-kit` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
 | `site_ref` | `main` | 빌더의 브랜치나 태그 |
 
 목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.py`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
@@ -99,7 +99,7 @@ nav:
 
 ## 처음 설정
 
-1. **research-site 공개**: 연구 저장소의 워크플로가 이 저장소를 내려받으므로 공개 저장소여야 한다. 비밀 값은 들어 있지 않다.
+1. **research-site-kit 공개**: 연구 저장소의 워크플로가 이 저장소를 내려받으므로 공개 저장소여야 한다. 비밀 값은 들어 있지 않다.
 2. **GitHub App**: Settings → Developer settings → GitHub Apps → New GitHub App.
    - Homepage URL은 이 저장소 주소면 된다. Webhook의 Active는 끈다.
    - 권한은 Repository permissions의 Issues: Read and write만 준다.
@@ -114,7 +114,7 @@ nav:
    - Install App에서 대상 저장소가 있는 계정과 조직마다 설치하고, Only select repositories로 대상 저장소만 고른다.
    - 앱 대신 토큰을 쓰려면 `GITHUB_APP_ID`를 비워 두고 fine-grained 토큰(Issues: Read and write)을 `GITHUB_TOKEN`으로 넣는다. 토큰 하나로는 한 계정(또는 조직)의 저장소만 받을 수 있다. 둘 다 있으면 앱을 쓰고, 앱 인증이 실패할 때만 토큰을 쓴다.
 3. **Cloudflare Worker 배포**(무료 등급으로 충분하다)
-   - Cloudflare 대시보드 → Workers & Pages → Create → Import a repository에서 research-site를 고른다.
+   - Cloudflare 대시보드 → Workers & Pages → Create → Import a repository에서 research-site-kit을 고른다.
    - Worker 이름은 `relay/wrangler.toml`의 `name`과 같은 `research-site-relay`로 한다.
    - 빌드 설정: Root directory `relay`(화면에 바로 보이지 않으면 고급 설정을 펼친다), Deploy command `npx wrangler deploy`. Build watch paths가 있으면 `relay/*`로 둔다.
    - 배포 뒤 Worker의 Settings → Variables and Secrets에서 `GITHUB_APP_PRIVATE_KEY`를 **Secret** 유형으로 넣는다. 값은 변환한 `app-key.pem`의 내용 전체다. 넣은 뒤 내려받은 키와 변환한 키 파일은 지운다.
@@ -125,10 +125,10 @@ nav:
 
 ## 포크해서 쓰기
 
-research-site를 포크하면 빌더와 접수처를 자기 것으로 쓸 수 있다. 접수처 주소는 research-site가 아니라 각 연구 저장소의 `site.yml`에 있으므로, 포크에는 원래 저장소의 접수처가 따라가지 않는다.
+research-site-kit을 포크하면 빌더와 접수처를 자기 것으로 쓸 수 있다. 접수처 주소는 research-site-kit이 아니라 각 연구 저장소의 `site.yml`에 있으므로, 포크에는 원래 저장소의 접수처가 따라가지 않는다.
 
-1. research-site를 포크하고 공개 저장소로 둔다.
-2. 연구 저장소의 `site.yml`에서 `uses:`의 저장소를 포크로 바꾸고, `with:`에 `site_repository: <내 계정>/research-site`를 넣는다(빌더 파일도 포크에서 가져오게).
+1. research-site-kit을 포크하고 공개 저장소로 둔다.
+2. 연구 저장소의 `site.yml`에서 `uses:`의 저장소를 포크로 바꾸고, `with:`에 `site_repository: <내 계정>/research-site-kit`를 넣는다(빌더 파일도 포크에서 가져오게).
 3. 지적을 받지 않을 거면 `feedback_endpoint`를 넣지 않는다. 그러면 「!」 버튼이 나오지 않고, 접수처를 따로 만들 필요도 없다.
 4. 지적을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `GITHUB_APP_ID`와 `ALLOWED_REPOS`를 자기 앱과 저장소로 바꾼다. 사이트가 github.io에 있으면 `ALLOWED_ORIGINS`는 그대로 둬도 된다.
 
