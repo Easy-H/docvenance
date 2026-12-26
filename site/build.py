@@ -519,7 +519,7 @@ def js_box(code: str, opts: dict, env: dict, is_static: bool, line: int, label: 
     return run_box('js-run', opts, attrs, inner, caption, label) + run_code(code, 'js')
 
 
-def fill_snaps(out: Path, repo: str, snaps: list[dict], search: list[dict], warn, notice) -> None:
+def fill_snaps(out: Path, repo: str, snaps: list[dict], warn, notice) -> None:
     """js run의 대기 그림과 js static의 결과를 Chrome으로 만들어, 이미 써 둔 페이지의 자리 표시와 바꾼다."""
     if not snaps:
         return
@@ -545,9 +545,7 @@ def fill_snaps(out: Path, repo: str, snaps: list[dict], search: list[dict], warn
                          f'<div class="js-snap run-dark">{r["dark"]}</div>')
                 if s['static']:
                     # 표와 글은 검색되게 한다. 그림 안의 눈금 같은 글자는 뺀다.
-                    words = strip_tags(re.sub(r'<(svg|style)\b.*?</\1>', ' ', r['light'], flags=re.S).replace('<', ' <'))
-                    entry = next(e for e in search if e['u'] == ('' if page == '.' else page + '/'))
-                    entry['x'] = re.sub(r'\s+', ' ', f'{entry["x"]} {words}').strip()
+                    s['words'] = strip_tags(re.sub(r'<(svg|style)\b.*?</\1>', ' ', r['light'], flags=re.S).replace('<', ' <'))
             if s['static']:
                 shown = run_box('js-static', s['opts'], '', shown, s['opts'].get('caption'), s['label'])
             elif shown:
@@ -1091,6 +1089,35 @@ def toc_html(toc: list) -> str:
     return f'<p class="toc-title">이 문서의 목차</p><ul>{items}</ul>'
 
 
+# ---------------------------------------------------------------- 검색
+
+def search_entry(url: str, title: str, body: str, snaps: list[dict]) -> dict:
+    """검색 색인의 한 문서. u 주소, t 제목, x 본문, s 절 목록([앵커, 절 제목, x에서 시작하는 곳]).
+
+    보관한 지난 판(v/)의 site.js도 이 색인을 읽으므로 u, t, x의 뜻은 바꾸지 않는다.
+    시작하는 곳은 JavaScript의 문자열 길이(UTF-16)로 센다. 확장 한자는 두 칸이다."""
+    def clean(s: str) -> str:
+        s = strip_footnote_marks(s).replace('aria-hidden="true">#</a>', '></a>')
+        return re.sub(r'\s+', ' ', strip_tags(s)).strip()
+
+    body = re.sub(r'<table class="csv-data">.*?</table>', '', body, flags=re.S)
+    # js static의 결과를 그 블록이 있는 절에 넣는다.
+    body = re.sub(r'<!--rs-snap:(\d+)-->', lambda m: html.escape(snaps[int(m[1])].get('words', '')) + ' ', body)
+    marks = [(m.start(), html.unescape(m[2]), clean(m[3]))
+             for m in re.finditer(r'<h([1-6]) id="([^"]*)">(.*?)</h\1>', body, re.S) if m.start()]
+    notes = re.search(r'<section class="footnotes".*?<li id="([^"]*)"', body, re.S)
+    if notes:
+        marks.append((notes.start(), html.unescape(notes[1]), '각주'))
+    marks.sort()
+    text, sections = '', []
+    for (start, slug, name), end in zip([(0, '', '')] + marks, [m[0] for m in marks] + [len(body)]):
+        part = clean(body[start:end])
+        text += ' ' if text and part else ''
+        sections.append([slug, name, len(text.encode('utf-16-le')) // 2])
+        text += part
+    return {'u': url, 't': title, 'x': text, 's': sections}
+
+
 # ---------------------------------------------------------------- 빌드
 
 # 모든 페이지의 푸터에 붙는다. configure.yaml의 footer가 있으면 그 옆에 놓인다.
@@ -1222,13 +1249,9 @@ def main() -> int:
             math_js=(MATH_JS if 'class="math ' in body else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
             + (RUN_STYLE if 'class="run-code"' in body else '') + (JS_RUN_START if 'class="js-run"' in body else ''),
         ), encoding='utf-8')
-        search.append({
-            'u': '' if str(page) == '.' else page.as_posix() + '/',
-            't': titles[md],
-            'x': re.sub(r'\s+', ' ', strip_tags(strip_footnote_marks(re.sub(r'<table class="csv-data">.*?</table>', '', body, flags=re.S)).replace('aria-hidden="true">#</a>', '></a>'))).strip(),
-        })
+        search.append(('' if str(page) == '.' else page.as_posix() + '/', titles[md], body))
 
-    fill_snaps(out, a.repo, snaps, search, warnings.append, notices.append)
+    fill_snaps(out, a.repo, snaps, warnings.append, notices.append)
     if not any('drawMap' in s for s in sources.values()):
         for name in ('map.js', 'land.json'):  # 지도가 없는 사이트에는 넣지 않는다
             (out / 'assets' / name).unlink()
@@ -1265,7 +1288,7 @@ def main() -> int:
             warnings.append(f'configure.yaml: time_machine.hide_commits의 {c}는 문서의 판이 아닙니다')
     if vault and (size := vault.publish()) > 700_000_000:
         notices.append(f'보관한 판이 {size // 1_000_000}MB입니다. GitHub Pages 사이트는 1GB까지입니다')
-    (out / 'assets' / 'search.json').write_text(json.dumps(search, ensure_ascii=False), encoding='utf-8')
+    (out / 'assets' / 'search.json').write_text(json.dumps([search_entry(*s, snaps) for s in search], ensure_ascii=False), encoding='utf-8')
     (out / '.nojekyll').write_text('')
     for w in notices:
         # GitHub Actions에서는 실행 요약에 경고로 보인다.
