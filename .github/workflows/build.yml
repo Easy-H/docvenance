@@ -37,10 +37,10 @@ jobs:
           --docs docs
           --repo "${{ github.repository }}"
           --endpoint "$FEEDBACK_ENDPOINT"
-          --out site
+          --out _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
 
   deploy:
     needs: build

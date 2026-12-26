@@ -1,0 +1,109 @@
+{#- 페이지마다 붙는 지적하기 폼. 접수처 주소는 빌드 때 config.extra.feedback.endpoint로 들어온다. -#}
+{% set fb = config.extra.feedback %}
+<details class="rs-feedback" id="rs-feedback">
+  <summary>이 문서에 지적하기</summary>
+  {% if fb.endpoint %}
+  <form data-endpoint="{{ fb.endpoint }}/submit" data-repo="{{ fb.repo }}">
+    <p class="rs-note">
+      보내 주신 내용은 이 저장소의 <strong>공개 GitHub 이슈</strong>로 올라갑니다. 로그인은 필요 없습니다.
+    </p>
+    <label>지적 내용 <span class="rs-req">(필수)</span>
+      <textarea name="body" rows="6" maxlength="10000" required></textarea>
+    </label>
+    <label>근거 자료 <span class="rs-opt">(선택: 사료, 논문, 쪽수 등)</span>
+      <textarea name="evidence" rows="3" maxlength="5000"></textarea>
+    </label>
+    <label class="rs-check">
+      <input type="checkbox" name="consent">
+      연락처를 공개 이슈에 함께 올리는 데 동의합니다
+    </label>
+    <label class="rs-contact" hidden>연락처 <span class="rs-opt">(이메일 등, 공개됩니다)</span>
+      <input type="text" name="contact" maxlength="200" autocomplete="email">
+    </label>
+    <p class="rs-note rs-no-contact">동의하지 않으면 연락처는 받지 않습니다.</p>
+    <div class="rs-hp" aria-hidden="true">
+      <label>웹사이트 <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+    </div>
+    <button type="submit" class="md-button md-button--primary">보내기</button>
+    <p class="rs-status" role="status"></p>
+  </form>
+  {% else %}
+  <p class="rs-note">지적하기 접수처를 준비하고 있습니다.</p>
+  {% endif %}
+</details>
+
+<style>
+  .rs-feedback { margin-top: 3rem; padding: .6rem 1rem; border: 1px solid var(--md-default-fg-color--lightest); border-radius: .2rem; }
+  .rs-feedback summary { cursor: pointer; font-weight: 600; }
+  .rs-feedback form { display: grid; gap: .8rem; margin-top: .8rem; }
+  .rs-feedback label { display: grid; gap: .3rem; }
+  .rs-feedback label.rs-check { display: flex; gap: .5rem; align-items: center; }
+  .rs-feedback textarea, .rs-feedback input[type=text] { font: inherit; padding: .4rem; border: 1px solid var(--md-default-fg-color--lighter); border-radius: .2rem; background: var(--md-default-bg-color); color: var(--md-default-fg-color); }
+  .rs-feedback .rs-note, .rs-feedback .rs-opt { color: var(--md-default-fg-color--light); font-size: .85em; margin: 0; }
+  .rs-feedback .rs-req { color: var(--md-accent-fg-color); font-size: .85em; }
+  .rs-feedback .rs-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .rs-feedback .rs-status { margin: 0; }
+  .rs-feedback button { justify-self: start; }
+</style>
+
+{% if fb.endpoint %}
+<script>
+(function () {
+  var form = document.querySelector('#rs-feedback form');
+  if (!form || form.dataset.bound) return;
+  form.dataset.bound = '1';
+  var consent = form.elements.consent;
+  var contactBox = form.querySelector('.rs-contact');
+  var noContact = form.querySelector('.rs-no-contact');
+  var status = form.querySelector('.rs-status');
+  var button = form.querySelector('button');
+
+  consent.addEventListener('change', function () {
+    contactBox.hidden = !consent.checked;
+    noContact.hidden = consent.checked;
+    if (!consent.checked) form.elements.contact.value = '';
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var payload = {
+      repo: form.dataset.repo,
+      page_url: location.origin + location.pathname,
+      page_title: document.title.split(' - ')[0],
+      body: form.elements.body.value,
+      evidence: form.elements.evidence.value,
+      consent: consent.checked,
+      contact: consent.checked ? form.elements.contact.value : '',
+      website: form.elements.website.value
+    };
+    button.disabled = true;
+    status.textContent = '보내는 중…';
+    fetch(form.dataset.endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      if (r.ok) {
+        form.reset();
+        contactBox.hidden = true; noContact.hidden = false;
+        status.innerHTML = '';
+        status.append('접수되었습니다. 고맙습니다. ');
+        if (r.data.url) {
+          var a = document.createElement('a');
+          a.href = r.data.url; a.textContent = '등록된 이슈 보기';
+          status.append(a);
+        }
+      } else {
+        status.textContent = r.data.error || '접수하지 못했습니다. 잠시 뒤에 다시 보내 주세요.';
+      }
+    }).catch(function () {
+      status.textContent = '접수처에 연결하지 못했습니다. 잠시 뒤에 다시 보내 주세요.';
+    }).finally(function () {
+      button.disabled = false;
+    });
+  });
+})();
+</script>
+{% endif %}
