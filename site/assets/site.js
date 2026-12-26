@@ -11,6 +11,28 @@ window.rsRenderMath = function () {
   });
 };
 
+// Mermaid: 빌더가 pre.mermaid에 담아 둔 원문을 그린다. Mermaid는 그런 블록이 있는 페이지에서만 불러온다.
+// 테마를 바꾸면 원문으로 되돌려 그 테마 색으로 다시 그린다.
+window.rsRenderMermaid = function () {
+  if (!window.mermaid) return;
+  var root = document.documentElement;
+  var dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  var nodes = Array.prototype.slice.call(document.querySelectorAll('pre.mermaid'));
+  nodes.forEach(function (el) {
+    if (el.dataset.src === undefined) el.dataset.src = el.textContent;
+    else { el.removeAttribute('data-processed'); el.textContent = el.dataset.src; }
+  });
+  // 차트 계열 색: 색각 이상에서도 이웃한 계열이 구분되도록 고른 순서의 8색(어두운 테마는 같은 색상을 어두운 배경에 맞춘 값)
+  var palette = dark
+    ? '#338ced, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #eb6263'
+    : '#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647';
+  window.mermaid.initialize({
+    startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict',
+    themeVariables: { xyChart: { plotColorPalette: palette, backgroundColor: 'transparent' } },
+  });
+  window.mermaid.run({ nodes: nodes }).catch(function () { /* 그리지 못한 블록은 원문을 그대로 둔다 */ });
+};
+
 // 문서 사이트의 화면 동작: 테마, 목차 열기, 검색, 제안하기 모달과 이 문서에 들어온 제안 목록.
 (function () {
   var body = document.body;
@@ -28,6 +50,7 @@ window.rsRenderMath = function () {
       : matchMedia('(prefers-color-scheme: dark)').matches;
     root.dataset.theme = dark ? 'light' : 'dark';
     localStorage.setItem('rs-theme', root.dataset.theme);
+    if (window.rsRenderMermaid) window.rsRenderMermaid();
   });
 
   // ------------------------------------------------------------ 좁은 화면의 목차

@@ -86,8 +86,12 @@ _fence = MD.renderer.rules['fence']
 
 def _math_fence(self, tokens, idx, options, env):
     token = tokens[idx]
-    if token.info.strip().lower() == 'math':
+    lang = token.info.strip().lower()
+    if lang == 'math':
         return f'<div class="math block">\n{html.escape(token.content)}</div>\n'
+    if lang == 'mermaid':
+        # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
+        return f'<pre class="mermaid">{html.escape(token.content)}</pre>\n'
     return _fence(tokens, idx, options, env)
 
 
@@ -99,6 +103,11 @@ MATH_CSS = (f'<link rel="stylesheet" href="{KATEX}/katex.min.css" '
 MATH_JS = (f'<script src="{KATEX}/katex.min.js" '
            'integrity="sha384-e3vlPAvhDRdkx+oYeJja1PD+npQ2/+zdMck4nH0/fqHOCK2iDt9S3/RYjeuZwKFJ" crossorigin="anonymous"></script>\n'
            '<script>window.rsRenderMath && window.rsRenderMath();</script>')
+MERMAID = 'https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js'
+MERMAID_JS = (f'<script src="{MERMAID}" '
+              'integrity="sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F" crossorigin="anonymous"></script>\n'
+              '<script>window.rsRenderMermaid && window.rsRenderMermaid();</script>\n'
+              '<style>.markdown pre.mermaid { padding: 0; background: none; text-align: center; }</style>')
 
 
 # ---------------------------------------------------------------- 문서 모으기
@@ -394,7 +403,7 @@ def main() -> int:
             html_class='' if theme['animation'] else ' no-motion',
             footer=f'<footer class="site-footer">{footer}</footer>',
             math_css=MATH_CSS if 'class="math ' in body else '',
-            math_js=MATH_JS if 'class="math ' in body else '',
+            math_js=(MATH_JS if 'class="math ' in body else '') + (MERMAID_JS if '<pre class="mermaid">' in body else ''),
         ), encoding='utf-8')
         search.append({
             'u': '' if str(page) == '.' else page.as_posix() + '/',
