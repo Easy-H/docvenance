@@ -1,0 +1,9 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/표.csv"},
+  "mark": {"type": "bar", "tooltip": true},
+  "encoding": {
+    "x": {"field": "이름", "type": "nominal"},
+    "y": {"field": "값", "type": "quantitative"}
+  }
+}

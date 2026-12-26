@@ -55,7 +55,7 @@ window.rsRenderMermaid = function () {
 
 // js run: 빌더가 div.js-run의 data-code에 담아 둔 코드를 모듈로 실행한다. 테마를 바꾸면 다시 실행한다.
 // 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), load(이름), theme({dark, palette, fg, soft, bg, line}).
-// 지도(data-preview="map")는 코드 대신 옆의 링크가 가리키는 파일이나 data-geojson의 GeoJSON을 그린다.
+// 지도, 그래프, 웹 페이지(data-preview="map|graph|page")는 코드 대신 옆의 링크가 가리키는 파일(지도는 data-geojson도)을 보인다.
 // load(이름)은 같은 문서의 python run 블록이 export(이름, 값)으로 내보낸 데이터다.
 // 대체 그림(.run-fallback)은 처음부터 보이고, 실행이 끝나 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
 // import 문은 모듈 맨 위로 옮기고 나머지는 async 함수 안에서 실행하므로 await를 바로 쓸 수 있다.
@@ -191,31 +191,122 @@ window.rsJsRun = (function () {
     out.appendChild(div);
     return Promise.all([data, mapReady()]).then(function (got) { return window.rsDrawMap(got[0], currentTheme(), div); });
   };
-  window.rsGeojson = function (url) {
+
+  // Vega-Lite. 그래프가 있을 때만 불러온다. 뒤의 것이 앞의 것을 쓰므로 차례대로 실행한다(async = false).
+  var VEGA = [
+    ['vega@6.4.5/build/vega.min.js', 'sha384-B5kbCD1VEbxXpZhusTtGNhVR0cYATrEurkjqj9/nMW5pWJ4WznOAA5yioL/Aac+z'],
+    ['vega-lite@6.5.0/build/vega-lite.min.js', 'sha384-pV2l7nzmyxZh02knvUH7N8zvtyCYsYiGt+SsE/emG/dFiBI6G0YJZFZ2FzEX72P3'],
+    ['vega-embed@8.0.1/build/vega-embed.min.js', 'sha384-dMEwTVB5mQmqlvej+yVMb2DLjzVCip3MCQ5w5FL5XWeyzBMEXt0TZF2d2CNVmZBW'],
+  ];
+  var vega = null;
+  function vegaReady() {
+    vega = vega || Promise.all(VEGA.map(function (f) {
+      return new Promise(function (done, fail) {
+        var s = document.createElement('script');
+        s.async = false;
+        s.src = 'https://cdn.jsdelivr.net/npm/' + f[0]; s.integrity = f[1]; s.crossOrigin = 'anonymous';
+        s.onload = done;
+        s.onerror = function () { s.remove(); vega = null; fail(new Error('그래프 라이브러리(Vega-Lite)를 불러오지 못했습니다')); };
+        document.head.appendChild(s);
+      });
+    }));
+    return vega;
+  }
+  // url의 Vega-Lite 그래프를 out에 그리고, 치우는 함수를 돌려준다. 색과 글꼴은 사이트에 맞추고, 그래프 파일의 config가 있으면 그것을 따른다.
+  window.rsGraph = function (url, out) {
+    var div = document.createElement('div');
+    div.className = 'rs-graph';
+    out.appendChild(div);
+    return Promise.all([window.rsJson(url), vegaReady()]).then(function (got) {
+      var spec = got[0], t = currentTheme(), failed = null;
+      // 폭을 적지 않은 그래프는 본문 폭에 맞춘다. 여러 그래프를 나란히 놓은 것은 Vega-Lite가 이것을 지원하지 않는다.
+      if (spec.width === undefined && (spec.mark || spec.layer) && !((spec.encoding || {}).row || (spec.encoding || {}).column || (spec.encoding || {}).facet)) spec.width = 'container';
+      var words = { labelColor: t.fg, titleColor: t.fg };
+      var loader = window.vega.loader({ baseURL: new URL('.', url).href }), get = loader.load;
+      loader.load = function (uri, options) { return get.call(loader, uri, options).catch(function (e) { failed = uri; throw e; }); };
+      return window.vegaEmbed(div, spec, {
+        renderer: 'svg', actions: false, loader: loader, tooltip: { theme: t.dark ? 'dark' : 'light' },
+        config: {
+          background: 'transparent', font: getComputedStyle(document.body).fontFamily, view: { stroke: null },
+          axis: Object.assign({ gridColor: t.line, domainColor: t.soft, tickColor: t.soft }, words), legend: words, header: words,
+          title: { color: t.fg, subtitleColor: t.soft }, mark: { color: t.palette[0] }, text: { color: t.fg }, rule: { color: t.fg },
+          range: { category: t.palette },
+        },
+      }).then(function (r) {
+        if (failed) { r.finalize(); throw new Error('그래프의 데이터를 읽지 못했습니다: ' + failed); }
+        return function () { r.finalize(); };
+      });
+    });
+  };
+
+  // 저장소의 HTML 파일을 틀(iframe)에 넣고, 내용이 자리 잡으면 치우는 함수를 돌려준다. height를 주면 높이를 고정한다.
+  // 안쪽의 prefers-color-scheme은 틀의 color-scheme을 따르므로, 테마가 바뀌면 그것만 바꾼다(다시 열면 읽는 사람이 바꾼 값이 사라진다).
+  window.rsPage = function (url, out, title, height) {
+    var frame = document.createElement('iframe'), watch = null;
+    frame.className = 'rs-page'; frame.title = title; frame.src = url;
+    frame.style.colorScheme = currentTheme().dark ? 'dark' : 'light';
+    if (height) frame.style.height = height + 'px';
+    out.appendChild(frame);
+    return new Promise(function (done) {
+      frame.onload = function () {
+        var stop = function () { if (watch) watch.disconnect(); };
+        var finish = function () { done(stop); }, quiet = setTimeout(finish, 300), limit = setTimeout(finish, 5000);
+        var root = null;
+        try { root = frame.contentDocument.documentElement; } catch (e) { /* 다른 사이트로 넘어간 페이지는 높이를 알 수 없다 */ }
+        if (!root) return;
+        stop();
+        var last = 0, step = 0, same = 0;
+        watch = new ResizeObserver(function () {
+          clearTimeout(quiet); quiet = setTimeout(function () { clearTimeout(limit); finish(); }, 300);
+          if (height) return;
+          var h = Math.ceil(root.getBoundingClientRect().height);
+          if (!h || h === last) return;
+          // 높이를 화면에 맞춘 페이지(100vh)는 틀을 키울 때마다 같은 만큼 더 커진다. 그러면 멈춘다.
+          same = h - last === step ? same + 1 : 0;
+          step = h - last; last = h;
+          if (step > 0 && same >= 3) { stop(); h = 480; }
+          frame.style.height = h + 'px';
+        });
+        watch.observe(root);
+      };
+    });
+  };
+
+  window.rsJson = function (url) {
     return fetch(url).then(function (r) {
       if (!r.ok) throw new Error('파일을 읽지 못했습니다(' + r.status + ')');
       return r.json();
     });
   };
-  function embedMap(box, out, turn) {
-    var data = box.dataset.geojson ? JSON.parse(box.dataset.geojson) : window.rsGeojson(box.querySelector('.file-tools a').href);
-    return window.rsMap(data, out, 420).then(function (m) {
-      if (m && turn === box.rsTurn) box.rsMaps.push(m);
-    });
-  }
+  // 펼친 파일: 종류 → 결과 칸에 그리고, 치우는 함수를 돌려주는 함수
+  var fileOf = function (box) { return box.querySelector('.file-tools a').href; };
+  var EMBEDS = {
+    map: function (box, out) {
+      return window.rsMap(box.dataset.geojson ? JSON.parse(box.dataset.geojson) : window.rsJson(fileOf(box)), out, 420)
+        .then(function (m) { return m && function () { m.remove(); }; });
+    },
+    graph: function (box, out) { return window.rsGraph(fileOf(box), out); },
+    page: function (box, out) {
+      var caption = box.parentNode.querySelector('figcaption');
+      return window.rsPage(fileOf(box), out, caption ? caption.textContent : '');
+    },
+  };
 
   return function () {
     document.querySelectorAll('.js-run').forEach(function (box) {
       var out = box.querySelector('.run-out');
       var fallback = box.querySelector('.run-fallback');
+      var embed = EMBEDS[box.dataset.preview], frame = out.querySelector('.rs-page');
+      if (frame) { frame.style.colorScheme = currentTheme().dark ? 'dark' : 'light'; return; }
       var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 실행했으면 앞 실행의 결과는 무시한다
-      (box.rsMaps || []).forEach(function (m) { m.remove(); });
-      box.rsMaps = [];
+      if (box.rsClear) box.rsClear();
+      box.rsClear = null;
       out.replaceChildren();
       box.classList.remove('ready');
       delete box.dataset.error; // 빌드(jssnap.py)가 ready와 이 값으로 실행이 끝났는지 안다
       box.querySelectorAll('.run-note').forEach(function (n) { n.remove(); });
-      (box.dataset.preview === 'map' ? embedMap(box, out, turn) : load(box.dataset.code).then(function (m) { return m.default(helpers(box, out)); }))
+      (embed ? embed(box, out).then(function (clear) { if (turn === box.rsTurn) box.rsClear = clear; else if (clear) clear(); })
+        : load(box.dataset.code).then(function (m) { return m.default(helpers(box, out)); }))
         .then(function () { if (turn === box.rsTurn) box.classList.add('ready'); })
         .catch(function (e) {
           if (turn !== box.rsTurn) return;
@@ -383,8 +474,8 @@ window.rsJsRun = (function () {
           if (box.width) b.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
         }
       });
-      // 지도는 복사하면 크기가 어긋나므로 정적 그림을 보인다.
-      copy.querySelectorAll('.js-run:has(.rs-map):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
+      // 지도와 웹 페이지는 복사해서 쓸 수 없으므로 정적 그림을 보인다.
+      copy.querySelectorAll('.js-run:is(:has(.rs-map), [data-preview="page"]):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
       copy.querySelectorAll('.footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
       return copy;
     }
@@ -451,6 +542,16 @@ window.rsJsRun = (function () {
       p.className = 'preview-note'; p.textContent = text;
       return p;
     }
+    // 화면에 붙은 뒤에 그려야 크기를 잴 수 있는 미리보기
+    function drawn(draw) {
+      var div = document.createElement('div');
+      div.className = 'preview-embed';
+      setTimeout(function () {
+        draw(div).catch(function (e) { div.replaceChildren(note('보이지 못했습니다: ' + e.message)); }).then(function () { if (div.isConnected) place(); });
+        place();
+      });
+      return [div];
+    }
     // 파일 종류(data-preview) → 주소를 받아 보일 요소들을 돌려주는 함수
     var FILES = {
       csv: function (url) {
@@ -479,17 +580,10 @@ window.rsJsRun = (function () {
         });
       },
       map: function (url) {
-        return window.rsGeojson(url).then(function (data) {
-          var div = document.createElement('div');
-          div.className = 'preview-map';
-          // 화면에 붙은 뒤에 그려야 크기를 잴 수 있다.
-          setTimeout(function () {
-            window.rsMap(data, div, 240).catch(function (e) { div.replaceChildren(note('지도를 그리지 못했습니다: ' + e.message)); });
-            place();
-          });
-          return [div];
-        });
+        return window.rsJson(url).then(function (data) { return drawn(function (div) { return window.rsMap(data, div, 240); }); });
       },
+      graph: function (url) { return Promise.resolve(drawn(function (div) { return window.rsGraph(url, div); })); },
+      page: function (url) { return Promise.resolve(drawn(function (div) { return window.rsPage(url, div, '미리보기', 300); })); },
       image: function (url) {
         return new Promise(function (done, fail) {
           var img = new Image();

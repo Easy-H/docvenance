@@ -61,6 +61,42 @@ def test_file_alone_in_a_paragraph_is_opened(site):
     assert (kept / 'data/유적.geojson').exists() and (kept / 'assets/map.js').exists()
 
 
+def test_graph_and_page_are_opened(site):
+    page = site.page('기능')
+    graph = section(page, '<figure class="fig" id="이름별-값">', '</figure>')
+    assert '그래프 2:</strong> 이름별 값' in graph and 'data-preview="graph"' in graph
+    assert graph.count('class="js-snap') == 2 and '<svg' in graph
+    frame = section(page, '<figure class="fig" id="기준-바꾸기">', '</figure>')
+    assert '그래프 3:</strong> 기준 바꾸기' in frame and 'target="_blank" rel="noopener">따로 열기' in frame
+    assert re.search(r'_run/page\d+-1-light\.png', frame)
+    assert 'data-preview="graph">그래프 파일</a>' in page and 'data-preview="page">페이지 파일</a>' in page
+    kept = next((site.out / 'v').glob('*/기능')).parent
+    assert all((kept / f).exists() for f in ('charts/값.vl.json', 'charts/기준.html', 'data/표.csv'))
+
+
+def test_broken_graphs_and_pages(make):
+    r = make({'README.md': '# 가\n\n[아님](a.vl.json)\n\n[오류](b.html)\n\n[보통](c.json)\n', 'a.vl.json': '{"a": 1}', 'c.json': '{"mark": "bar"}',
+              'b.html': '<p>글</p><script>없는함수()</script>'})
+    said = r.stdout + r.stderr
+    assert r.code == 0 and 'a.vl.json을(를) 펼치지 못해' in said and '웹 페이지(5행)에서 오류가 났습니다' in said and '없는함수' in said
+    page = (r.out / 'index.html').read_text(encoding='utf-8')
+    assert 'data-preview="text">보통</a>' in page and page.count('<figure') == 1
+
+
+def test_linked_files_are_followed(tmp_path):
+    sys.path.insert(0, str(ROOT / 'site'))
+    from pathlib import PurePosixPath as P
+    import build as builder
+    files = {'x/p.html': '<script type="module" src="lib/a.js"></script><style>b{background:url(bg.png)}</style>', 'x/lib/a.js': "import './b.js'; fetch('../../d/v%20w.csv')",
+             'x/lib/b.js': '', 'x/bg.png': '', 'd/v w.csv': '', 'd/other.csv': '', 'g.vl.json': '{"layer": [{"data": {"url": "d/other.csv"}}, {"data": {"url": "https://example.com/a.csv"}}]}'}
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding='utf-8')
+    found = lambda source: builder.linked_files(P('x/doc.md'), source, tmp_path, {P(f) for f in files})
+    assert found('[가](p.html)') == {'x/p.html', 'x/lib/a.js', 'x/lib/b.js', 'x/bg.png', 'd/v w.csv'}
+    assert found('[나](../g.vl.json)') == {'g.vl.json', 'd/other.csv'}
+
+
 def test_map_still_does_not_make_a_new_version(make, tmp_path):
     archive = tmp_path / 'archive'
     place = '{"type": "Point", "coordinates": [127, %d]}'
@@ -321,11 +357,12 @@ def test_archive_grows_only_for_changed_page(site, tmp_path):
     ('[@nokey]', '그런 이름이나 참고문헌이 없습니다'),
     ('각주[^x]', '내용이 없는 각주'),
     ('[끊김](없음.csv)', '찾을 수 없는 링크'),
+    ('[그래프](g.vl.json)', '데이터 파일이 없습니다: 없음.csv'),
     ('```python run\n1 / 0\n```', 'ZeroDivisionError'),
     ('```geojson\n{"type": 1\n```', 'JSON이 아닙니다'),
 ])
 def test_mistakes_fail_the_build(make, text, message):
-    r = make({'README.md': f'# 가\n\n{text}\n', 'b.md': '# 나\n\n```mermaid id=fig-x\ngraph LR; A-->B\n```\n\n## 절 {#s}\n'})
+    r = make({'g.vl.json': '{"mark": "bar", "data": {"url": "없음.csv"}}', 'README.md': f'# 가\n\n{text}\n', 'b.md': '# 나\n\n```mermaid id=fig-x\ngraph LR; A-->B\n```\n\n## 절 {#s}\n'})
     assert r.code == 1 and message in r.stderr
 
 

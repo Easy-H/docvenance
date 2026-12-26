@@ -198,10 +198,58 @@ def test_map(open_page):
     expect(box.locator('.run-light img')).to_be_visible()
 
 
-def test_map_without_network_shows_still(open_page):
-    box = open_page('기능/').locator('[id="주요-유적"] .js-run')
-    expect(box.locator('.run-note')).to_be_visible()
+def test_graph(open_page):
+    page = open_page('기능/', network=True, color_scheme='light')
+    box = page.locator('[id="이름별-값"] .js-run')
+    expect(box).to_have_class(re.compile('ready'), timeout=20000)
+    bars = box.locator('.run-out .mark-rect path')
+    expect(bars).to_have_count(3)
+    assert bars.first.get_attribute('fill') == '#257de0'
+    page.click('[data-theme-toggle]')
+    expect(box.locator('.run-out .mark-rect path').first).to_have_attribute('fill', '#338ced')
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role('link', name='그래프 파일', exact=True).hover()
+    expect(page.locator('.preview .mark-rect path')).to_have_count(3, timeout=20000)
+    page.emulate_media(media='print')
+    page.evaluate("document.querySelector('article').style.width = '500px'")  # 종이는 화면보다 좁다
+    assert box.locator('.run-out svg').first.bounding_box()['width'] <= 500
+
+
+def test_page_in_frame(open_page):
+    page = open_page('기능/', color_scheme='null')
+    box = page.locator('[id="기준-바꾸기"] .js-run')
+    expect(box).to_have_class(re.compile('ready'), timeout=20000)
+    inside = box.frame_locator('iframe')
+    expect(inside.locator('#out')).to_have_text('2 이상: 2개')
+    assert box.locator('iframe').bounding_box()['height'] == 260
+    inside.locator('input').fill('5')
+    dark = "document.querySelector('.rs-page').contentWindow.matchMedia('(prefers-color-scheme: dark)').matches"
+    before = page.evaluate(dark)
+    page.click('[data-theme-toggle]')
+    page.wait_for_function(f'{dark} !== {str(before).lower()}')
+    expect(inside.locator('#out')).to_have_text('5 이상: 1개')  # 테마를 바꿔도 읽는 사람이 바꾼 값은 남는다
+    page.get_by_role('link', name='페이지 파일').hover()
+    expect(page.locator('.preview').frame_locator('iframe').locator('#out')).to_have_text('2 이상: 2개')
+    page.emulate_media(media='print')
+    expect(box.locator('.run-out')).to_be_hidden()
     expect(box.locator('.run-light img')).to_be_visible()
+
+
+@pytest.mark.parametrize('body, expected', [('height: 100vh', 480), ('height: 900px', 916)])
+def test_frame_height(open_page, body, expected):
+    page = open_page('기능/')
+    page.route('**/charts/*.html', lambda r: r.fulfill(content_type='text/html', body=f'<!doctype html><style>body {{ {body} }}</style>'))
+    page.reload()
+    page.wait_for_function(f"document.querySelector('.rs-page')?.offsetHeight === {expected}")
+    page.wait_for_timeout(500)
+    assert page.locator('.rs-page').bounding_box()['height'] == expected
+
+
+@pytest.mark.parametrize('name', ['주요-유적', '이름별-값'])
+def test_without_network_shows_still(open_page, name):
+    box = open_page('기능/').locator(f'[id="{name}"] .js-run')
+    expect(box.locator('.run-note')).to_be_visible()
+    expect(box.locator('.run-light :is(img, svg)').first).to_be_visible()
 
 
 def test_theme_toggle_is_remembered(open_page):

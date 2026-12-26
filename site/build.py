@@ -144,7 +144,7 @@ def _math_fence(self, tokens, idx, options, env):
         # GitHub과 같이 블록에 적은 GeoJSON을 지도로 그린다.
         why = geojson_error(token.content)
         if not why:
-            return map_box(env, token.map[0] + 1, None, token.content)
+            return embed_box(env, 'map', token.map[0] + 1, None, token.content)
         env.get('warn', lambda _: None)(f'{env.get("md")}: geojson 블록({token.map[0] + 1}행): {why}')
     return _fence(tokens, idx, options, env)
 
@@ -282,7 +282,7 @@ def figure_open(name: str | None, kind: str = 'fig') -> Token:
     return Token('figure_open', 'figure', 1, attrs={'class': kind, **({'id': name} if name else {})}, block=True)
 
 
-# 파일 펼치기: 문단에 저장소 안의 CSV(TSV)나 GeoJSON을 가리키는 링크만 있으면 그 자리에 표나 지도로 보인다.
+# 파일 펼치기: 문단에 저장소 안의 CSV(TSV), GeoJSON, Vega-Lite(.vl.json), HTML을 가리키는 링크만 있으면 그 자리에 표, 지도, 그래프, 웹 페이지로 보인다.
 # 링크의 글이 설명이 되고 번호가 붙는다. 이름은 링크의 글로 만들며, 끝에 {#이름}을 적으면 그것을 쓴다.
 # 글과 함께 있거나 목록, 인용문 안에 있는 링크는 그대로 둔다.
 def sole_link(inline: Token) -> Token | None:
@@ -303,47 +303,83 @@ def geojson_error(text: str) -> str | None:
     return None if isinstance(data, dict) and any(k in data for k in ('features', 'geometry', 'coordinates', 'geometries')) else 'GeoJSON이 아닙니다'
 
 
+# 펼칠 수 있는 파일. 종류 → (캡션의 종류, 알림에 쓸 이름, 파일 링크의 글)
+EMBEDS = {'csv': ('표', '표', ''), 'map': ('그림', '지도', 'GeoJSON 내려받기'),
+          'graph': ('그래프', '그래프', '그래프 파일(Vega-Lite) 내려받기'), 'page': ('그래프', '웹 페이지', '따로 열기')}
+
+
+def file_kind(path: PurePosixPath) -> str | None:
+    """미리보기의 종류(data-preview). 없으면 None."""
+    return 'graph' if path.name.lower().endswith('.vl.json') else PREVIEWS.get(path.suffix.lower())
+
+
+def urls_in(value) -> list[str]:
+    """JSON 안의 "url" 값(Vega-Lite의 데이터와 이미지)."""
+    if isinstance(value, list):
+        return [u for v in value for u in urls_in(v)]
+    if isinstance(value, dict):
+        return [u for k, v in value.items() for u in ([v] if k == 'url' and isinstance(v, str) else urls_in(v))]
+    return []
+
+
+def check_graph(text: str, path: PurePosixPath, env: dict) -> None:
+    try:
+        spec = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f'JSON이 아닙니다: {e}') from None
+    if not isinstance(spec, dict) or not {'$schema', 'mark', 'layer', 'facet', 'repeat', 'concat', 'hconcat', 'vconcat', 'spec'} & spec.keys():
+        raise ValueError('Vega-Lite 그래프가 아닙니다')
+    for url in urls_in(spec):
+        found = link_target(url, path)
+        if found and env['read'](found[0]) is None:
+            env.get('warn', lambda _: None)(f'{env["md"]}: {path}: 데이터 파일이 없습니다: {url}')
+
+
 def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
-    """펼칠 파일을 가리키는 문단이면 ('표'나 '그림', 내용). 읽을 수 없는 파일은 알리고 링크로 둔다."""
+    """펼칠 파일을 가리키는 문단이면 (캡션의 종류, 내용). 읽을 수 없는 파일은 알리고 링크로 둔다."""
     link = sole_link(inline) if 'read' in env else None
     found = link_target(link.attrGet('href'), env['md']) if link else None
-    if not found or found[0].suffix.lower() not in ('.csv', '.tsv', '.geojson'):
+    kind = file_kind(found[0]) if found else None
+    if kind not in EMBEDS:
         return None
     path, href = found[0], link.attrGet('href')
     data = env['read'](path)
     if data is None:
         return None  # 없는 파일은 rewrite_links가 알린다
     try:
-        if path.suffix.lower() != '.geojson':
+        if kind == 'csv':
             shown = csvtable.render(data, path.name, env['file_link'](path) if 'file_link' in env else href)
             return '표', Token('html_block', '', 0, content=shown, block=True)
-        if why := geojson_error(data.decode('utf-8-sig')):
+        if kind == 'map' and (why := geojson_error(data.decode('utf-8-sig'))):
             raise ValueError(why)
-        return '그림', Token('map', '', 0, meta={'href': href, 'line': line}, block=True)
+        if kind == 'graph':
+            check_graph(data.decode('utf-8-sig'), path, env)
+        return EMBEDS[kind][0], Token('embed', '', 0, meta={'kind': kind, 'href': href, 'line': line}, block=True)
     except ValueError as e:
         env.get('notice', lambda _: None)(f'{env["md"]}: {line}행: {path}을(를) 펼치지 못해 링크로 둡니다: {e}')
         return None
 
 
-def map_box(env: dict, line: int, href: str | None, text: str = '') -> str:
-    """지도. 브라우저에서 그리고(site.js의 rsJsRun), 인쇄와 스크립트가 없을 때 쓸 그림은 js run처럼 빌드가 만든다."""
+def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '') -> str:
+    """지도, 그래프, 웹 페이지. 브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 js run처럼 빌드가 만든다."""
     if 'old' in env:
         return gone(env['old']['url']) + '\n'
-    attrs, inner = f' {archive.MAP_MARK}', '<div class="run-out"></div>'
+    attrs, inner = f' data-preview="{kind}"', '<div class="run-out"></div>'
     if not href:
         attrs += f' data-geojson="{html.escape(text)}"'
     if 'snaps' in env:
         n = len(env['snaps'])
-        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': False, 'what': '지도'})
+        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': False, 'what': EMBEDS[kind][1]})
         attrs += f' data-snap="{n}"'
         inner += f'<!--rs-snap:{n}--><!--/rs-snap:{n}-->'
     if href:
-        inner += f'<div class="file-tools"><a href="{html.escape(href)}" download>GeoJSON 내려받기</a></div>'
+        how = 'target="_blank" rel="noopener"' if kind == 'page' else 'download'
+        inner += f'<div class="file-tools"><a href="{html.escape(href)}" {how}>{EMBEDS[kind][2]}</a></div>'
     return f'<div class="js-run"{attrs}>{inner}</div>\n'
 
 
-MD.add_render_rule('map', lambda self, tokens, idx, options, env:
-                   map_box(env, tokens[idx].meta['line'], tokens[idx].meta['href']))
+MD.add_render_rule('embed', lambda self, tokens, idx, options, env:
+                   embed_box(env, *(tokens[idx].meta[k] for k in ('kind', 'line', 'href'))))
 
 
 def heading_slugs(tokens: list[Token], env: dict) -> set[str]:
@@ -531,7 +567,7 @@ MD.add_render_rule('xref', _xref_render)
 # 링크: 저장소 안의 문서나 파일을 가리키는 보통 링크에 미리보기의 종류(data-preview)를 붙인다. 내용은 site.js가 띄운다.
 # 글이 [그림 1](문서.md#fig-map)처럼 번호로 끝나고 번호 붙은 것을 가리키면 실제 번호로 바꾼다.
 # 다른 문서의 번호를 알아야 하므로 모든 문서를 읽은 뒤(env의 docs)에 부른다.
-PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'), '.geojson': 'map',
+PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'), '.geojson': 'map', '.html': 'page', '.htm': 'page',
             **dict.fromkeys(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif'), 'image'),
             **dict.fromkeys(('.txt', '.json', '.py', '.r', '.js', '.ts', '.css', '.sh', '.sql', '.yaml', '.yml', '.toml', '.bib', '.tex', '.log', '.xml'), 'text')}
 NUMBERED = r'(?:(?:그림|그래프|표) ?\d+|식 ?\(?\d+\)?|\d+(?:\.\d+)*절)'
@@ -556,8 +592,8 @@ def resolve_links(tokens: list[Token], env: dict) -> None:
             path, name = found
             md = path if path in env['docs'] else path / 'README.md'
             if md not in env['docs']:
-                if path.suffix.lower() in PREVIEWS:
-                    c.attrSet('data-preview', PREVIEWS[path.suffix.lower()])
+                if file_kind(path):
+                    c.attrSet('data-preview', file_kind(path))
                 continue
             c.attrSet('data-preview', 'doc')
             if not name:
@@ -696,6 +732,8 @@ def fill_snaps(out: Path, repo: str, snaps: list[dict], warn, notice) -> None:
             s, r = snaps[n], results[n]
             where = f'{s["md"]}: {s["what"]}({s["line"]}행)'
             error = r.get('error')
+            if r.get('note'):
+                notice(f'{where}에서 오류가 났습니다: {r["note"]}')
             if error:
                 if s['static']:
                     warn(f'{where}에서 오류: {error}')
@@ -937,6 +975,29 @@ def data_files(md: PurePosixPath, source: str) -> set[str]:
     """js run, js static 코드에 글자로 적힌 상대 경로. 판을 보관할 때 데이터 파일을 함께 담는 데 쓴다."""
     code = [t.content for t in MD.parse(source) if t.type == 'fence' and run_info(t.info)[0] in ('js', 'static')]
     return {posixpath.normpath(posixpath.join(md.parent.as_posix(), p)) for c in code for _, p in re.findall(r'([\'"`])([^\'"`\n]+)\1', c)}
+
+
+def linked_files(md: PurePosixPath, source: str, docs: Path, files: set[PurePosixPath]) -> set[str]:
+    """문서가 링크한 그래프와 웹 페이지가 쓰는 저장소 안의 파일. 판을 보관할 때 함께 담는다."""
+    links = [link_target(c.attrGet('href'), md) for t in MD.parse(source) if t.type == 'inline' for c in t.children if c.type == 'link_open']
+    queue, seen = [p for p, _ in filter(None, links) if file_kind(p) in ('graph', 'page')], set()
+    while queue:
+        path = queue.pop()
+        if path in seen or path not in files:
+            continue
+        seen.add(path)
+        if path.suffix.lower() not in ('.html', '.htm', '.js', '.mjs', '.css', '.json'):
+            continue
+        text = (docs / path).read_bytes().decode('utf-8-sig', 'replace')
+        if file_kind(path) == 'graph':
+            try:
+                found = urls_in(json.loads(text))
+            except ValueError:
+                continue
+        else:
+            found = [p for _, p in re.findall(r'([\'"`])([^\'"`\n]+)\1', text)] + re.findall(r'url\(\s*([^\'"\s)]+)', text)
+        queue += [t[0] for u in found if (t := link_target(re.split(r'[?#]', html.unescape(u))[0], path))]
+    return {p.as_posix() for p in seen}
 
 
 def site_url(cfg: dict, repo: str) -> str:
@@ -1465,7 +1526,7 @@ def main() -> int:
         full_url = urllib.parse.quote(page_url(md, base_url), safe=':/')
         summary = description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib', 'md')} | {'xref': {}})
         pages.append({'url': full_url, 'summary': summary, 'authors': [x['name'].strip('{}') for x in info['authors']], 'md': md, 'page': page.as_posix(), 'title': plain_title, 'commit': commit, 'info': info,
-                      'extra': data_files(md, sources[md])})
+                      'extra': data_files(md, sources[md]) | linked_files(md, sources[md], docs, files)})
         cut = body.index('</h1>') + len('</h1>\n') if body.startswith('<h1') else 0
         root = '../' * (0 if str(page) == '.' else len(page.parts)) or './'
         feed_link = f'<p class="feed-link"><a href="{root}feed.xml">Atom 피드</a></p>' if has_feed else ''

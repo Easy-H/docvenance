@@ -76,6 +76,7 @@ SETTLE = '''async () => {
   await Promise.race([Promise.all([wait, document.fonts.ready]), new Promise(r => setTimeout(r, 5000))]);
   await new Promise(r => setTimeout(r, 400));
 }'''
+FRAME = '''n => { const f = document.querySelector(`.js-run[data-snap="${n}"][data-preview="page"] iframe`); return f && f.src; }'''
 STATE = '''n => {
   const b = document.querySelector(`.js-run[data-snap="${n}"]`);
   if (b.dataset.error !== undefined) return b.dataset.error || '알 수 없는 오류';
@@ -130,11 +131,12 @@ def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
             for page, numbers in pages.items():
                 url = origin + ('' if page == '.' else urllib.parse.quote(page) + '/')
                 deadline = time.monotonic() + TIMEOUT
-                tabs = {}
+                tabs, errors = {}, []
                 try:
                     # 두 테마를 함께 열어 기다리는 시간을 줄인다.
                     for theme, c in contexts.items():
                         tabs[theme] = c.new_page()
+                        tabs[theme].on('pageerror', lambda e: errors.append(e))
                         tabs[theme].goto(url, wait_until='commit')
                     for theme, tab in tabs.items():
                         snap(tab, theme, numbers, deadline, out / page / '_run', result)
@@ -145,6 +147,12 @@ def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
                 finally:
                     for tab in tabs.values():
                         tab.close()
+                # 틀에 넣은 웹 페이지 안에서 난 오류는 그 파일의 주소로 가린다.
+                for n in numbers:
+                    src = result[n].pop('src', None)
+                    hit = next((e for e in errors if src and src in (e.stack or '')), None)
+                    if hit:
+                        result[n]['note'] = hit.message
             browser.close()
     finally:
         server.shutdown()
@@ -168,6 +176,7 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
     tab.evaluate(SETTLE)
     # 이름에는 페이지 안의 순서를 쓴다. 다른 문서가 바뀌어도 이 페이지의 결과가 달라지지 않는다.
     for at, n in enumerate(numbers, 1):
+        result[n]['src'] = tab.evaluate(FRAME, n)
         error = tab.evaluate(STATE, n)
         if error:
             result[n].setdefault('error', f'{TIMEOUT}초 안에 끝나지 않았습니다' if error == 'timeout' else error)
@@ -181,7 +190,7 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
                 continue
             png = el.screenshot(animations='disabled', timeout=10000, style='.topbar, .fab, .leaflet-control-zoom { display: none !important; }')
             folder.mkdir(parents=True, exist_ok=True)
-            kind = 'map' if el.evaluate("e => e.matches('.rs-map')") else 'js'  # archive.py가 지도 그림을 이름으로 가린다
+            kind = el.evaluate("e => e.closest('.js-run').dataset.preview || 'js'")  # archive.py가 지도와 웹 페이지의 그림을 이름으로 가린다
             name = f'{kind}{at}-{k + 1}-{theme}.png'
             (folder / name).write_bytes(png)
             shots.append(f'_run/{name}?v={hashlib.sha256(png).hexdigest()[:10]}')
