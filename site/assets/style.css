@@ -421,9 +421,8 @@ html { scroll-behavior: smooth; }
 .markdown div.math:not(.rendered) { white-space: pre-wrap; padding: .75rem 1rem; border-radius: .5rem; background: var(--bg-soft); }
 .markdown .katex { font-size: 1.08em; }
 
-/* ---------------------------------------------------------------- 실행 블록 */
-.py-run, .js-run, .js-static { margin: 1rem 0 .25rem; }
-.run-fig { display: block; max-width: 100%; height: auto; }
+/* ---------------------------------------------------------------- 지도, 그래프, 웹 페이지 */
+.js-run { margin: 1rem 0 .25rem; }
 .run-dark { display: none; }
 :root[data-theme="dark"] .run-light { display: none; }
 :root[data-theme="dark"] .run-dark { display: block; }
@@ -431,8 +430,7 @@ html { scroll-behavior: smooth; }
   :root:not([data-theme="light"]) .run-light { display: none; }
   :root:not([data-theme="light"]) .run-dark { display: block; }
 }
-.py-run:empty { margin: 0; }
-/* 대체 그림이 있으면 실행이 끝날 때까지(또는 실패하면 계속) 그 그림을 보인다. 그동안 결과 칸은 폭을 잴 수 있게 높이만 없앤다 */
+/* 대기 그림이 있으면 다 그릴 때까지(또는 실패하면 계속) 그 그림을 보인다. 그동안 결과 칸은 폭을 잴 수 있게 높이만 없앤다 */
 .js-run.ready > .run-fallback { display: none; }
 .js-run:not(.ready):has(> .run-fallback) > .run-out { height: 0; overflow: hidden; visibility: hidden; }
 .js-snap svg { max-width: 100%; height: auto; }
@@ -440,10 +438,7 @@ html { scroll-behavior: smooth; }
 .rs-graph svg { display: block; }
 .rs-page { display: block; width: 100%; height: 300px; border: 0; }
 .run-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
-.run-text { margin: .5rem 0; font-size: .85rem; }
 .run-error { margin: .5rem 0; padding: .75rem 1rem; border: 1px solid #dc3c3d; border-radius: .5rem; font-size: .85rem; white-space: pre-wrap; }
-.run-code { margin: 0 0 1rem; font-size: .85rem; }
-.run-code summary { color: var(--fg-soft); cursor: pointer; }
 
 /* ---------------------------------------------------------------- 인쇄, PDF로 저장 */
 .mermaid-print { display: none; }
@@ -455,7 +450,7 @@ html { scroll-behavior: smooth; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
   .markdown .tm-now { outline: 0; }
-  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }
@@ -478,9 +473,7 @@ html { scroll-behavior: smooth; }
   .markdown p, .markdown li { orphans: 2; widows: 2; }
   .site-footer { padding-right: 0; }
   /* 그림은 밝은 테마용을 쓴다. 어두운 테마(print-dark, site.js)의 다이어그램은 따로 그려 둔 밝은 그림으로 바꾼다.
-     js run 결과는 site.js가 무채색만 밝게 바꾼다. 바꿀 수 없는 캔버스(print-as-is)는 어두운 바탕째 찍는다 */
-  .run-fig.run-light { display: block !important; }
-  .run-fig.run-dark { display: none !important; }
+     펼친 그래프는 site.js가 무채색만 밝게 바꾼다. 바꿀 수 없는 캔버스(print-as-is)는 어두운 바탕째 찍는다 */
   .tm-bar { position: static; }
   .csv-scroll { max-height: none; overflow: visible; }
   .csv-data th { position: static; }
@@ -488,9 +481,7 @@ html { scroll-behavior: smooth; }
   .rs-graph svg { max-width: 100%; height: auto; }
   .js-snap.run-light { display: block !important; }
   .js-snap.run-dark { display: none !important; }
-  /* 저자가 fallback으로 정한 그림은 js run 결과 대신 찍는다. 빌드가 만든 대기 그림(run-auto)은 결과가 없을 때만 찍힌다 */
-  .js-run > .run-fallback:not(.run-auto) { display: block !important; }
-  .js-run:has(> .run-fallback:not(.run-auto)) > .run-out, .run-note { display: none !important; }
+  .run-note { display: none !important; }
   /* 지도와 웹 페이지는 화면 폭에 맞춰 그려져 종이에서 잘리므로, 빌드가 만든 대기 그림이라도 있으면 그것을 찍는다 */
   .js-run:is(:has(.rs-map), [data-preview="page"]) > .run-fallback { display: block !important; }
   .js-run:has(> .run-fallback):is(:has(.rs-map), [data-preview="page"]) > .run-out { display: none !important; }

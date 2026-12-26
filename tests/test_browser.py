@@ -82,7 +82,7 @@ def test_search_scattered_words_and_no_result(open_page):
     expect(page.locator(RESULTS)).to_have_text('찾은 문서가 없습니다.')
 
 
-def test_search_opens_folded_code(open_page):
+def test_search_opens_folded_text(open_page):
     page = open_page('긴 글/')
     search(page, '숨은코드말')
     page.press(SEARCH, 'Enter')
@@ -102,7 +102,7 @@ def test_search_on_narrow_screen(open_page):
 
 @pytest.mark.parametrize('name, text', [
     ('fig-map', '그림 1: 지도'), ('tbl-a', '표 설명'), ('eq-e', '(1)'), ('sec-d', '돌아간다'),
-    ('fig-s', '정적결과말'), ('fig-m', '그 문서에서 볼 수 있습니다'), ('sec-c', '비교')])
+    ('fig-s', '정적 그림'), ('fig-m', '그 문서에서 볼 수 있습니다'), ('sec-c', '비교')])
 def test_preview(open_page, name, text):
     page = open_page()
     page.locator(f'article.markdown p a[href$="#{name}"]').first.hover()
@@ -164,10 +164,6 @@ def test_backlink_opens_section_and_is_not_printed(open_page):
 
 # ---------------------------------------------------------------- 그 밖의 화면
 
-def test_js_run_gets_python_data(open_page):
-    expect(open_page('기능/').locator('#fig-js .run-out')).to_contain_text('합은 6')
-
-
 def test_csv_table_sorts_and_filters(open_page):
     page = open_page('기능/')
     first = page.locator('.csv-data tbody tr').first
@@ -183,7 +179,7 @@ def test_map(open_page):
     page = open_page('기능/', network=True)
     box = page.locator('[id="주요-유적"] .js-run')
     expect(box).to_have_class(re.compile('ready'), timeout=20000)
-    expect(page.locator('#fig-js')).to_have_class(re.compile('ready'))  # 늦게 끝나면 밑의 글이 밀려 마우스를 올린 링크가 움직인다
+    expect(page.locator('.js-run.ready')).to_have_count(page.locator('.js-run').count(), timeout=20000)  # 늦게 끝나면 밑의 글이 밀려 마우스를 올린 링크가 움직인다
     expect(box.locator('.run-fallback')).to_be_hidden()
     box.locator('path[aria-label="졸본"]').press('Enter')
     expect(box.locator('.leaflet-popup-content')).to_contain_text('세기')

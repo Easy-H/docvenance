@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FILLER = '채움 글이다. ' * 150 + '\n\n'
 # 긴 절 끝에 있는 말까지 내려가는지 보는 문서. 확장 한자(𠀀)는 JavaScript에서 두 글자로 센다.
 LONG = (f'# 만주 연구\n\n첫머리 𠀀𠀁 글.\n\n## 자료\n\n{FILLER * 4}여기 여**진족**이 있다.\n\n'
-        f'## 특수 & 절\n\n{FILLER}누르하치 여진족 Apple\n\n```js static\ndisplay("숨은코드말".length)\n```\n\n## 마지막\n\n홍타이지\n')
+        f'## 특수 & 절\n\n{FILLER}누르하치 여진족 Apple\n\n<details><summary>접은 글</summary>\n\n숨은코드말\n\n</details>\n\n## 마지막\n\n홍타이지\n')
 
 
 def build(docs, out, *args, repo='owner/repo', env=None):

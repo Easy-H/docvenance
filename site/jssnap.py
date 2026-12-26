@@ -1,8 +1,8 @@
-"""js run, js static 블록을 빌드할 때 Chrome에서 실행해 결과를 정적 HTML(SVG, 표, 글)로 꺼낸다. build.py가 사이트를 다 만든 뒤 부른다.
+"""펼친 지도, 그래프, 웹 페이지를 빌드할 때 Chrome에서 열어 정적 그림으로 꺼낸다. build.py가 사이트를 다 만든 뒤 부른다.
 
-- 만든 사이트를 이 컴퓨터 안에서만 열리는 임시 서버로 띄우고 실제 페이지를 연다. csv(), load() 같은 상대 경로가 배포본과 똑같이 통한다.
+- 만든 사이트를 이 컴퓨터 안에서만 열리는 임시 서버로 띄우고 실제 페이지를 연다. 상대 경로가 배포본과 똑같이 통한다.
 - 페이지마다 밝은·어두운 테마로 한 번씩 연다.
-- SVG와 표는 그대로 꺼내고, 캔버스와 지도처럼 HTML로 옮길 수 없는 것은 PNG로 찍어 _run/에 둔다.
+- SVG는 그대로 꺼내고, 지도와 웹 페이지처럼 HTML로 옮길 수 없는 것은 PNG로 찍어 _run/에 둔다.
 - 그림을 꺼내도 페이지에는 같은 id가 생기지 않게 이름을 바꾼다. 스크립트와 이벤트 속성은 빼고, 입력 칸은 누를 수 없게 한다."""
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-TIMEOUT = 60  # 한 페이지를 여는 데서 블록이 모두 끝날 때까지(초)
+TIMEOUT = 60  # 한 페이지를 여는 데서 그림이 모두 나올 때까지(초)
 
 # HTML로 옮길 수 없는 요소에 번호를 붙이고 개수를 돌려준다.
 MARK = '''n => {
@@ -81,7 +81,7 @@ STATE = '''n => {
   const b = document.querySelector(`.js-run[data-snap="${n}"]`);
   if (b.dataset.error !== undefined) return b.dataset.error || '알 수 없는 오류';
   if (!b.classList.contains('ready')) return 'timeout';
-  return b.querySelector('.run-out').childNodes.length ? null : '결과가 없습니다(display()나 el을 쓰지 않았습니다)';
+  return b.querySelector('.run-out').childNodes.length ? null : '결과가 없습니다';
 }'''
 
 
@@ -190,7 +190,7 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
                 continue
             png = el.screenshot(animations='disabled', timeout=10000, style='.topbar, .fab, .leaflet-control-zoom { display: none !important; }')
             folder.mkdir(parents=True, exist_ok=True)
-            kind = el.evaluate("e => e.closest('.js-run').dataset.preview || 'js'")  # archive.py가 지도와 웹 페이지의 그림을 이름으로 가린다
+            kind = el.evaluate("e => e.closest('.js-run').dataset.preview")  # archive.py가 지도와 웹 페이지의 그림을 이름으로 가린다
             name = f'{kind}{at}-{k + 1}-{theme}.png'
             (folder / name).write_bytes(png)
             shots.append(f'_run/{name}?v={hashlib.sha256(png).hexdigest()[:10]}')

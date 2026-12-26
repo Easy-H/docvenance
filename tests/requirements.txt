@@ -1,6 +1,3 @@
 -r ../site/requirements.txt
 pytest>=8,<9
 playwright>=1.49,<2
-matplotlib
-pandas
-numpy

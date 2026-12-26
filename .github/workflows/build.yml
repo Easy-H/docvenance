@@ -41,7 +41,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read  # 문서의 코드를 실행하는 작업에는 저장소 쓰기 권한을 주지 않는다
+      contents: read  # 문서의 HTML을 여는 작업에는 저장소 쓰기 권한을 주지 않는다
     steps:
       - name: 연구 저장소 가져오기
         uses: actions/checkout@v7
@@ -58,20 +58,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r builder/site/requirements.txt
-      - name: python run 준비
-        # 문서에 ```python run 블록이 있을 때만 matplotlib·pandas·numpy와 한글 글꼴,
-        # configure.yaml의 python_requirements에 적은 패키지를 설치한다.
-        run: |
-          if grep -rqE --include='*.md' '^[[:space:]]*(```|~~~)[[:space:]]*python[[:space:]]+run' docs; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
-            pip install matplotlib pandas numpy
-            req=$(python -c "import yaml,pathlib;p=pathlib.Path('docs/configure.yaml');c=yaml.safe_load(p.read_text(encoding='utf-8')) if p.exists() else None;print((c or {}).get('python_requirements') or '')")
-            if [ -n "$req" ]; then pip install -r "docs/$req"; fi
-          fi
-      - name: js run, js static, 지도, 그래프, 웹 페이지 준비
+      - name: 지도, 그래프, 웹 페이지 준비
         # 인쇄용 정적 그림을 미리 만들 때 쓴다. 펼칠 수 있는 파일의 링크도 찾는다. Chrome은 ubuntu-latest에 들어 있고, 없을 때만 Chromium을 내려받는다.
         run: |
-          if grep -rqiE --include='*.md' -e '^[[:space:]]*(```|~~~)[[:space:]]*(js[[:space:]]+(run|static)|geojson)' -e '\](\(|:[[:space:]]*)<?[^:]*\.(geojson|vl\.json|html?)([^[:alnum:]]|$)' docs; then
+          if grep -rqiE --include='*.md' -e '^[[:space:]]*(```|~~~)[[:space:]]*geojson' -e '\](\(|:[[:space:]]*)<?[^:]*\.(geojson|vl\.json|html?)([^[:alnum:]]|$)' docs; then
             fc-list | grep -q 'Noto Sans CJK' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; }
             pip install 'playwright>=1.49,<2'
             command -v google-chrome > /dev/null || playwright install --with-deps chromium
@@ -112,7 +102,7 @@ jobs:
           path: _site
           retention-days: 7
 
-  # 인용한 주소가 사라지지 않게, 배포하기 전에 판을 브랜치에 저장한다. 문서의 코드는 이 작업에서 실행하지 않는다.
+  # 인용한 주소가 사라지지 않게, 배포하기 전에 판을 브랜치에 저장한다. 문서의 HTML은 이 작업에서 열지 않는다.
   archive:
     if: inputs.deploy && inputs.archive_versions
     needs: build

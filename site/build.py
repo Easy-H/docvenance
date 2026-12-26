@@ -31,7 +31,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 import unicodedata
 import urllib.parse
 from pathlib import Path, PurePosixPath
@@ -95,12 +94,11 @@ CONFIG_KEYS = {
     'backlinks': True,        # false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
     'feed': True,             # false면 바뀐 문서를 알리는 Atom 피드(feed.xml)를 만들지 않는다
     'number_captions': {      # 캡션 앞의 번호(표 1:, 그래프 1:, 그림 1:). true나 false 하나로 적으면 모두에 적용한다
-        'table': True,        # 펼친 CSV, Markdown 표, id가 tbl-로 시작하는 블록
-        'graph': True,        # python run, js run, js static, 차트를 그리는 mermaid
+        'table': True,        # 펼친 CSV, Markdown 표
+        'graph': True,        # 펼친 Vega-Lite와 HTML, 차트를 그리는 mermaid
         'figure': True,       # 이미지, 지도, 그 밖의 mermaid
     },
     'number_sections': False,  # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
-    'python_requirements': None,  # ```python run 블록이 쓰는 패키지 목록 파일(예: analysis/requirements.txt). 빌드 워크플로가 설치한다
 }
 
 FONTS = {
@@ -121,25 +119,18 @@ _fence = MD.renderer.rules['fence']
 
 def _math_fence(self, tokens, idx, options, env):
     token = tokens[idx]
-    run, opts, _ = run_info(token.info)
+    block, opts, _ = block_info(token.info)
     label = token.meta.get('label')
-    if run == 'math':
+    if block == 'math':
         return equation(token.content, opts.get('id'), label)
-    if run in ('python', 'js', 'static') and 'old' in env:
-        return gone_box(token, run, opts, env, label)
-    if run == 'python':
-        # 빌드할 때 미리 실행한 결과(run_python)를 넣는다.
-        if token.map[0] not in env.get('py', {}):
-            return ''
-        # 대체 그림으로 쓰는 블록은 그림이 js run 자리로 갔으므로 설명도 붙이지 않는다.
-        caption = None if opts.get('id') in env['static'] else opts.get('caption')
-        return run_box('py-run', opts, '', env['py'][token.map[0]], caption, label) + run_code(token.content, 'python')
-    if run == 'js' or (run == 'static' and 'snaps' in env):
-        return js_box(token.content, opts, env, run == 'static', token.map[0] + 1, label)
-    if run == 'mermaid':
+    if block == 'mermaid':
         # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
         pre = f'<pre class="mermaid">{html.escape(token.content)}</pre>'
-        return run_box('fig', opts, '', pre, opts.get('caption'), label) if opts else pre + '\n'
+        return figure(pre, opts, label) if opts else pre + '\n'
+    if REMOVED.match(token.info) and 'old' in env:
+        old = env['old']
+        changed = old['before'] is not None and token.content not in old['before']
+        return f'<div class="tm-fig">{gone(old["url"], changed)}</div>\n'
     if token.info.strip().lower() == 'geojson' and 'xref' in env:
         # GitHub과 같이 블록에 적은 GeoJSON을 지도로 그린다.
         why = geojson_error(token.content)
@@ -361,7 +352,7 @@ def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
 
 
 def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '') -> str:
-    """지도, 그래프, 웹 페이지. 브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 js run처럼 빌드가 만든다."""
+    """지도, 그래프, 웹 페이지. 브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 빌드가 만든다(fill_snaps)."""
     if 'old' in env:
         return gone(env['old']['url']) + '\n'
     attrs, inner = f' data-preview="{kind}"', '<div class="run-out"></div>'
@@ -369,7 +360,7 @@ def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '')
         attrs += f' data-geojson="{html.escape(text)}"'
     if 'snaps' in env:
         n = len(env['snaps'])
-        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': False, 'what': EMBEDS[kind][1]})
+        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'what': EMBEDS[kind][1]})
         attrs += f' data-snap="{n}"'
         inner += f'<!--rs-snap:{n}--><!--/rs-snap:{n}-->'
     if href:
@@ -409,7 +400,7 @@ def _number(state):
     env = state.env
     if 'xref' not in env:
         return
-    xref, warn, static = env['xref'], env.get('warn', lambda _: None), env.get('static', {})
+    xref, warn = env['xref'], env.get('warn', lambda _: None)
     counts = {'그림': 0, '그래프': 0, '표': 0, '식': 0}
     numbered = env.get('number_captions', {})  # 번호를 끈 종류는 False
     sections = [0] * 5  # H2~H6
@@ -439,19 +430,14 @@ def _number(state):
         line = t.map[0] + 1 if t.map else 0
         nxt = tokens[i + 1] if i + 1 < len(tokens) else None
         if t.type == 'fence':
-            lang, opts, _ = run_info(t.info)
-            name = opts.get('id')
-            if lang == 'math' and name:
+            block, opts, _ = block_info(t.info)
+            name, caption = opts.get('id'), opts.get('caption')
+            if block == 'math' and name:
                 t.meta['label'] = add(name, '식', line)
-            elif lang == 'python' and name in static:
-                add(name, None, line, '대체 그림으로 쓰는 블록입니다. js run 블록의 id를 적으세요')
-            elif lang and lang != 'math':
-                caption = opts.get('caption') or static.get(opts.get('fallback'), {}).get('caption')
-                if caption:
-                    kind = '표' if (name or '').startswith('tbl-') else '그림' if lang == 'mermaid' and not chart(t.content) else '그래프'
-                    t.meta['label'] = add(name, kind, line, caption=caption)
-                elif name:
-                    add(name, None, line, 'caption이 없어 번호가 없습니다')
+            elif block == 'mermaid' and caption:
+                t.meta['label'] = add(name, '그래프' if chart(t.content) else '그림', line, caption=caption)
+            elif block == 'mermaid' and name:
+                add(name, None, line, 'caption이 없어 번호가 없습니다')
         elif t.type == 'math_block_label':
             if re.fullmatch(r'[\w-]+', t.info):
                 t.meta['label'] = add(t.info, '식', line)
@@ -647,27 +633,25 @@ MERMAID_JS = (f'<script src="{MERMAID}" '
               )
 
 
-# 실행 블록: ```python run은 빌드할 때(pyrun.py), ```js run은 브라우저에서 실행한다.
-# js run의 대기 그림과 ```js static의 결과는 빌드할 때 Chrome으로 만든다(jssnap.py). 결과 아래에 코드를 접어 둔다.
-RUN_OPTIONS = {'python': {'id', 'caption'}, 'js': {'id', 'caption', 'fallback'}, 'static': {'id', 'caption'},
-               'mermaid': {'id', 'caption'}, 'math': {'id'}}
-RUN_NAMES = {'python': 'python run', 'js': 'js run', 'static': 'js static', 'mermaid': 'mermaid', 'math': 'math'}
+# 머리글에 옵션(id=… caption="…")을 적을 수 있는 코드 블록
+BLOCK_OPTIONS = {'mermaid': {'id', 'caption'}, 'math': {'id'}}
+# 코드를 실행하던 블록. 이제 실행하지 않는다. 이전 판에서는 그림이 있던 자리만 보인다.
+REMOVED = re.compile(r'\s*(?:python\s+run|js\s+run|js\s+static)(?=\s|$)', re.I)
 
 
-def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
-    """코드 블록 머리글(python run id=… caption="…")을 (RUN_NAMES의 열쇠, 옵션, 잘못된 점)으로 읽는다. 해당하는 블록이 아니면 첫 값이 None이다."""
-    m = re.fullmatch(r'(python\s+run|js\s+run|js\s+static|mermaid|math)(?:\s+(.*))?', info.strip(), re.I)
+def block_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
+    """코드 블록 머리글(mermaid id=… caption="…")을 (종류, 옵션, 잘못된 점)으로 읽는다. 해당하는 블록이 아니면 첫 값이 None이다."""
+    m = re.fullmatch(r'(mermaid|math)(?:\s+(.*))?', info.strip(), re.I)
     if not m:
         return None, {}, []
-    kind = ' '.join(m.group(1).lower().split())
-    lang, opts, errors = next(k for k, v in RUN_NAMES.items() if v == kind), {}, []
+    kind, opts, errors = m.group(1).lower(), {}, []
     try:
         words = shlex.split(m.group(2) or '')
     except ValueError:
-        return lang, {}, ['따옴표가 닫히지 않았습니다']
+        return kind, {}, ['따옴표가 닫히지 않았습니다']
     for word in words:
         key, eq, value = word.partition('=')
-        if not eq or key not in RUN_OPTIONS[lang]:
+        if not eq or key not in BLOCK_OPTIONS[kind]:
             errors.append(f'모르는 옵션 {word}')
         elif key in opts:
             errors.append(f'{key}를 두 번 적었습니다')
@@ -675,50 +659,35 @@ def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
             errors.append(f'{key}의 값이 잘못되었습니다: {value!r}')
         else:
             opts[key] = value
-    return lang, opts, errors
+    return kind, opts, errors
+
+
+def check_blocks(md: PurePosixPath, source: str, warn) -> None:
+    for t in MD.parse(source):
+        if t.type != 'fence':
+            continue
+        kind, _, errors = block_info(t.info)
+        for e in errors:
+            warn(f'{md}: {kind} 블록({t.map[0] + 1}행): {e}')
+        if m := REMOVED.match(t.info):
+            warn(f'{md}: {" ".join(m[0].split())} 블록({t.map[0] + 1}행)은 이제 실행하지 않습니다. 결과를 파일로 저장해 링크하세요'
+                 '(그래프는 .vl.json, 조작하는 화면은 .html, 표는 .csv, 그림은 이미지)')
 
 
 META_MARK = '<!--rs-meta-->'
-JS_RUN_START = '<script>window.rsJsRun && window.rsJsRun();</script>'
+EMBED_START = '<script>window.rsRenderEmbeds && window.rsRenderEmbeds();</script>'
 
 
-def run_box(kind: str, opts: dict, attrs: str, inner: str, caption: str | None, label: str | None = None) -> str:
+def figure(inner: str, opts: dict, label: str | None) -> str:
+    caption = opts.get('caption')
     tag = 'figure' if caption else 'div'
     ident = f' id="{html.escape(opts["id"])}"' if 'id' in opts else ''
     note = f'<figcaption>{caption_label(label)}{html.escape(caption)}</figcaption>' if caption else ''
-    # 표의 설명은 위에, 그림의 설명은 아래에 둔다.
-    content = note + inner if opts.get('id', '').startswith('tbl-') else inner + note
-    return f'<{tag} class="{kind}"{ident}{attrs}>{content}</{tag}>\n'
+    return f'<{tag} class="fig"{ident}>{inner}{note}</{tag}>\n'
 
 
-def js_box(code: str, opts: dict, env: dict, is_static: bool, line: int, label: str | None) -> str:
-    """js run, js static 블록. 브라우저에서 실행한다(site.js의 rsJsRun).
-
-    base는 이 문서가 있는 폴더의 주소로, csv() 같은 상대 경로의 기준이다. exports는 load()가 읽는 이름 → 주소다.
-    대체 그림은 처음부터 보이게 두고 실행이 끝나면 숨긴다. 스크립트가 전혀 돌지 않아도 그림이 남는다.
-    fallback이 없으면 자리 표시(rs-snap)를 넣어 두고, 사이트를 다 만든 뒤 fill_snaps가 Chrome으로 만든 그림으로 바꾼다."""
-    static = env.get('static', {}).get(opts.get('fallback'))
-    caption = opts.get('caption') or (static or {}).get('caption')
-    attrs = f' data-base="{html.escape(env.get("base", "./"))}" data-code="{html.escape(code)}"'
-    if env.get('exports'):
-        attrs += f' data-exports="{html.escape(json.dumps(env["exports"], ensure_ascii=False))}"'
-    inner = '<div class="run-out"></div>'
-    if static and static['figs']:
-        inner += f'<div class="run-fallback">{fig_html(static["figs"], caption)}</div>'
-    elif 'snaps' in env and 'fallback' not in opts:
-        n = len(env['snaps'])
-        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': is_static, 'what': 'js static 블록' if is_static else 'js run 블록',
-                             'opts': opts, 'label': label})
-        attrs += f' data-snap="{n}"'
-        if is_static:
-            box = run_box('js-run', opts, attrs, inner, caption, label)
-            return f'<!--rs-snap:{n}-->{box}<!--/rs-snap:{n}-->' + run_code(code, 'js')
-        inner += f'<!--rs-snap:{n}--><!--/rs-snap:{n}-->'
-    return run_box('js-run', opts, attrs, inner, caption, label) + run_code(code, 'js')
-
-
-def fill_snaps(out: Path, repo: str, snaps: list[dict], warn, notice) -> None:
-    """js run의 대기 그림과 js static의 결과를 Chrome으로 만들어, 이미 써 둔 페이지의 자리 표시와 바꾼다."""
+def fill_snaps(out: Path, repo: str, snaps: list[dict], notice) -> None:
+    """지도, 그래프, 웹 페이지의 대기 그림을 Chrome으로 만들어, 이미 써 둔 페이지의 자리 표시와 바꾼다."""
     if not snaps:
         return
     pages: dict[str, list[int]] = {}
@@ -731,122 +700,17 @@ def fill_snaps(out: Path, repo: str, snaps: list[dict], warn, notice) -> None:
         for n in numbers:
             s, r = snaps[n], results[n]
             where = f'{s["md"]}: {s["what"]}({s["line"]}행)'
-            error = r.get('error')
+            shown = ''
             if r.get('note'):
                 notice(f'{where}에서 오류가 났습니다: {r["note"]}')
-            if error:
-                if s['static']:
-                    warn(f'{where}에서 오류: {error}')
-                else:
-                    notice(f'{where}의 대기 그림을 만들지 못했습니다: {error}')
-                shown = f'<pre class="run-error">실행 오류: {html.escape(error)}</pre>' if s['static'] else ''
+            if r.get('error'):
+                notice(f'{where}의 대기 그림을 만들지 못했습니다: {r["error"]}')
             else:
-                shown = (f'<div class="js-snap run-light">{r["light"]}</div>'
-                         f'<div class="js-snap run-dark">{r["dark"]}</div>')
-                if s['static']:
-                    # 표와 글은 검색되게 한다. 그림 안의 눈금 같은 글자는 뺀다.
-                    s['words'] = strip_tags(re.sub(r'<(svg|style)\b.*?</\1>', ' ', r['light'], flags=re.S).replace('<', ' <'))
-            if s['static']:
-                shown = run_box('js-static', s['opts'], '', shown, s['opts'].get('caption'), s['label'])
-            elif shown:
-                shown = f'<div class="run-fallback run-auto">{shown}</div>'
+                shown = (f'<div class="run-fallback run-auto"><div class="js-snap run-light">{r["light"]}</div>'
+                         f'<div class="js-snap run-dark">{r["dark"]}</div></div>')
             text = re.sub(f'<!--rs-snap:{n}-->.*?<!--/rs-snap:{n}-->', lambda _: shown, text, count=1, flags=re.S)
             text = text.replace(f' data-snap="{n}"', '', 1)
-        if 'class="js-run"' not in text:
-            text = text.replace(JS_RUN_START, '')
         dest.write_text(text, encoding='utf-8')
-
-
-def fig_html(figs: list[tuple[str, str, int]], caption: str | None) -> str:
-    out = []
-    for light, dark, n in figs:
-        alt = html.escape(caption or f'그림 {n}')
-        out.append(f'<img class="run-fig run-light" data-run-img="_run/{light}" alt="{alt}">'
-                   f'<img class="run-fig run-dark" data-run-img="_run/{dark}" alt="{alt}">')
-    return ''.join(out)
-
-
-def run_code(code: str, lang: str) -> str:
-    return (f'<details class="run-code"><summary>코드 보기</summary><pre><code class="language-{lang}">'
-            f'{html.escape(code)}</code></pre></details>\n')
-
-
-def run_python(md: PurePosixPath, source: str, docs: Path, fig_dir: Path, warn) -> dict:
-    """문서의 ```python run 블록을 light, dark 테마로 한 번씩 실행한다. 돌려주는 값은 렌더링할 때 쓰는 env의 항목이다.
-
-    py: 블록 시작 줄 → 결과 HTML, static: 블록 id → 대체 그림, exports: export한 이름 → 주소"""
-    blocks, ids, fallbacks = [], {}, []
-    for t in MD.parse(source):
-        lang, opts, errors = run_info(t.info) if t.type == 'fence' else (None, {}, [])
-        if not lang:
-            continue
-        where = f'{md}: {RUN_NAMES[lang]} 블록({t.map[0] + 1}행)'
-        for e in errors:
-            warn(f'{where}: {e}')
-        if 'id' in opts:
-            ids.setdefault(opts['id'], lang)  # 겹치는 이름은 번호를 매길 때(_number) 잡는다
-        if 'fallback' in opts:
-            fallbacks.append((where, opts['fallback']))
-        if lang == 'python':
-            blocks.append(t)
-    for where, name in fallbacks:
-        if ids.get(name) != 'python':
-            warn(f'{where}: fallback={name}인 python run 블록이 없습니다')
-    if not blocks:
-        return {}
-    used = {name for _, name in fallbacks}
-    fig_dir.mkdir(parents=True, exist_ok=True)
-    passes = {}
-    for theme in ('light', 'dark'):
-        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as f:
-            json.dump({'blocks': [t.content for t in blocks], 'cwd': str((docs / md).parent), 'theme': theme,
-                       'out': str(fig_dir), 'prefix': ''}, f, ensure_ascii=False)
-        try:
-            proc = subprocess.run([sys.executable, str(HERE / 'pyrun.py'), f.name], capture_output=True, text=True, timeout=600)
-        except subprocess.TimeoutExpired:
-            warn(f'{md}: python run 블록이 10분 안에 끝나지 않았습니다')
-            return {}
-        finally:
-            Path(f.name).unlink(missing_ok=True)
-        if proc.returncode != 0:
-            warn(f'{md}: python run 실행기가 멈췄습니다: {proc.stderr.strip().splitlines()[-1:]}')
-            return {}
-        passes[theme] = json.loads(proc.stdout)
-    light, dark = passes['light'], passes['dark']
-    if light['error']:
-        i = light['error']['block']
-        last = light['error']['traceback'].strip().splitlines()[-1]
-        warn(f'{md}: python run 블록({blocks[i].map[0] + 1}행)에서 오류: {last}')
-    out, static = {}, {}
-    for i, t in enumerate(blocks):
-        opts = run_info(t.info)[1]
-        # 대체 그림으로 쓰는 블록의 그림은 제자리 대신 js run 자리에 나온다. 글과 표는 제자리에 둔다.
-        moved = opts.get('id') in used
-        parts, figs = [], []
-        items_l = light['results'][i] if i < len(light['results']) else []
-        items_d = dark['results'][i] if i < len(dark['results']) else []
-        for j, item in enumerate(items_l):
-            if item['type'] == 'img':
-                d = items_d[j] if j < len(items_d) and items_d[j]['type'] == 'img' else item
-                fig = (item['file'], d['file'], item['n'])
-                figs.append(fig)
-                if not moved:
-                    parts.append(fig_html([fig], opts.get('caption')))
-            elif item['type'] == 'html':
-                parts.append(item['html'])
-            elif item['type'] == 'error':
-                parts.append(f'<pre class="run-error">{html.escape(item["text"])}</pre>')
-            else:
-                parts.append(f'<pre class="run-text"><code>{html.escape(item["text"])}</code></pre>')
-        if moved:
-            static.setdefault(opts['id'], {'figs': figs, 'caption': opts.get('caption')})
-            if not figs and not light['error']:
-                warn(f'{md}: python run 블록({t.map[0] + 1}행): 대체 그림으로 쓰이지만 그림이 없습니다')
-        out[t.map[0]] = ''.join(parts)
-    # 내용이 바뀌면 주소도 바뀌게 해서, 배포 직후 브라우저가 예전 데이터를 쓰지 않게 한다.
-    exports = {name: f'_run/{urllib.parse.quote(file)}?v={hashlib.sha256((fig_dir / file).read_bytes()).hexdigest()[:10]}'
-               for name, file in light['exports'].items() if (fig_dir / file).exists()}
-    return {'py': out, 'static': static, 'exports': exports}
 
 
 # ---------------------------------------------------------------- 이전 판
@@ -856,15 +720,6 @@ def gone(url: str, changed: bool = False, tag: str = 'div', alt: str = '') -> st
     name = f' 「{alt}」' if alt else ''
     return (f'<{tag} class="tm-gone">이 자리에 그림이 있었음{name} · <a href="{html.escape(url)}">이 판을 GitHub에서 보기</a>'
             + (' · <strong>그림 코드가 바뀜</strong>' if changed else '') + f'</{tag}>')
-
-
-def gone_box(token: Token, run: str, opts: dict, env: dict, label: str | None) -> str:
-    old = env['old']
-    if run == 'python' and opts.get('id') in env['static']:
-        return ''  # 대체 그림의 자리는 js run 쪽에 있다
-    caption = opts.get('caption') or env['static'].get(opts.get('fallback'), {}).get('caption')
-    changed = old['before'] is not None and token.content not in old['before']
-    return run_box('tm-fig', opts, '', gone(old['url'], changed), caption, label)
 
 
 def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: set, files: set, dirs: set, seen: set[str], tables: dict) -> list[dict]:
@@ -883,11 +738,8 @@ def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: se
         refs = {}
         for f in [cfg['bibliography']] if isinstance(cfg['bibliography'], str) else cfg['bibliography']:
             refs = bib.parse((timemachine.show(docs, sha, f) or b'').decode('utf-8-sig', 'replace'))[0] | refs
-        runs = [(t, *run_info(t.info)[:2]) for t in MD.parse(text) if t.type == 'fence' and run_info(t.info)[0] in ('python', 'js', 'static')]
-        used = {o['fallback'] for _, _, o in runs if 'fallback' in o}
-        codes = [t.content for t, _, _ in runs]
+        codes = [t.content for t in MD.parse(text) if t.type == 'fence' and REMOVED.match(t.info)]
         env = {'xref': {}, 'number_sections': cfg['number_sections'], 'number_captions': caption_kinds(cfg), 'warn': lambda w: None, 'bib': refs, 'md': path, 'docs': tables,
-               'static': {o['id']: o for _, lang, o in runs if lang == 'python' and o.get('id') in used},
                'read': lambda rel: timemachine.show(docs, sha, rel.as_posix()), 'file_link': lambda rel: blob(rel, 'raw'),
                'old': {'url': blob(path), 'before': before}}
         tokens = MD.parse(text, env)
@@ -969,12 +821,6 @@ def load_bibliography(paths: str | list, docs: Path, warn) -> dict[str, dict]:
             warn(f'{path}: {e}')
         refs = entries | refs
     return refs
-
-
-def data_files(md: PurePosixPath, source: str) -> set[str]:
-    """js run, js static 코드에 글자로 적힌 상대 경로. 판을 보관할 때 데이터 파일을 함께 담는 데 쓴다."""
-    code = [t.content for t in MD.parse(source) if t.type == 'fence' and run_info(t.info)[0] in ('js', 'static')]
-    return {posixpath.normpath(posixpath.join(md.parent.as_posix(), p)) for c in code for _, p in re.findall(r'([\'"`])([^\'"`\n]+)\1', c)}
 
 
 def linked_files(md: PurePosixPath, source: str, docs: Path, files: set[PurePosixPath]) -> set[str]:
@@ -1377,7 +1223,7 @@ def cited_by_html(found: list[tuple[str, str, list]]) -> str:
 
 # ---------------------------------------------------------------- 검색
 
-def search_entry(url: str, title: str, body: str, snaps: list[dict]) -> dict:
+def search_entry(url: str, title: str, body: str) -> dict:
     """검색 색인의 한 문서. u 주소, t 제목, x 본문, s 절 목록([앵커, 절 제목, x에서 시작하는 곳]).
 
     보관한 지난 판(v/)의 site.js도 이 색인을 읽으므로 u, t, x의 뜻은 바꾸지 않는다.
@@ -1387,8 +1233,6 @@ def search_entry(url: str, title: str, body: str, snaps: list[dict]) -> dict:
         return re.sub(r'\s+', ' ', strip_tags(s)).strip()
 
     body = re.sub(r'<table class="csv-data">.*?</table>', '', body, flags=re.S)
-    # js static의 결과를 그 블록이 있는 절에 넣는다.
-    body = re.sub(r'<!--rs-snap:(\d+)-->', lambda m: html.escape(snaps[int(m[1])].get('words', '')) + ' ', body)
     marks = [(m.start(), html.unescape(m[2]), clean(m[3]))
              for m in re.finditer(r'<h([1-6]) id="([^"]*)">(.*?)</h\1>', body, re.S) if m.start()]
     notes = re.search(r'<section class="footnotes".*?<li id="([^"]*)"', body, re.S)
@@ -1495,11 +1339,10 @@ def main() -> int:
     envs, parsed, bodies, tocs, tables = {}, {}, {}, {}, {}
     for md in md_list:
         page = out_dir(md)
-        base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
         env = {'xref': {}, 'docs': tables, 'number_sections': cfg['number_sections'], 'number_captions': caption_kinds(cfg), 'warn': warnings.append, 'notice': notices.append,
                'bib': refs, 'read': lambda rel: (docs / rel).read_bytes() if rel in files else None,
-               'base': './' if base == '.' else base + '/', 'page': page.as_posix(), 'md': md, 'snaps': snaps,
-               **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
+               'page': page.as_posix(), 'md': md, 'snaps': snaps}
+        check_blocks(md, sources[md], warnings.append)
         for mark in missing_footnotes(sources[md]):
             warnings.append(f'{md}: 내용이 없는 각주 {mark}')
         envs[md], parsed[md] = env, MD.parse(sources[md], env)
@@ -1512,7 +1355,7 @@ def main() -> int:
             if body.count(f' id="{slug}"') > 1:
                 warnings.append(f'{md}: 이름 {slug}: 절 제목의 주소와 겹칩니다')
         body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
-        bodies[md], tocs[md] = body.replace('data-run-img="', 'src="'), toc
+        bodies[md], tocs[md] = body, toc
     for md in md_list:
         for target, place, where in envs[md].get('places', []):
             if f' id="{html.escape(place)}"' not in bodies[target]:
@@ -1524,9 +1367,9 @@ def main() -> int:
         commit = commits.get(unicodedata.normalize('NFC', md.as_posix()))
         info = paper.read(cfg, front[md][0], md.as_posix() if front[md][0] else 'configure.yaml', warnings.append)
         full_url = urllib.parse.quote(page_url(md, base_url), safe=':/')
-        summary = description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib', 'md')} | {'xref': {}})
+        summary = description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'bib', 'md')} | {'xref': {}})
         pages.append({'url': full_url, 'summary': summary, 'authors': [x['name'].strip('{}') for x in info['authors']], 'md': md, 'page': page.as_posix(), 'title': plain_title, 'commit': commit, 'info': info,
-                      'extra': data_files(md, sources[md]) | linked_files(md, sources[md], docs, files)})
+                      'extra': linked_files(md, sources[md], docs, files)})
         cut = body.index('</h1>') + len('</h1>\n') if body.startswith('<h1') else 0
         root = '../' * (0 if str(page) == '.' else len(page.parts)) or './'
         feed_link = f'<p class="feed-link"><a href="{root}feed.xml">Atom 피드</a></p>' if has_feed else ''
@@ -1552,11 +1395,11 @@ def main() -> int:
             footer=f'<footer class="site-footer">{footer}{feed_link}</footer>',
             math_css=MATH_CSS if has_math else '',
             math_js=(MATH_JS if has_math else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
-            + (JS_RUN_START if 'class="js-run"' in body else ''),
+            + (EMBED_START if 'class="js-run"' in body else ''),
         ), encoding='utf-8')
         search.append(('' if str(page) == '.' else page.as_posix() + '/', titles[md], body))
 
-    fill_snaps(out, a.repo, snaps, warnings.append, notices.append)
+    fill_snaps(out, a.repo, snaps, notices.append)
     if not any(archive.MAP_MARK in body for body in bodies.values()):
         for name in ('map.js', 'land.json'):  # 지도가 없는 사이트에는 넣지 않는다
             (out / 'assets' / name).unlink()
@@ -1610,7 +1453,7 @@ def main() -> int:
             warnings.append(f'configure.yaml: time_machine.hide_commits의 {c}는 문서의 판이 아닙니다')
     if vault and (size := vault.publish()) > 700_000_000:
         notices.append(f'보관한 판이 {size // 1_000_000}MB입니다. GitHub Pages 사이트는 1GB까지입니다')
-    (out / 'assets' / 'search.json').write_text(json.dumps([search_entry(*s, snaps) for s in search], ensure_ascii=False), encoding='utf-8')
+    (out / 'assets' / 'search.json').write_text(json.dumps([search_entry(*s) for s in search], ensure_ascii=False), encoding='utf-8')
     shown = [p for p in pages if p['md'] in listed]
     if PurePosixPath('sitemap.xml') not in files:
         (out / 'sitemap.xml').write_text(feed.sitemap(shown), encoding='utf-8')

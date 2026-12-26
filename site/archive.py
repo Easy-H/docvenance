@@ -1,7 +1,7 @@
 """버전 고정 인용: 인용한 시점의 페이지를 v/<커밋>/<페이지>/에 그대로 보관한다.
 
 - 본문이나 본문이 쓰는 파일(그림, 데이터)이 지난 판과 달라졌을 때만 새 판을 만든다. 한 번 만든 판은 고치지 않는다.
-- 판마다 그 페이지, 실행 결과(_run), 본문이 쓰는 파일, 그때의 CSS·JS를 함께 두어 나중에 사이트가 바뀌어도 그대로 열린다.
+- 판마다 그 페이지, 정적 그림(_run), 본문이 쓰는 파일, 그때의 CSS·JS를 함께 두어 나중에 사이트가 바뀌어도 그대로 열린다.
 - 보관 폴더는 워크플로가 연구 저장소의 site-archive 브랜치에 저장한다. index.json에 페이지별 판 목록이 있다."""
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ class Archive:
         return path in self.files or path in ASSETS or path.startswith(run)
 
     def used(self, page: str, text: str, extra: set[str]) -> list[str]:
-        """이 페이지가 쓰는 파일. extra는 js run 코드에 적힌 데이터 파일이다."""
+        """이 페이지가 쓰는 파일. extra는 펼친 그래프와 웹 페이지가 읽는 파일이다."""
         found = {p for _, u in ATTR.findall(text) if (p := self.resolve(page, u)) and self.kept(page, p)}
         run = self.out / page / '_run'
         found |= {f.relative_to(self.out).as_posix() for f in run.rglob('*') if f.is_file()} if run.exists() else set()

@@ -53,14 +53,9 @@ window.rsRenderMermaid = function () {
   });
 };
 
-// js run: 빌더가 div.js-run의 data-code에 담아 둔 코드를 모듈로 실행한다. 테마를 바꾸면 다시 실행한다.
-// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), load(이름), theme({dark, palette, fg, soft, bg, line}).
-// 지도, 그래프, 웹 페이지(data-preview="map|graph|page")는 코드 대신 옆의 링크가 가리키는 파일(지도는 data-geojson도)을 보인다.
-// load(이름)은 같은 문서의 python run 블록이 export(이름, 값)으로 내보낸 데이터다.
-// 대체 그림(.run-fallback)은 처음부터 보이고, 실행이 끝나 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
-// import 문은 모듈 맨 위로 옮기고 나머지는 async 함수 안에서 실행하므로 await를 바로 쓸 수 있다.
-window.rsJsRun = (function () {
-  var modules = new Map();
+// 지도, 그래프, 웹 페이지: 빌더가 만든 div.js-run(data-preview="map|graph|page")에 옆의 링크가 가리키는 파일(지도는 data-geojson도)을 보인다.
+// 테마를 바꾸면 다시 그린다. 대기 그림(.run-fallback)은 처음부터 보이고, 다 그려 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
+window.rsRenderEmbeds = (function () {
   var here = document.currentScript.src;
   var mapCode = null; // 지도(map.js)는 처음 그릴 때 불러온다
   function mapReady() {
@@ -73,8 +68,6 @@ window.rsJsRun = (function () {
     });
     return mapCode;
   }
-  var IMPORT = /^[ \t]*import\s+(?:[\s\S]*?\sfrom\s*)?['"][^'"]+['"][ \t]*;?[ \t]*$/gm;
-
   function currentTheme() {
     var root = document.documentElement;
     var dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -109,79 +102,6 @@ window.rsJsRun = (function () {
     return rows.filter(function (r) { return r.length > 1 || r[0] !== ''; });
   }
   window.rsCsvRows = csvRows;
-
-  function parseCsv(text) {
-    var rows = csvRows(text, ','), head = rows.shift() || [];
-    return rows.map(function (r) {
-      var o = {};
-      head.forEach(function (h, k) {
-        var s = r[k] === undefined ? '' : r[k];
-        o[h] = s !== '' && !isNaN(s) ? Number(s) : s;
-      });
-      return o;
-    });
-  }
-
-  function table(rows) {
-    var cols = Object.keys(rows[0] || {});
-    var t = document.createElement('table');
-    t.innerHTML = '<thead><tr>' + cols.map(function (c) { return '<th></th>'; }).join('') + '</tr></thead><tbody></tbody>';
-    cols.forEach(function (c, i) { t.tHead.rows[0].cells[i].textContent = c; });
-    rows.forEach(function (r) {
-      var tr = t.tBodies[0].insertRow();
-      cols.forEach(function (c) { tr.insertCell().textContent = r[c] === undefined ? '' : r[c]; });
-    });
-    return t;
-  }
-
-  function helpers(box, out) {
-    var theme = currentTheme();
-    var base = new URL(box.dataset.base || './', location.href);
-    var get = function (path) {
-      return fetch(new URL(path, base)).then(function (r) {
-        if (!r.ok) throw new Error(path + '을(를) 읽지 못했습니다(' + r.status + ')');
-        return r;
-      });
-    };
-    return {
-      el: out,
-      theme: theme,
-      display: function () {
-        Array.prototype.forEach.call(arguments, function (v) {
-          if (v instanceof Node) out.appendChild(v);
-          else if (Array.isArray(v) && v.length && typeof v[0] === 'object') out.appendChild(table(v));
-          else {
-            var p = document.createElement(typeof v === 'string' ? 'p' : 'pre');
-            p.textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2);
-            out.appendChild(p);
-          }
-        });
-      },
-      text: function (path) { return get(path).then(function (r) { return r.text(); }); },
-      json: function (path) { return get(path).then(function (r) { return r.json(); }); },
-      csv: function (path) { return get(path).then(function (r) { return r.text(); }).then(parseCsv); },
-      load: function (name) {
-        var files = JSON.parse(box.dataset.exports || '{}');
-        if (!Object.prototype.hasOwnProperty.call(files, name)) return Promise.reject(new Error('export한 적 없는 데이터: ' + name));
-        return fetch(new URL(files[name], location.href)).then(function (r) {
-          if (!r.ok) throw new Error(name + ' 데이터를 읽지 못했습니다(' + r.status + ')');
-          return r.json();
-        });
-      },
-    };
-  }
-
-  function load(src) {
-    if (!modules.has(src)) {
-      var imports = (src.match(IMPORT) || []).join('\n');
-      var body = src.replace(IMPORT, '');
-      // 안쪽 중괄호: 저자가 load 같은 이름의 변수를 따로 만들어도 충돌하지 않는다.
-      var code = imports + '\nexport default async function ({ el, display, csv, json, text, load, theme }) {{\n' + body + '\n}}\n';
-      var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-      modules.set(src, import(url));
-    }
-    return modules.get(src);
-  }
 
   // out에 지도를 그리고 Leaflet 지도를 돌려준다. data는 GeoJSON이나 그것을 돌려주는 Promise다. 미리보기도 이것을 쓴다.
   window.rsMap = function (data, out, height) {
@@ -296,18 +216,19 @@ window.rsJsRun = (function () {
     document.querySelectorAll('.js-run').forEach(function (box) {
       var out = box.querySelector('.run-out');
       var fallback = box.querySelector('.run-fallback');
-      var embed = EMBEDS[box.dataset.preview], frame = out.querySelector('.rs-page');
+      var frame = out.querySelector('.rs-page');
       if (frame) { frame.style.colorScheme = currentTheme().dark ? 'dark' : 'light'; return; }
-      var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 실행했으면 앞 실행의 결과는 무시한다
+      var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 그렸으면 앞의 결과는 무시한다
       if (box.rsClear) box.rsClear();
       box.rsClear = null;
       out.replaceChildren();
       box.classList.remove('ready');
-      delete box.dataset.error; // 빌드(jssnap.py)가 ready와 이 값으로 실행이 끝났는지 안다
+      delete box.dataset.error; // 빌드(jssnap.py)가 ready와 이 값으로 끝났는지 안다
       box.querySelectorAll('.run-note').forEach(function (n) { n.remove(); });
-      (embed ? embed(box, out).then(function (clear) { if (turn === box.rsTurn) box.rsClear = clear; else if (clear) clear(); })
-        : load(box.dataset.code).then(function (m) { return m.default(helpers(box, out)); }))
-        .then(function () { if (turn === box.rsTurn) box.classList.add('ready'); })
+      EMBEDS[box.dataset.preview](box, out)
+        .then(function (clear) {
+          if (turn === box.rsTurn) { box.rsClear = clear; box.classList.add('ready'); } else if (clear) clear();
+        })
         .catch(function (e) {
           if (turn !== box.rsTurn) return;
           box.dataset.error = e && e.message ? e.message : String(e);
@@ -316,13 +237,13 @@ window.rsJsRun = (function () {
             out.replaceChildren();
             var note = document.createElement('p');
             note.className = 'run-note';
-            note.textContent = '동적 그림을 실행하지 못해 정적 그림을 보여 줍니다. 실행 오류: ' + (e && e.message ? e.message : e);
+            note.textContent = '그림을 불러오지 못해 정적 그림을 보여 줍니다. 오류: ' + (e && e.message ? e.message : e);
             fallback.after(note);
             return;
           }
           var pre = document.createElement('pre');
           pre.className = 'run-error';
-          pre.textContent = '실행 오류: ' + (e && e.message ? e.message : e);
+          pre.textContent = '오류: ' + (e && e.message ? e.message : e);
           out.appendChild(pre);
         });
     });
@@ -347,12 +268,12 @@ window.rsJsRun = (function () {
     root.dataset.theme = dark ? 'light' : 'dark';
     localStorage.setItem('rs-theme', root.dataset.theme);
     if (window.rsRenderMermaid) window.rsRenderMermaid();
-    if (document.querySelector('.js-run')) window.rsJsRun();
+    if (document.querySelector('.js-run')) window.rsRenderEmbeds();
   });
 
   // ------------------------------------------------------------ 인쇄
   // 인쇄는 늘 밝은 색으로 한다. 어두운 테마면 print-dark로 표시하고, CSS가 다이어그램을 미리 그려 둔 밝은 그림으로 바꾼다.
-  // js run 결과는 읽는 사람이 바꾼 값을 지키려고 다시 그리지 않는다. 글자, 축, 바탕 같은 무채색만 밝은 테마에 맞게 바꾸고
+  // 펼친 그래프는 읽는 사람이 바꾼 값을 지키려고 다시 그리지 않는다. 글자, 축, 바탕 같은 무채색만 밝은 테마에 맞게 바꾸고
   // 데이터 색은 그대로 둔다. 인쇄가 끝나면 되돌린다.
   var PRINT_COLORS = { '--bg': '#ffffff', '--bg-soft': '#f6f7f9', '--fg': '#000000', '--fg-soft': '#444444', '--line': '#bbbbbb' };
   var recolored = [];
@@ -378,7 +299,7 @@ window.rsJsRun = (function () {
     restoreColors();
     var root = document.documentElement;
     var css = getComputedStyle(root);
-    // 인쇄 스타일이 강조색을 검게 바꾸기 전에, js run 결과에 쓸 화면의 강조색을 적어 둔다.
+    // 인쇄 스타일이 강조색을 검게 바꾸기 전에, 펼친 그래프에 쓸 화면의 강조색을 적어 둔다.
     ['accent', 'accent-soft'].forEach(function (name) { root.style.setProperty('--screen-' + name, css.getPropertyValue('--' + name)); });
     if (!(root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)) return;
     root.classList.add('print-dark');
@@ -393,7 +314,6 @@ window.rsJsRun = (function () {
     };
     var changes = [];
     document.querySelectorAll('.run-out').forEach(function (out) {
-      if (out.parentNode.querySelector('.run-fallback:not(.run-auto)')) return; // 저자가 정한 대체 그림을 찍는다
       if (out.querySelector('.rs-map') && out.parentNode.querySelector('.run-fallback')) return; // 지도는 대기 그림을 찍는다
       // 캔버스는 안의 색을 가려 바꿀 수 없으므로 어두운 바탕째 찍는다.
       if (out.querySelector('canvas, iframe')) { out.classList.add('print-as-is'); return; }
@@ -492,11 +412,6 @@ window.rsJsRun = (function () {
         for (var el = target.nextElementSibling; el && (whole || !/^H[1-6]$/.test(el.tagName)); el = el.nextElementSibling) {
           if (el.matches('p, ul, ol, blockquote')) { add(el); break; }
         }
-      } else if (target.matches('.js-run')) {
-        var caption = target.querySelector(':scope > figcaption');
-        if (caption && caption === target.firstElementChild) add(caption);
-        add(target.querySelector(target.classList.contains('ready') ? ':scope > .run-out' : ':scope > .run-fallback'));
-        if (caption && caption !== target.firstElementChild) add(caption);
       } else if (target.tagName === 'LI') {
         div.append.apply(div, copyOf(target).childNodes);
       } else add(target);
@@ -761,7 +676,6 @@ window.rsJsRun = (function () {
   function setupSort() { document.querySelectorAll('.markdown table').forEach(function (table) {
     if (table.dataset.ready) return;
     table.dataset.ready = '1';
-    if (table.closest('.run-fallback')) return; // 곧 js run 결과로 바뀔 그림
     var tbody = table.tBodies[0];
     var heads = table.tHead ? table.tHead.rows[0].cells : [];
     if (!tbody || tbody.rows.length < 2 || !heads.length) return;
@@ -965,7 +879,7 @@ window.rsJsRun = (function () {
     if (e.key === 'ArrowDown') { e.preventDefault(); choose((chosen + 1) % links.length); }
     if (e.key === 'ArrowUp') { e.preventDefault(); choose(chosen > 0 ? chosen - 1 : links.length - 1); }
   });
-  // 지금 문서 안의 결과면 새로 열지 않고 그 자리로 간다(바꿔 둔 js run 값이 남는다). 이전 판을 보는 중이면 새로 연다.
+  // 지금 문서 안의 결과면 새로 열지 않고 그 자리로 간다(펼친 그래프와 웹 페이지에서 바꿔 둔 값이 남는다). 이전 판을 보는 중이면 새로 연다.
   results.addEventListener('click', function (e) {
     var a = e.target.closest('a');
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -1114,7 +1028,7 @@ window.rsJsRun = (function () {
 
   // ------------------------------------------------------------ 타임머신
   // 판 목록과 판 데이터(_history/)는 버튼을 누르거나 ?v=<커밋> 주소로 들어왔을 때만 불러온다.
-  // 이전 판을 볼 때 지금 본문은 떼어 두었다가 그대로 되돌린다(독자가 바꾼 js run 값도 남는다).
+  // 이전 판을 볼 때 지금 본문은 떼어 두었다가 그대로 되돌린다(독자가 바꾼 값도 남는다).
   (function () {
     var opener = $('[data-tm]');
     var wanted = new URLSearchParams(location.search).get('v');
@@ -1269,7 +1183,7 @@ window.rsJsRun = (function () {
         current = null;
         toc();
         // 이전 판을 보는 동안 테마가 바뀌었으면 테마 색으로 그리는 것을 다시 그린다.
-        if (liveTheme !== themeNow()) { window.rsRenderMermaid(); if ($('.js-run')) window.rsJsRun(); }
+        if (liveTheme !== themeNow()) { window.rsRenderMermaid(); if ($('.js-run')) window.rsRenderEmbeds(); }
         live = null;
       }
       if (bar) { bar.remove(); bar = null; }

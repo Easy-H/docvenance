@@ -7,8 +7,7 @@
 ```sh
 # 사이트(--endpoint를 빼면 제안하기 버튼 없이 만든다)
 pip install -r site/requirements.txt
-pip install matplotlib pandas numpy   # ```python run 블록이 있을 때
-pip install playwright                # ```js run, ```js static 블록이 있을 때(Chrome 필요)
+pip install playwright                # 펼친 지도, 그래프, 웹 페이지의 정적 그림을 만들 때(Chrome 필요)
 python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
 python3 -m http.server -d _build/site   # http://localhost:8000
 

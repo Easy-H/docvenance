@@ -29,10 +29,8 @@ def test_blocks(site):
     page = site.page('기능')
     assert '알림이다' in page and '[!NOTE]' not in page
     assert page.count('type="checkbox" disabled') == 2
-    assert '파이썬결과말' in page
     assert re.search(r'<td[^>]*>10</td>', page)
     assert '>표 1</a>' in page and '>그림 1</a>' in page and '>그래프 1</a>' in page
-    assert '정적결과말' in site.page('cases')
 
 
 def test_cross_document_references(site):
@@ -65,10 +63,10 @@ def test_file_alone_in_a_paragraph_is_opened(site):
 def test_graph_and_page_are_opened(site):
     page = site.page('기능')
     graph = section(page, '<figure class="fig" id="이름별-값">', '</figure>')
-    assert '그래프 2:</strong> 이름별 값' in graph and 'data-preview="graph"' in graph
+    assert '그래프 1:</strong> 이름별 값' in graph and 'data-preview="graph"' in graph
     assert graph.count('class="js-snap') == 2 and '<svg' in graph
     frame = section(page, '<figure class="fig" id="기준-바꾸기">', '</figure>')
-    assert '그래프 3:</strong> 기준 바꾸기' in frame and 'target="_blank" rel="noopener">따로 열기' in frame
+    assert '그래프 2:</strong> 기준 바꾸기' in frame and 'target="_blank" rel="noopener">따로 열기' in frame
     assert re.search(r'_run/page\d+-1-light\.png', frame)
     assert 'data-preview="graph">그래프 파일</a>' in page and 'data-preview="page">페이지 파일</a>' in page
     kept = next((site.out / 'v').glob('*/기능')).parent
@@ -192,24 +190,16 @@ xychart-beta
   bar [1, 2]
 ```
 
-```python run id=py caption="추이"
-print(1)
-```
-
-```python run id=tbl-p caption="집계"
-print(2)
-```
-
-[값](a.csv)
+[값](a.csv){#tbl-p}
 
 [@fig-b] [@bars] [@tbl-p] [그림 1](#배치)
 """
 
 
 @pytest.mark.parametrize('setting, captions, links', [
-    ('', ['그림 1: 배치', '그림 2: 이름', '그림 3: 흐름', '그래프 1: 막대', '그래프 2: 추이', '표 1: 집계', '표 2: 값'], ['그림 2', '그래프 1', '표 1', '그림 1']),
-    ('number_captions: false', ['배치', '이름', '흐름', '막대', '추이', '집계', '값'], ['「이름」', '「막대」', '「집계」', '그림 1']),
-    ('number_captions: {graph: false}', ['그림 1: 배치', '그림 2: 이름', '그림 3: 흐름', '막대', '추이', '표 1: 집계', '표 2: 값'], ['그림 2', '「막대」', '표 1', '그림 1']),
+    ('', ['그림 1: 배치', '그림 2: 이름', '그림 3: 흐름', '그래프 1: 막대', '표 1: 값'], ['그림 2', '그래프 1', '표 1', '그림 1']),
+    ('number_captions: false', ['배치', '이름', '흐름', '막대', '값'], ['「이름」', '「막대」', '「값」', '그림 1']),
+    ('number_captions: {graph: false}', ['그림 1: 배치', '그림 2: 이름', '그림 3: 흐름', '막대', '표 1: 값'], ['그림 2', '「막대」', '표 1', '그림 1']),
 ])
 def test_caption_numbers(make, setting, captions, links):
     r = make({'README.md': CAPTIONS, 'a.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>', 'a.csv': 'x\n1\n', 'configure.yaml': setting + '\n'})
@@ -219,7 +209,7 @@ def test_caption_numbers(make, setting, captions, links):
     assert text(r'<figcaption>(.*?)</figcaption>') == captions
     assert text(r'<a [^>]*class="xref[^"]*"[^>]*>(.*?)</a>') == links
     assert '<figure class="fig" id="배치">' in page
-    assert re.search(r'id="tbl-p"><figcaption>', page)  # 번호를 꺼도 표의 설명은 위에 있다
+    assert re.search(r'id="tbl-p">\s*<figcaption>', page)  # 번호를 꺼도 표의 설명은 위에 있다
     assert ('번호를 끈 그림을(를) 가리킵니다' in r.stdout + r.stderr) == (setting == 'number_captions: false')
 
 
@@ -266,7 +256,6 @@ def test_search_index(site):
     text = doc['x'].encode('utf-16-le')  # 절이 시작하는 곳은 JavaScript의 글자 수로 센다
     starts = [(slug, text[at * 2:].decode('utf-16-le')[:len(name)] == name) for slug, name, at in doc['s']]
     assert starts == [('', True), ('자료', True), ('특수--절', True), ('마지막', True)]
-    assert '정적결과말' in index['cases/']['x']
     assert index['']['s'][-1][:2] == ['fn1', '각주']
 
 
@@ -359,12 +348,32 @@ def test_archive_grows_only_for_changed_page(site, tmp_path):
     ('각주[^x]', '내용이 없는 각주'),
     ('[끊김](없음.csv)', '찾을 수 없는 링크'),
     ('[그래프](g.vl.json)', '데이터 파일이 없습니다: 없음.csv'),
-    ('```python run\n1 / 0\n```', 'ZeroDivisionError'),
+    ('```python run\n1\n```', 'python run 블록(3행)은 이제 실행하지 않습니다'),
+    ('```js run id=a\n1\n```', 'js run 블록(3행)은 이제 실행하지 않습니다'),
+    ('- 가\n\n  ```js  static\n  1\n  ```', 'js static 블록(5행)은 이제 실행하지 않습니다'),
+    ('```mermaid id=a color=red\npie\n```', '모르는 옵션 color=red'),
     ('```geojson\n{"type": 1\n```', 'JSON이 아닙니다'),
 ])
 def test_mistakes_fail_the_build(make, text, message):
     r = make({'g.vl.json': '{"mark": "bar", "data": {"url": "없음.csv"}}', 'README.md': f'# 가\n\n{text}\n', 'b.md': '# 나\n\n```mermaid id=fig-x\ngraph LR; A-->B\n```\n\n## 절 {#s}\n'})
     assert r.code == 1 and message in r.stderr
+
+
+def test_removed_blocks_leave_a_place_in_old_versions(make):
+    block = '```{}\n{}\n```\n\n'
+    conf = {'configure.yaml': 'time_machine: true\n'}
+    r = make({'README.md': '# 가\n\n' + block.format('python run', 'print(1)') + block.format('js run', 'display(1)'), **conf})
+    commit(r.docs, '블록')
+    assert r.code == 1
+    (r.docs / 'README.md').write_text('# 가\n\n' + block.format('python run', 'print(2)') + block.format('js run', 'display(1)'), encoding='utf-8')
+    commit(r.docs, '코드 고침')
+    r = make({'README.md': '# 가\n\n```python\nprint("그냥 코드")\n```\n'})
+    commit(r.docs, '파일로 옮김')
+    r = make({})
+    assert r.code == 0, r.stderr
+    text = '\n'.join(json.loads(f.read_text(encoding='utf-8')).get('html', '') for f in (r.out / '_history').glob('*.json'))
+    assert text.count('이 자리에 그림이 있었음') == 4 and text.count('그림 코드가 바뀜') == 1
+    assert 'display(1)' not in text and 'print(1)' not in text and '그냥 코드' in text
 
 
 def test_unknown_setting_fails(make):
@@ -381,9 +390,9 @@ def test_errors_are_annotated_on_github(make):
 # ---------------------------------------------------------------- 워크플로
 
 @pytest.mark.parametrize('text, needed', [
-    ('```js run id=a', True), ('```js static', True), ('```geojson', True), ('[지도](../data/a.geojson)', True), ('[그래프](charts/a.vl.json){#a}', True),
+    ('```geojson', True), ('[지도](../data/a.geojson)', True), ('[그래프](charts/a.vl.json){#a}', True),
     ('[페이지](charts/a.html)', True), ('[페이지](<charts/가 나.html>)', True), ('[페이지]: charts/a.html', True),
-    ('[값](a.json)', False), ('[표](a.csv)', False), ('[밖](https://example.com/a.html)', False), ('```python run', False), ('a.html 파일', False)])
+    ('[값](a.json)', False), ('[표](a.csv)', False), ('[밖](https://example.com/a.html)', False), ('```js run', False), ('a.html 파일', False)])
 def test_workflow_installs_chrome_driver_when_needed(tmp_path, text, needed):
     # 빠지면 빌드는 성공하지만 인쇄용 정적 그림이 없다.
     flow = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')
