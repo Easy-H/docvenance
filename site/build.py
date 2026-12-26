@@ -825,12 +825,13 @@ def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite
     if history:
         items.insert(2 if commit else 0, f'<button type="button" aria-haspopup="dialog" data-tm="{history}">타임머신</button>')
     items += paper.items(info)
-    items.append('<button type="button" aria-expanded="false" aria-controls="cite" data-cite>인용</button>')
+    items.append('<button type="button" aria-haspopup="dialog" data-cite>인용</button>')
     copy = '<button type="button" data-copy>복사</button>'
+    close = ('<button class="icon-btn" type="button" aria-label="닫기" data-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>')
     return (paper.byline(info) + f'<div class="page-meta">{"".join(items)}</div>\n'
-            f'<div class="cite" id="cite" hidden>'
-            f'<div><strong>인용문</strong>{copy}<p>{html.escape(cite[0])}</p></div>'
-            f'<div><strong>BibTeX</strong>{copy}<pre>{html.escape(cite[1])}</pre></div></div>\n')
+            f'<dialog class="fb cite" id="cite" aria-labelledby="cite-title"><div class="fb-head"><strong id="cite-title">이 문서 인용하기</strong>{close}</div>'
+            f'<div><strong>인용문</strong>{copy.replace(" data-copy", " data-copy autofocus")}<p>{html.escape(cite[0])}</p></div>'
+            f'<div><strong>BibTeX</strong>{copy}<pre>{html.escape(cite[1])}</pre></div></dialog>\n')
 
 
 def out_dir(md: PurePosixPath) -> PurePosixPath:

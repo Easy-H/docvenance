@@ -460,13 +460,38 @@ window.rsJsRun = (function () {
     $('[data-theme-toggle]').addEventListener('click', hide);
   })();
 
+  // ------------------------------------------------------------ 모달(인용, 제안하기)
+  // 닫기 버튼, 바깥 누르기, Esc로 닫는다. 닫을 때도 사라지는 움직임을 보여 준 뒤 닫는다.
+  function modal(dialog, closeBtn) {
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var timer = 0;
+    function close() {
+      if (!dialog.open) return;
+      dialog.classList.remove('shown');
+      if (reduced) { dialog.close(); return; }
+      dialog.classList.add('closing');
+      clearTimeout(timer);
+      timer = setTimeout(function () { dialog.close(); dialog.classList.remove('closing'); }, 220);
+    }
+    closeBtn.addEventListener('click', close);
+    // 안에서 글을 끌어 고르다 바깥에서 손을 떼도 닫히지 않게, 바깥에서 누르기 시작했을 때만 닫는다.
+    var outside = false;
+    dialog.addEventListener('pointerdown', function (e) { outside = e.target === dialog; });
+    dialog.addEventListener('click', function (e) { if (e.target === dialog && outside) close(); });
+    dialog.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
+    return {
+      open: function () {
+        if (dialog.open) return;
+        dialog.classList.remove('closing');
+        dialog.showModal();
+        requestAnimationFrame(function () { dialog.classList.add('shown'); });
+      },
+      close: close,
+    };
+  }
+
   // ------------------------------------------------------------ 인용 정보
-  var citeBtn = $('[data-cite]');
-  citeBtn.addEventListener('click', function () {
-    var panel = $('#cite');
-    panel.hidden = !panel.hidden;
-    citeBtn.setAttribute('aria-expanded', String(!panel.hidden));
-  });
+  $('[data-cite]').addEventListener('click', modal($('#cite'), $('#cite [data-close]')).open);
   document.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', function () {
       var source = button.nextElementSibling;
@@ -911,28 +936,13 @@ window.rsJsRun = (function () {
   var CACHE_MS = 5 * 60 * 1000;
 
 
-  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
+  var box = modal(dialog, $('[data-fb-close]'));
   function openDialog() {
-    dialog.classList.remove('closing');
-    dialog.showModal();
-    requestAnimationFrame(function () { dialog.classList.add('shown'); });
+    box.open();
     if (!form.hidden) form.elements.body.focus();
   }
 
-  // 닫을 때도 사라지는 움직임을 보여 준 뒤 닫는다.
-  function closeDialog() {
-    if (!dialog.open) return;
-    if (reduced) { dialog.classList.remove('shown'); dialog.close(); return; }
-    dialog.classList.add('closing');
-    dialog.classList.remove('shown');
-    setTimeout(function () { dialog.close(); dialog.classList.remove('closing'); }, 220);
-  }
-
   $('[data-fb-open]').addEventListener('click', openDialog);
-  $('[data-fb-close]').addEventListener('click', closeDialog);
-  dialog.addEventListener('click', function (e) { if (e.target === dialog) closeDialog(); });
-  dialog.addEventListener('cancel', function (e) { e.preventDefault(); closeDialog(); });
 
   // 이 문서에 들어온 제안: 공개 저장소의 「제안」 이슈를 읽어 이 문서 것만 고른다.
   function pageUrls() {

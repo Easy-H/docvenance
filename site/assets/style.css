@@ -108,9 +108,8 @@ a:hover { text-decoration: underline; }
 .page-meta a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .25em; }
 .page-meta button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .25em; }
 .page-meta a:hover, .page-meta button:hover, .page-meta button[aria-expanded="true"] { color: var(--accent); }
-.cite { margin: -.75rem 0 1.75rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; font-size: .85rem; }
-.cite:not([hidden]) { animation: unfold var(--mid) var(--ease); }
-.cite > div + div { margin-top: .75rem; }
+.cite { overflow: auto; font-size: .9rem; }
+.cite > div + div { margin-top: .9rem; }
 .cite [data-copy] { float: right; padding: .1rem .6rem; border: 1px solid var(--line); border-radius: .375rem; background: none; color: var(--fg-soft); font: inherit; font-size: .8rem; cursor: pointer; }
 .cite [data-copy]:hover { color: var(--accent); border-color: var(--accent); }
 .markdown .cite p { margin: .25rem 0 0; }
@@ -154,7 +153,7 @@ a:hover { text-decoration: underline; }
 .sec-n { margin-right: .25em; }
 .xref { white-space: nowrap; }
 /* 타임머신: 이전 판 보기 */
-.no-js [data-tm], .tm-old [data-cite], .tm-old .cite { display: none; }
+.no-js [data-tm], .no-js [data-cite], .tm-old [data-cite] { display: none; }
 .tm-bar { position: sticky; top: var(--topbar-height); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0 0 1.5rem; padding: .55rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .85rem; line-height: 1.5; }
 .tm-bar label, .tm label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
 .tm-bar button { margin-left: auto; padding: .2rem .7rem; border: 1px solid var(--accent); border-radius: .375rem; background: none; color: var(--accent); font: inherit; cursor: pointer; }
@@ -393,7 +392,7 @@ html { scroll-behavior: smooth; }
   :root:root:root { --bg: #fff; --bg-soft: #f6f7f9; --fg: #000; --fg-soft: #444; --line: #bbb; --accent: #000; --accent-soft: transparent; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
-  .topbar, .sidebar, .toc, .fab, .fb, .preview, .tm, .tm-bar button, .tm-bar label, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .cite [data-copy], .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .preview, .tm, .tm-bar button, .tm-bar label, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }
