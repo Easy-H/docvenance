@@ -157,6 +157,13 @@ a:hover { text-decoration: underline; }
 .tm-bar { position: sticky; top: var(--topbar-height); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0 0 1.5rem; padding: .55rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .85rem; line-height: 1.5; }
 .tm-bar label, .tm label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
 .tm-bar button { margin-left: auto; padding: .2rem .7rem; border: 1px solid var(--accent); border-radius: .375rem; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.tm-nav { display: flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
+.tm-nav[hidden] { display: none; }
+.tm-bar .tm-nav button { margin-left: 0; }
+.tm-nav span { margin-right: .25rem; }
+/* 목록이 열려 있으면 「변경 내용 표시」는 목록에만 둔다 */
+.tm-open .tm-bar label { display: none; }
+.markdown .tm-now { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: .15rem; }
 .tm { position: fixed; top: var(--topbar-height); right: 0; bottom: 0; z-index: 25; display: flex; flex-direction: column; width: 20rem; border-left: 1px solid var(--line); background: var(--bg); box-shadow: -.5rem 0 1.5rem rgb(0 0 0 / .12); font-size: .875rem; line-height: 1.5; }
 .tm[hidden] { display: none; }
 /* 목록이 본문을 가리지 않게 자리를 비운다 */
@@ -392,7 +399,8 @@ html { scroll-behavior: smooth; }
   :root:root:root { --bg: #fff; --bg-soft: #f6f7f9; --fg: #000; --fg-soft: #444; --line: #bbb; --accent: #000; --accent-soft: transparent; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
-  .topbar, .sidebar, .toc, .fab, .fb, .preview, .tm, .tm-bar button, .tm-bar label, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .markdown .tm-now { outline: 0; }
+  .topbar, .sidebar, .toc, .fab, .fb, .preview, .tm, .tm-bar button, .tm-bar label, .tm-nav, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }

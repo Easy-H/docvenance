@@ -724,6 +724,7 @@ window.rsJsRun = (function () {
     var RECENT = 30; // 목록에는 최근 판과 첫 판만 보인다. 나머지도 주소로는 열린다
     var LABEL = { major: '크게 재구성됨', minor: '작은 수정', first: '첫 판' };
     var index = null, panel = null, bar = null, live = null, current = null, diff = false, turn = 0, liveTheme = null;
+    var changes = [], at = 0, nav = null, hold = null; // 바뀐 곳의 묶음, 지금 보는 곳, 막대의 이동 버튼
     var pageUrl = location.pathname;
     var make = function (tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
     var themeNow = function () { return document.documentElement.dataset.theme || ''; };
@@ -789,6 +790,68 @@ window.rsJsRun = (function () {
       return label;
     }
 
+    // 바뀐 곳: 같은 문단·항목·행 안의 표시는 한 곳이다. 사이에 그대로인 내용이 없으면
+    // 같은 표나 목록에서 이어진 표시와, 뺀 글 바로 뒤에 더한 글도 한 곳으로 묶는다.
+    function findChanges() {
+      var UNIT = 'p, li, tr, figcaption, h1, h2, h3, h4, h5, h6', LIST = 'table, ul, ol', groups = [], last = null;
+      article.querySelectorAll('ins, del').forEach(function (el) {
+        if (el.closest(KEEP) || el.parentElement.closest('ins, del') || !(el.textContent.trim() || el.firstElementChild)) return;
+        var joined = false;
+        if (last) {
+          var unit = el.closest(UNIT);
+          joined = !!unit && unit === last.closest(UNIT);
+          var list = el.closest(LIST);
+          var replaced = el.tagName === 'INS' && groups[groups.length - 1].every(function (x) { return x.tagName === 'DEL'; });
+          if (!joined && (replaced || (list && list === last.closest(LIST)))) {
+            var range = document.createRange();
+            range.setStartAfter(last); range.setEndBefore(el);
+            var between = range.cloneContents();
+            between.querySelectorAll(KEEP + ', .anchor, .footnote-backref').forEach(function (x) { x.remove(); });
+            joined = !between.textContent.trim() && !between.querySelector('img, svg, hr');
+          }
+        }
+        if (joined) groups[groups.length - 1].push(el); else groups.push([el]);
+        last = el;
+      });
+      return groups;
+    }
+    function release() { if (hold) hold(); hold = null; }
+    function go(i) {
+      release();
+      article.querySelectorAll('.tm-now').forEach(function (el) { el.classList.remove('tm-now'); });
+      at = (i + changes.length) % changes.length;
+      changes[at].forEach(function (el) { el.classList.add('tm-now'); });
+      nav.firstChild.textContent = '변경 ' + changes.length + '곳 중 ' + (at + 1) + '번째';
+      var target = changes[at][0];
+      var show = function () {
+        target.style.scrollMarginTop = bar.offsetHeight + 'px'; // 위에 붙는 막대에 가리지 않게
+        target.scrollIntoView({ block: 'start', inline: 'nearest' });
+      };
+      show();
+      // 다이어그램과 수식이 늦게 그려져 자리가 밀리면 다시 맞춘다. 독자가 움직이면 그만둔다.
+      if (!window.ResizeObserver) return;
+      var watch = new ResizeObserver(show), events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+      var timer = setTimeout(release, 3000);
+      hold = function () {
+        watch.disconnect(); clearTimeout(timer);
+        events.forEach(function (e) { removeEventListener(e, release, true); });
+      };
+      events.forEach(function (e) { addEventListener(e, release, { capture: true, passive: true }); });
+      watch.observe(article);
+    }
+    function navBox() {
+      var box = make('div', 'tm-nav'), text = make('span');
+      text.setAttribute('role', 'status');
+      box.append(text);
+      [['이전', '↑', -1], ['다음', '↓', 1]].forEach(function (d) {
+        var b = make('button', '', d[1] + ' ' + d[0]);
+        b.type = 'button'; b.setAttribute('aria-label', d[0] + ' 변경');
+        b.addEventListener('click', function () { go(at + d[2]); });
+        box.append(b);
+      });
+      return box;
+    }
+
     function address(v, push) {
       var url = new URL(location.href);
       if (v) url.searchParams.set('v', v); else url.searchParams.delete('v');
@@ -796,6 +859,8 @@ window.rsJsRun = (function () {
     }
     function restore(push) {
       turn++;
+      release();
+      changes = [];
       address(null, push);
       if (live) {
         clear();
@@ -819,6 +884,7 @@ window.rsJsRun = (function () {
       var mine = ++turn;
       return getJson(x.v + '.json?h=' + x.h).then(function (d) {
         if (mine !== turn) return;
+        release();
         if (!live) {
           live = { head: document.createDocumentFragment(), tail: document.createDocumentFragment(), toc: ($('.toc') || {}).innerHTML || '' };
           liveTheme = themeNow();
@@ -836,7 +902,8 @@ window.rsJsRun = (function () {
           var text = make('span'); text.setAttribute('role', 'status');
           var back = make('button', '', '최신 판으로'); back.type = 'button';
           back.addEventListener('click', function () { diff = false; restore(true); opener.focus({ preventScroll: true }); });
-          bar.append(text, diffBox(), back);
+          nav = navBox();
+          bar.append(text, nav, diffBox(), back);
           $('.page-meta', article).after(bar);
         }
         article.append(t.content);
@@ -846,7 +913,16 @@ window.rsJsRun = (function () {
         address(newest ? null : x.v, push);
         toc();
         checks();
+        changes = diff && d.diff ? findChanges() : [];
+        nav.hidden = !changes.length;
         decorate();
+        if (!changes.length) return;
+        // 좁은 화면에서는 판 목록이 본문을 덮으므로 닫고 이동 버튼으로 넘긴다.
+        if (panel && !panel.hidden && matchMedia('(max-width: 860px)').matches) {
+          close();
+          nav.lastChild.focus({ preventScroll: true });
+        }
+        go(0);
       }).catch(function () { if (mine === turn) message('이 판을 불러오지 못했습니다.'); });
     }
     function message(text) {
