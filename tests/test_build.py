@@ -30,7 +30,7 @@ def test_blocks(site):
     assert page.count('type="checkbox" disabled') == 2
     assert '파이썬결과말' in page
     assert re.search(r'<td[^>]*>10</td>', page)
-    assert '>표 1</a>' in page and '>그림 1</a>' in page and '>그림 2</a>' in page
+    assert '>표 1</a>' in page and '>그림 1</a>' in page and '>그래프 1</a>' in page
     assert '정적결과말' in site.page('cases')
 
 
@@ -39,7 +39,7 @@ def test_cross_document_references(site):
     there = 'cases/건주 여진/'
     assert links[:8] == [
         (there + '#fig-map', '그림 1'), (there + '#tbl-a', '건주 표 1'), (there + '#eq-e', '식 (1)'), (there + '#sec-d', '자료 절'),
-        ('cases/#fig-s', '그림 1'), ('cases/#fig-m', '그림 2'), ('./#sec-c', '이 절'), (there, '문서')]
+        ('cases/#fig-s', '그래프 1'), ('cases/#fig-m', '그림 1'), ('./#sec-c', '이 절'), (there, '문서')]
 
 
 def test_file_links_are_marked(site):
@@ -50,10 +50,10 @@ def test_file_links_are_marked(site):
 def test_file_alone_in_a_paragraph_is_opened(site):
     page = site.page('기능')
     table = section(page, '<figure class="csv-table" id="값-목록">', '</figure>')
-    assert '<strong class="cap-n">표 1.</strong> <strong>값</strong> 목록</figcaption>' in table
+    assert '<strong class="cap-n">표 1:</strong> <strong>값</strong> 목록</figcaption>' in table
     assert 'href="../data/표.csv" download="표.csv"' in table
     place = section(page, '<figure class="fig" id="주요-유적">', '</figure>')
-    assert 'href="../data/유적.geojson" download' in place and '그림 1.</strong> 주요 유적' in place
+    assert 'href="../data/유적.geojson" download' in place and '그림 1:</strong> 주요 유적' in place
     assert place.count('class="js-snap') == 2 and 'alt="지도: 졸본, 국내성"' in place  # 인쇄와 스크립트가 없을 때 쓸 그림
     assert 'data-preview="map">지도 파일</a>' in page
     assert (site.out / 'assets/map.js').exists()
@@ -124,6 +124,72 @@ def test_which_links_are_opened(make):
 def test_no_map_files_without_maps(make):
     r = make({'README.md': '# 가\n\n[값](a.csv)\n', 'a.csv': 'x\n1\n'})
     assert r.code == 0 and not (r.out / 'assets/map.js').exists() and not (r.out / 'assets/land.json').exists()
+
+
+CAPTIONS = """# 가
+
+![배치](a.svg)
+
+![](a.svg)
+
+문장 속 ![작은 것](a.svg) 이미지.
+
+[![배지](a.svg)](https://example.com)
+
+- ![목록](a.svg)
+
+<img src="a.svg" alt="설명 없이">
+
+![이름](a.svg){#fig-b}
+
+```mermaid id=flow caption="흐름"
+graph LR; A-->B
+```
+
+```mermaid id=bars caption="막대"
+---
+config: {}
+---
+%% 주석
+xychart-beta
+  bar [1, 2]
+```
+
+```python run id=py caption="추이"
+print(1)
+```
+
+```python run id=tbl-p caption="집계"
+print(2)
+```
+
+[값](a.csv)
+
+[@fig-b] [@bars] [@tbl-p] [그림 1](#배치)
+"""
+
+
+@pytest.mark.parametrize('setting, captions, links', [
+    ('', ['그림 1: 배치', '그림 2: 이름', '그림 3: 흐름', '그래프 1: 막대', '그래프 2: 추이', '표 1: 집계', '표 2: 값'], ['그림 2', '그래프 1', '표 1', '그림 1']),
+    ('number_captions: false', ['배치', '이름', '흐름', '막대', '추이', '집계', '값'], ['「이름」', '「막대」', '「집계」', '그림 1']),
+    ('number_captions: {graph: false}', ['그림 1: 배치', '그림 2: 이름', '그림 3: 흐름', '막대', '추이', '표 1: 집계', '표 2: 값'], ['그림 2', '「막대」', '표 1', '그림 1']),
+])
+def test_caption_numbers(make, setting, captions, links):
+    r = make({'README.md': CAPTIONS, 'a.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>', 'a.csv': 'x\n1\n', 'configure.yaml': setting + '\n'})
+    assert r.code == 0, r.stderr
+    page = (r.out / 'index.html').read_text(encoding='utf-8')
+    text = lambda pattern: [re.sub(r'<[^>]+>', '', m) for m in re.findall(pattern, page, re.S)]
+    assert text(r'<figcaption>(.*?)</figcaption>') == captions
+    assert text(r'<a [^>]*class="xref[^"]*"[^>]*>(.*?)</a>') == links
+    assert '<figure class="fig" id="배치">' in page
+    assert re.search(r'id="tbl-p"><figcaption>', page)  # 번호를 꺼도 표의 설명은 위에 있다
+    assert ('번호를 끈 그림을(를) 가리킵니다' in r.stdout + r.stderr) == (setting == 'number_captions: false')
+
+
+@pytest.mark.parametrize('value', ['yes please', '{figure: 1}', '[table]', '{chart: false}'])
+def test_wrong_caption_setting_fails(make, value):
+    r = make({'README.md': '# 가\n', 'configure.yaml': f'number_captions: {value}\n'})
+    assert r.code == 1 and 'number_captions' in r.stderr
 
 
 def test_link_text_follows_the_real_number(make):

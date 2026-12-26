@@ -101,7 +101,7 @@ def test_search_on_narrow_screen(open_page):
 # ---------------------------------------------------------------- 참조와 역링크
 
 @pytest.mark.parametrize('name, text', [
-    ('fig-map', '그림 1. 지도'), ('tbl-a', '표 설명'), ('eq-e', '(1)'), ('sec-d', '돌아간다'),
+    ('fig-map', '그림 1: 지도'), ('tbl-a', '표 설명'), ('eq-e', '(1)'), ('sec-d', '돌아간다'),
     ('fig-s', '정적결과말'), ('fig-m', '그 문서에서 볼 수 있습니다'), ('sec-c', '비교')])
 def test_preview(open_page, name, text):
     page = open_page()

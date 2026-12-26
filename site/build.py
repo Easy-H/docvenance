@@ -94,6 +94,11 @@ CONFIG_KEYS = {
     },
     'backlinks': True,        # false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
     'feed': True,             # false면 바뀐 문서를 알리는 Atom 피드(feed.xml)를 만들지 않는다
+    'number_captions': {      # 캡션 앞의 번호(표 1:, 그래프 1:, 그림 1:). true나 false 하나로 적으면 모두에 적용한다
+        'table': True,        # 펼친 CSV, Markdown 표, id가 tbl-로 시작하는 블록
+        'graph': True,        # python run, js run, js static, 차트를 그리는 mermaid
+        'figure': True,       # 이미지, 지도, 그 밖의 mermaid
+    },
     'number_sections': False,  # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
     'python_requirements': None,  # ```python run 블록이 쓰는 패키지 목록 파일(예: analysis/requirements.txt). 빌드 워크플로가 설치한다
 }
@@ -238,7 +243,8 @@ def _xref_render(self, tokens, idx, options, env):
     meta = tokens[idx].meta
     if meta.get('mode') == 'ref':
         name = meta['items'][0][0]
-        return f'<a class="xref" href="#{html.escape(name)}">{html.escape(env["xref"][name]["text"])}</a>'
+        text = env['xref'][name]['text']
+        return f'<a class="xref{" xref-title" if text.startswith("「") else ""}" href="#{html.escape(name)}">{html.escape(text)}</a>'
     if meta.get('mode') == 'cite':
         out = []
         for key, only_year, at in meta['items']:
@@ -262,10 +268,10 @@ def take_mark(inline: Token) -> str | None:
 
 
 def caption_label(label: str | None) -> str:
-    return f'<strong class="cap-n">{label}.</strong> ' if label else ''
+    return f'<strong class="cap-n">{label}:</strong> ' if label else ''
 
 
-def caption_tokens(children: list[Token], label: str) -> list[Token]:
+def caption_tokens(children: list[Token], label: str | None) -> list[Token]:
     children = [Token('html_inline', '', 0, content=caption_label(label))] + children
     return [Token('figcaption_open', 'figcaption', 1, block=True),
             Token('inline', '', 0, content='', children=children, block=True),
@@ -352,29 +358,45 @@ def heading_slugs(tokens: list[Token], env: dict) -> set[str]:
     return slugs
 
 
+def chart(code: str) -> bool:
+    """mermaid 원문이 순서도 같은 그림이 아니라 수치를 그리는 차트인가. 앞의 설정(---)과 주석(%%)은 건너뛴다."""
+    code = re.sub(r'\A\s*---\n.*?\n---[ \t]*\n', '', code, flags=re.S)
+    first = next((line.strip() for line in code.splitlines() if line.strip() and not line.strip().startswith('%%')), '')
+    return re.match(r'(xychart|pie)\b', first) is not None
+
+
+def plain(children: list[Token]) -> str:
+    return ' '.join(''.join(c.content or (' ' if c.type == 'softbreak' else '') for c in children).split())
+
+
 def _number(state):
     env = state.env
     if 'xref' not in env:
         return
     xref, warn, static = env['xref'], env.get('warn', lambda _: None), env.get('static', {})
-    counts = {'그림': 0, '표': 0, '식': 0}
+    counts = {'그림': 0, '그래프': 0, '표': 0, '식': 0}
+    numbered = env.get('number_captions', {})  # 번호를 끈 종류는 False
     sections = [0] * 5  # H2~H6
     titles: dict[str, Token] = {}  # 번호 대신 제목으로 가리키는 절
 
-    def add(name, kind, line, why=''):
-        """이름을 등록하고 번호를 매긴다. kind가 None이면 번호가 없고, why는 그 까닭이다."""
-        if kind:
+    def place(kind, label, caption):
+        """참조에 나올 글. 번호를 끈 종류(off)는 절처럼 설명으로 가리킨다."""
+        return {'text': label or f'「{caption}」', 'why': '', 'off': '' if label else kind}
+
+    def add(name, kind, line, why='', caption=''):
+        """이름을 등록하고 번호를 매긴다. kind가 None이면 가리킬 수 없고, why는 그 까닭이다."""
+        label = None
+        if kind and numbered.get(kind, True):
             counts[kind] += 1
-        n = counts.get(kind)
-        label = (f'식 ({n})' if kind == '식' else f'{kind} {n}') if kind else None
+            label = f'식 ({counts[kind]})' if kind == '식' else f'{kind} {counts[kind]}'
         if name in xref:
             warn(f'{env.get("md")}: {line}행: 이미 쓴 이름 {name}')
         elif name:
-            xref[name] = {'text': label, 'why': why}
+            xref[name] = place(kind, label, caption) if kind else {'text': None, 'why': why}
         return label
 
     out: list[Token] = []
-    unnamed: list[tuple[Token, str, str]] = []  # 펼친 파일 가운데 이름을 적지 않은 것: (figure, 설명, 번호)
+    unnamed: list[tuple[Token, str, str, str | None]] = []  # 펼친 파일과 이미지 가운데 이름을 적지 않은 것: (figure, 종류, 설명, 번호)
     tokens, i, table = state.tokens, 0, 0
     while i < len(tokens):
         t = tokens[i]
@@ -388,8 +410,10 @@ def _number(state):
             elif lang == 'python' and name in static:
                 add(name, None, line, '대체 그림으로 쓰는 블록입니다. js run 블록의 id를 적으세요')
             elif lang and lang != 'math':
-                if opts.get('caption') or static.get(opts.get('fallback'), {}).get('caption'):
-                    t.meta['label'] = add(name, '표' if (name or '').startswith('tbl-') else '그림', line)
+                caption = opts.get('caption') or static.get(opts.get('fallback'), {}).get('caption')
+                if caption:
+                    kind = '표' if (name or '').startswith('tbl-') else '그림' if lang == 'mermaid' and not chart(t.content) else '그래프'
+                    t.meta['label'] = add(name, kind, line, caption=caption)
                 elif name:
                     add(name, None, line, 'caption이 없어 번호가 없습니다')
         elif t.type == 'math_block_label':
@@ -419,7 +443,7 @@ def _number(state):
             first = inline.children[0] if inline.children else None
             if first and first.type == 'text' and first.content.startswith(':') and (name := take_mark(inline)):
                 first.content = first.content[1:].lstrip()
-                label = add(name, '표', nxt.map[0] + 1)
+                label = add(name, '표', nxt.map[0] + 1, caption=plain(inline.children))
                 out[table:table] = [figure_open(name)] + caption_tokens(inline.children, label)
                 out += [t, Token('figure_close', 'figure', -1, block=True)]
                 i += 4
@@ -428,33 +452,38 @@ def _number(state):
             kind, inside = opened
             name = take_mark(nxt)
             words = [c for c in nxt.children if c.type not in ('link_open', 'link_close')]
-            label = add(name, kind, line)
+            label = add(name, kind, line, caption=plain(words))
             caption, box = caption_tokens(words, label), figure_open(name, 'csv-table' if kind == '표' else 'fig')
             if not name:
-                unnamed.append((box, ''.join(c.content for c in words), label))
+                unnamed.append((box, kind, plain(words), label))
             out += [box, *(caption + [inside] if kind == '표' else [inside] + caption), Token('figure_close', 'figure', -1, block=True)]
             i += 3
             continue
         elif t.type == 'paragraph_open' and nxt.children:
-            # 그림 하나만 있는 문단이 {#이름}으로 끝나면 번호 붙은 그림이다.
+            # 이미지 하나만 있는 문단은 대괄호 안의 글을 설명으로 단다. 끝에 {#이름}을 적으면 그 이름을 쓴다.
+            # 글이 없는 이미지, 링크를 건 이미지(배지 등), 목록이나 인용문 안의 이미지는 {#이름}이 있을 때만 그렇게 한다.
             rest = [c for c in nxt.children if c.type != 'image' and not c.type.startswith('link_') and c.content.strip()]
             images = [c for c in nxt.children if c.type == 'image']
-            if len(images) == 1 and len(rest) == 1 and rest[0] is nxt.children[-1] and MARK.fullmatch(rest[0].content):
-                name = take_mark(nxt)
-                out += [figure_open(name), nxt, *caption_tokens(list(images[0].children or []), add(name, '그림', line)),
-                        Token('figure_close', 'figure', -1, block=True)]
+            marked = len(rest) == 1 and rest[0] is nxt.children[-1] and MARK.fullmatch(rest[0].content)
+            alone = not rest and not t.level and not any(c.type == 'link_open' for c in nxt.children)
+            if len(images) == 1 and (marked or alone and plain(images[0].children or [])):
+                name, words = take_mark(nxt) if marked else None, list(images[0].children or [])
+                label, box = add(name, '그림', line, caption=plain(words)), figure_open(name)
+                if not name:
+                    unnamed.append((box, '그림', plain(words), label))
+                out += [box, nxt, *caption_tokens(words, label), Token('figure_close', 'figure', -1, block=True)]
                 i += 3
                 continue
         out.append(t)
         i += 1
     state.tokens = out
     taken = heading_slugs(out, env) if unnamed else set()
-    for box, words, label in unnamed:
-        base, n = github_slug(words) or github_slug(label), 0
+    for box, kind, words, label in unnamed:
+        base, n = github_slug(words) or github_slug(label or kind), 0
         while (name := f'{base}-{n}' if n else base) in taken or name in xref:
             n += 1
         box.attrSet('id', name)
-        xref[name] = {'text': label, 'why': ''}
+        xref[name] = place(kind, label, words)
     refs, cited = env.get('bib', {}), []
     for t in out:
         for c in (t.children or []) if t.type == 'inline' else []:
@@ -505,7 +534,7 @@ MD.add_render_rule('xref', _xref_render)
 PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'), '.geojson': 'map',
             **dict.fromkeys(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif'), 'image'),
             **dict.fromkeys(('.txt', '.json', '.py', '.r', '.js', '.ts', '.css', '.sh', '.sql', '.yaml', '.yml', '.toml', '.bib', '.tex', '.log', '.xml'), 'text')}
-NUMBERED = r'(?:(?:그림|표) ?\d+|식 ?\(?\d+\)?|\d+(?:\.\d+)*절)'
+NUMBERED = r'(?:(?:그림|그래프|표) ?\d+|식 ?\(?\d+\)?|\d+(?:\.\d+)*절)'
 
 
 def link_target(href: str, md: PurePosixPath) -> tuple[PurePosixPath, str] | None:
@@ -535,9 +564,15 @@ def resolve_links(tokens: list[Token], env: dict) -> None:
                 continue
             where = f'{env["md"]}: {t.map[0] + 1}행: ' if t.map else f'{env["md"]}: '
             env.setdefault('places', []).append((md, name, where))
-            real = env['docs'][md]['xref'].get(name, {}).get('text') or ''
+            to = env['docs'][md]['xref'].get(name, {})
+            real = to.get('text') or ''
             word = kids[k + 1]
             written = re.search(NUMBERED + r'\s*$', word.content) if word.type == 'text' and kids[k + 2].type == 'link_close' else None
+            if written and to.get('off'):
+                env.get('notice', lambda _: None)(f'{where}{written[0].strip()}이라고 적은 링크가 번호를 끈 {to["off"]}을(를) 가리킵니다: {real}')
+                if md == env['md']:
+                    c.attrSet('class', 'xref xref-title')
+                continue
             if not written or not re.fullmatch(NUMBERED, real):
                 continue
             if md == env['md']:
@@ -616,7 +651,7 @@ def run_box(kind: str, opts: dict, attrs: str, inner: str, caption: str | None, 
     ident = f' id="{html.escape(opts["id"])}"' if 'id' in opts else ''
     note = f'<figcaption>{caption_label(label)}{html.escape(caption)}</figcaption>' if caption else ''
     # 표의 설명은 위에, 그림의 설명은 아래에 둔다.
-    content = note + inner if (label or '').startswith('표') else inner + note
+    content = note + inner if opts.get('id', '').startswith('tbl-') else inner + note
     return f'<{tag} class="{kind}"{ident}{attrs}>{content}</{tag}>\n'
 
 
@@ -813,7 +848,7 @@ def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: se
         runs = [(t, *run_info(t.info)[:2]) for t in MD.parse(text) if t.type == 'fence' and run_info(t.info)[0] in ('python', 'js', 'static')]
         used = {o['fallback'] for _, _, o in runs if 'fallback' in o}
         codes = [t.content for t, _, _ in runs]
-        env = {'xref': {}, 'number_sections': cfg['number_sections'], 'warn': lambda w: None, 'bib': refs, 'md': path, 'docs': tables,
+        env = {'xref': {}, 'number_sections': cfg['number_sections'], 'number_captions': caption_kinds(cfg), 'warn': lambda w: None, 'bib': refs, 'md': path, 'docs': tables,
                'static': {o['id']: o for _, lang, o in runs if lang == 'python' and o.get('id') in used},
                'read': lambda rel: timemachine.show(docs, sha, rel.as_posix()), 'file_link': lambda rel: blob(rel, 'raw'),
                'old': {'url': blob(path), 'before': before}}
@@ -1024,6 +1059,12 @@ def load_config(docs: Path, warn) -> dict:
     raw = raw or {}
     if isinstance(raw.get('time_machine'), bool):
         raw['time_machine'] = {'enabled': raw['time_machine']}
+    kinds, given = CONFIG_KEYS['number_captions'], raw.get('number_captions')
+    if isinstance(given, bool):
+        raw['number_captions'] = dict.fromkeys(kinds, given)
+    elif given is not None and not (isinstance(given, dict) and all(isinstance(v, bool) for v in given.values())):
+        warn(f'configure.yaml: number_captions에는 true나 false, 또는 {", ".join(kinds)}별로 true나 false를 적습니다')
+        del raw['number_captions']
 
     def merge(defaults: dict, given: dict, where: str) -> dict:
         out = {}
@@ -1036,6 +1077,11 @@ def load_config(docs: Path, warn) -> dict:
         return out
 
     return merge(CONFIG_KEYS, raw, '')
+
+
+def caption_kinds(cfg: dict) -> dict[str, bool]:
+    given = cfg['number_captions']
+    return {'표': given['table'], '그래프': given['graph'], '그림': given['figure']}
 
 
 def theme_style(theme: dict) -> str:
@@ -1389,7 +1435,7 @@ def main() -> int:
     for md in md_list:
         page = out_dir(md)
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
-        env = {'xref': {}, 'docs': tables, 'number_sections': cfg['number_sections'], 'warn': warnings.append, 'notice': notices.append,
+        env = {'xref': {}, 'docs': tables, 'number_sections': cfg['number_sections'], 'number_captions': caption_kinds(cfg), 'warn': warnings.append, 'notice': notices.append,
                'bib': refs, 'read': lambda rel: (docs / rel).read_bytes() if rel in files else None,
                'base': './' if base == '.' else base + '/', 'page': page.as_posix(), 'md': md, 'snaps': snaps,
                **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}

@@ -31,13 +31,14 @@ time_machine:
   hide_commits: ["1a2b3c4"]       # 보이지 않을 판. 커밋 해시 앞 7자 이상을 따옴표로 감싼다
 backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다
 feed: true                      # false면 바뀐 문서를 알리는 Atom 피드를 만들지 않는다
+number_captions: true             # 캡션 앞에 「표 1:」, 「그래프 1:」, 「그림 1:」을 붙인다. 하나씩 정하려면 {table: true, graph: false, figure: true}
 number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
 python_requirements: analysis/requirements.txt  # ```python run 블록이 쓰는 추가 패키지
 ```
 
 모르는 설정이나 없는 문서를 적으면 빌드가 경고를 내고 실패한다.
 
-항목별 설명: [저자·DOI·라이선스](page-info.md), [참고문헌](bibliography.md), [타임머신](time-machine.md), [절 번호](references.md), [추가 패키지](python-run.md)
+항목별 설명: [저자·DOI·라이선스](page-info.md), [참고문헌](bibliography.md), [타임머신](time-machine.md), [캡션 번호와 절 번호](references.md), [추가 패키지](python-run.md)
 
 ---
 

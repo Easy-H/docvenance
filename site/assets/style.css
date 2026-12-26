@@ -170,6 +170,7 @@ a:hover { text-decoration: underline; }
 .eq-n, .sec-n { font-variant-numeric: tabular-nums; }
 .sec-n { margin-right: .25em; }
 .xref { white-space: nowrap; }
+.xref-title { white-space: normal; }
 /* 타임머신: 이전 판 보기 */
 .no-js [data-tm], .no-js [data-cite], .no-js [data-print], .tm-old [data-cite] { display: none; }
 .tm-bar { position: sticky; top: var(--topbar-height); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0 0 1.5rem; padding: .55rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .85rem; line-height: 1.5; }
