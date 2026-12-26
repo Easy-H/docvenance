@@ -1,0 +1,53 @@
+# 연구 저장소가 호출하는 재사용 워크플로: 문서로 사이트를 만들어 GitHub Pages에 올린다.
+#
+# 연구 저장소의 .github/workflows/site.yml:
+#   on: { push: { branches: [main] }, workflow_dispatch: }
+#   permissions: { contents: read, pages: write, id-token: write }
+#   jobs: { site: { uses: Easy-H/research-site/.github/workflows/build.yml@main } }
+
+name: 문서 사이트
+
+on:
+  workflow_call:
+
+env:
+  # Railway 접수처 주소(공개돼도 되는 값). 비우면 폼이 「준비 중」으로 보인다.
+  FEEDBACK_ENDPOINT: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 연구 저장소 가져오기
+        uses: actions/checkout@v4
+        with:
+          path: docs
+      - name: research-site 가져오기
+        uses: actions/checkout@v4
+        with:
+          repository: Easy-H/research-site
+          path: builder
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r builder/site/requirements.txt
+      - name: 사이트 만들기
+        run: >
+          python builder/site/build.py
+          --docs docs
+          --repo "${{ github.repository }}"
+          --endpoint "$FEEDBACK_ENDPOINT"
+          --out site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

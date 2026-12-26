@@ -1,0 +1,12 @@
+{
+  "name": "research-site-relay",
+  "private": true,
+  "type": "module",
+  "description": "문서 사이트의 지적하기 폼을 GitHub 이슈로 등록하는 접수처",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}
