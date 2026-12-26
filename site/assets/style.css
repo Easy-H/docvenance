@@ -147,7 +147,8 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
 .fab-btn svg { width: 1.35rem; height: 1.35rem; }
 .fab-btn:hover, .fb-open:hover, .fab-btn[aria-expanded="true"] { opacity: 1; transform: translateY(-2px) scale(1.05); box-shadow: 0 10px 24px rgba(0,0,0,.3); }
 .fab-btn:active, .fb-open:active { transform: scale(.94); }
-.fab-btn.dim { opacity: .3; pointer-events: none; }
+/* 반투명하게 두거나 이웃 버튼 아래에 깔면 이웃의 그림자가 비쳐 두 색으로 보인다. 불투명한 옅은 색으로 칠해 위에 올린다. */
+.fab-btn.dim { z-index: 1; opacity: 1; background: color-mix(in srgb, var(--accent) 30%, var(--bg)); box-shadow: none; pointer-events: none; }
 .fab-menu { display: none; order: 1; }
 .fab-menu path { transform-origin: 12px 12px; transition: transform var(--mid) var(--ease), opacity var(--fast); }
 .fab-toc { position: absolute; right: calc(100% + .75rem); bottom: 0; width: min(20rem, calc(100vw - 6rem)); max-height: 60vh; overflow: auto; padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); box-shadow: 0 12px 32px rgba(0,0,0,.18); font-size: .875rem; line-height: 1.5; transform-origin: bottom right; }
@@ -209,15 +210,15 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
   html:not(.no-js) .fab { pointer-events: none; }
   .fab-menu, .fab.open > *, .fab-toc { pointer-events: auto; }
   html:not(.no-js) .fab-menu { display: inline-flex; }
-  html:not(.no-js) .fab > button:not(.fab-menu) { transition: opacity var(--mid), transform var(--mid) var(--ease), visibility 0s, box-shadow var(--mid); }
+  html:not(.no-js) .fab > button:not(.fab-menu) { transition: opacity var(--mid), transform var(--mid) var(--ease), visibility 0s, box-shadow var(--mid), background-color var(--mid); }
   html:not(.no-js) .fab:not(.open) > button:not(.fab-menu) { opacity: 0; visibility: hidden; transform: translateY(1.5rem) scale(.6); transition: opacity var(--fast), transform var(--fast), visibility 0s linear var(--fast); }
   .fab.open > button:nth-last-child(2) { transition-delay: .04s; }
   .fab.open > button:nth-last-child(3) { transition-delay: .08s; }
   .fab.open > button:nth-last-child(4) { transition-delay: .12s; }
   .fab.open .fab-btn.dim { pointer-events: none; }
-  .fab.open .fab-menu path:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+  .fab.open .fab-menu path:nth-child(1) { transform: rotate(45deg) translateY(5px); }
   .fab.open .fab-menu path:nth-child(2) { opacity: 0; }
-  .fab.open .fab-menu path:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+  .fab.open .fab-menu path:nth-child(3) { transform: rotate(-45deg) translateY(-5px); }
   .fab.open .fab-menu .fb-count { display: none; }
 }
 @media (max-width: 860px) {
