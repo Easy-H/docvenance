@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-  {{ super() }}
+  {#- 지적하기 버튼은 본문 위 오른쪽(원문 보기 버튼 옆)에 두고, 누르면 모달이 뜬다. -#}
   {% include "partials/rs-feedback.html" %}
+  {{ super() }}
 {% endblock %}
