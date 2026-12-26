@@ -1272,6 +1272,9 @@ def main() -> int:
         print(f'::warning::{w}' if os.environ.get('GITHUB_ACTIONS') else f'알림: {w}')
     for w in warnings:
         print('경고:', w, file=sys.stderr)
+        if os.environ.get('GITHUB_ACTIONS'):
+            # 실행 요약과 PR의 Checks에 오류로 보인다.
+            print('::error::' + w.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A'))
     print(f'{len(md_list)}개 문서, {len(other)}개 파일 → {out}')
     return 1 if warnings else 0
 

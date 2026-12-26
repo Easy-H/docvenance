@@ -34,6 +34,7 @@
 | `site_repository` | `Easy-H/research-site-kit` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
 | `site_ref` | `main` | 빌더의 브랜치나 태그 |
 | `archive_versions` | `false` | 인용한 시점의 페이지를 보관한다([판 보관](archive.md)) |
+| `deploy` | `true` | `false`면 배포와 판 보관 없이 빌드만 확인한다([PR 검증](pull-request.md)) |
 
 ## 목차 규칙
 

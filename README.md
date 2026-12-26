@@ -19,6 +19,7 @@ docs/                        기능별 문서
 | --- | --- |
 | [연구 저장소에 사이트 붙이기](docs/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
 | [설정(configure.yaml)](docs/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, 목차 순서 |
+| [PR 검증](docs/pull-request.md) | 합치기 전에 배포 없이 빌드를 확인하고 미리보기 받기 |
 
 ### 글쓰기
 

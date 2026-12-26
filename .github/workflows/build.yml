@@ -8,6 +8,8 @@
 #       uses: Easy-H/research-site-kit/.github/workflows/build.yml@main
 #       with:
 #         feedback_endpoint: https://….workers.dev   # 없으면 제안하기 버튼이 나오지 않는다
+#
+# PR에서는 with: { deploy: false }로 호출하면 배포 없이 빌드만 확인한다(docs/pull-request.md).
 
 name: 문서 사이트
 
@@ -30,6 +32,10 @@ on:
         description: 인용한 시점의 페이지를 site-archive 브랜치와 사이트의 v/에 보관한다. 호출하는 워크플로에 contents write 권한이 필요하다
         type: boolean
         default: false
+      deploy:
+        description: false면 배포와 판 보관 없이 빌드만 확인하고, 만든 사이트를 site-preview 아티팩트로 남긴다(PR 검증용)
+        type: boolean
+        default: true
 
 jobs:
   build:
@@ -71,7 +77,7 @@ jobs:
             command -v google-chrome > /dev/null || playwright install --with-deps chromium
           fi
       - name: 지난 판 가져오기
-        if: inputs.archive_versions
+        if: inputs.deploy && inputs.archive_versions
         run: |
           mkdir archive
           if git -C docs rev-parse -q --verify refs/remotes/origin/site-archive > /dev/null; then
@@ -84,23 +90,31 @@ jobs:
           --repo "${{ github.repository }}"
           --endpoint "${{ inputs.feedback_endpoint }}"
           --out _site
-          ${{ inputs.archive_versions && '--archive archive' || '' }}
+          ${{ inputs.deploy && inputs.archive_versions && '--archive archive' || '' }}
       - name: 지난 판 묶기
-        if: inputs.archive_versions
+        if: inputs.deploy && inputs.archive_versions
         run: tar -cf site-archive.tar -C archive .
       - uses: actions/upload-artifact@v4
-        if: inputs.archive_versions
+        if: inputs.deploy && inputs.archive_versions
         with:
           name: site-archive
           path: site-archive.tar
           retention-days: 1
       - uses: actions/upload-pages-artifact@v3
+        if: inputs.deploy
         with:
           path: _site
+      - name: 미리보기 남기기
+        if: ${{ !inputs.deploy }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-preview
+          path: _site
+          retention-days: 7
 
   # 인용한 주소가 사라지지 않게, 배포하기 전에 판을 브랜치에 저장한다. 문서의 코드는 이 작업에서 실행하지 않는다.
   archive:
-    if: inputs.archive_versions
+    if: inputs.deploy && inputs.archive_versions
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -128,7 +142,7 @@ jobs:
 
   deploy:
     needs: [build, archive]
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.archive.result == 'success' || needs.archive.result == 'skipped') }}
+    if: ${{ inputs.deploy && !cancelled() && needs.build.result == 'success' && (needs.archive.result == 'success' || needs.archive.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
