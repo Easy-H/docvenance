@@ -57,7 +57,8 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 2. **GitHub 토큰**: Settings → Developer settings → Fine-grained tokens. 대상 저장소만 고르고 권한은 Issues: Read and write.
 3. **Cloudflare Worker 배포**(무료 등급으로 충분하다)
    - Cloudflare 대시보드 → Workers & Pages → Create → Import a repository에서 research-site를 고른다.
-   - 빌드 설정: Root directory `relay`, Deploy command `npx wrangler deploy`. Build watch paths가 있으면 `relay/*`로 둔다.
+   - Worker 이름은 `relay/wrangler.toml`의 `name`과 같은 `research-site-relay`로 한다.
+   - 빌드 설정: Root directory `relay`(화면에 바로 보이지 않으면 고급 설정을 펼친다), Deploy command `npx wrangler deploy`. Build watch paths가 있으면 `relay/*`로 둔다.
    - 배포 뒤 Worker의 Settings → Variables and Secrets에서 `GITHUB_TOKEN`을 **Secret** 유형으로 넣는다.
    - 공개돼도 되는 설정(`ALLOWED_REPOS`, `ALLOWED_ORIGIN`)과 요청 수 제한은 `relay/wrangler.toml`에 있다. 바꾸려면 이 파일을 고쳐 push한다.
    - 주소는 `https://research-site-relay.<계정 서브도메인>.workers.dev`다. `/health`가 `{"ok":true}`를 돌려주면 된다.
