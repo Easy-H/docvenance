@@ -139,6 +139,26 @@ a:hover { text-decoration: underline; }
 .markdown pre code { padding: 0; background: none; }
 .markdown hr { margin: 2rem 0; border: 0; border-top: 1px solid var(--line); }
 .markdown img { max-width: 100%; }
+/* 번호가 붙는 그림, 표, 수식 */
+:where(.markdown) figure { margin: 1rem 0; }
+.markdown figcaption { margin: .5rem 0; color: var(--fg-soft); font-size: .85rem; }
+/* 가운데 놓이는 이미지와 다이어그램만 설명도 가운데 둔다. 실행 결과와 표는 왼쪽에서 시작한다 */
+.fig > :is(img, a, pre) ~ figcaption { text-align: center; }
+.cap-n { color: var(--fg); font-weight: 600; }
+.fig > img, .fig > a > img { display: block; margin: 0 auto; }
+.fig > pre.mermaid { margin: 0; }
+.fig > table { margin-top: 0; }
+.eq { display: flex; align-items: center; gap: 1rem; }
+.eq > .math { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.eq-n, .sec-n { font-variant-numeric: tabular-nums; }
+.sec-n { margin-right: .25em; }
+.xref { white-space: nowrap; }
+/* 각주 번호와 참조에 올리면 그 자리에서 보이는 미리보기(site.js) */
+.preview { position: absolute; z-index: 30; width: max-content; max-width: min(36rem, calc(100vw - 2rem)); max-height: min(24rem, 60vh); overflow: auto; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .18); font-size: .9rem; line-height: 1.6; animation: none; }
+.preview > :first-child, .preview > :first-child > :first-child { margin-top: 0; }
+.preview > :last-child, .preview > :last-child > :last-child { margin-bottom: 0; }
+.preview img, .preview svg:not(.katex svg) { max-width: 100%; height: auto; }
+.preview-go { display: block; margin-top: .5rem; }
 .markdown table { display: block; width: max-content; max-width: 100%; overflow: auto; margin: 1rem 0; border-collapse: collapse; font-size: .9rem; line-height: 1.6; }
 .markdown th, .markdown td { padding: .5rem .75rem; border: 1px solid var(--line); vertical-align: top; }
 .markdown th { background: var(--bg-soft); text-align: left; white-space: nowrap; }
@@ -298,7 +318,7 @@ html { scroll-behavior: smooth; }
   :root:root:root { --bg: #fff; --bg-soft: #f6f7f9; --fg: #000; --fg-soft: #444; --line: #bbb; --accent: #000; --accent-soft: transparent; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
-  .topbar, .sidebar, .toc, .fab, .fb, .page-meta a, .page-meta button, .cite [data-copy], .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .preview, .page-meta a, .page-meta button, .cite [data-copy], .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }
@@ -316,7 +336,8 @@ html { scroll-behavior: smooth; }
   .markdown pre.mermaid { border: 0; }
   /* 쪽이 나뉘는 자리 */
   .markdown h1, .markdown h2, .markdown h3, .markdown h4 { break-after: avoid; }
-  .markdown tr, .markdown img, .markdown svg, .markdown pre.mermaid, .markdown div.math, .run-out { break-inside: avoid; }
+  .markdown tr, .markdown img, .markdown svg, .markdown pre.mermaid, .markdown div.math, .markdown figure:not(:has(table)), .run-out { break-inside: avoid; }
+  .markdown figcaption:first-child { break-after: avoid; }
   .markdown p, .markdown li { orphans: 2; widows: 2; }
   .site-footer { padding-right: 0; }
   /* 그림은 밝은 테마용을 쓴다. 어두운 테마(print-dark, site.js)의 다이어그램은 따로 그려 둔 밝은 그림으로 바꾼다.

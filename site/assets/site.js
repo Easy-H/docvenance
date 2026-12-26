@@ -288,6 +288,123 @@ window.rsJsRun = (function () {
     if (body.classList.contains('nav-open') && !e.target.closest('.sidebar')) body.classList.remove('nav-open');
   });
 
+  // ------------------------------------------------------------ 미리보기
+  // 각주 번호나 [@이름] 참조에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
+  // 터치 화면에서는 한 번 누르면 미리보기, 미리보기의 「본문에서 보기」나 한 번 더 누르면 그 자리로 간다.
+  (function () {
+    var LINKS = '.markdown .footnote-ref a, .markdown a.xref';
+    var pop = null, owner = null, timer = 0, touch = false;
+
+    function copyOf(el) {
+      var copy = el.cloneNode(true);
+      var from = el.querySelectorAll('*'), to = copy.querySelectorAll('*');
+      Array.prototype.forEach.call(from, function (a, i) {
+        var b = to[i];
+        if (a.tagName === 'CANVAS') { try { b.getContext('2d').drawImage(a, 0, 0); } catch (e) { /* 옮기지 못하면 빈 칸으로 둔다 */ } }
+        if (b.matches('input, select, textarea, button')) {
+          b.removeAttribute('name'); // 이름이 같은 라디오 단추가 본문의 선택을 풀지 않게 한다
+          if (a.tagName === 'SELECT') b.value = a.value;
+          b.disabled = true;
+        }
+        if (a.tagName === 'svg' && !a.hasAttribute('viewBox') && !a.closest('.katex')) {
+          var box = a.getBoundingClientRect();
+          if (box.width) b.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
+        }
+      });
+      copy.querySelectorAll('.footnote-backref, .anchor, iframe, script, .run-note').forEach(function (x) { x.remove(); });
+      return copy;
+    }
+
+    // 이름(id)은 그대로 둔다. 그림 안의 스타일과 url(#…)이 이름을 쓰고, 문서에서 앞에 있는 본문의 것이 먼저 잡힌다.
+    function content(target) {
+      var div = document.createElement('div');
+      var add = function (el) { if (el) div.appendChild(copyOf(el)); };
+      if (/^H[1-6]$/.test(target.tagName)) {
+        var title = document.createElement('strong');
+        title.append.apply(title, copyOf(target).childNodes);
+        div.appendChild(title);
+        for (var el = target.nextElementSibling; el && !/^H[1-6]$/.test(el.tagName); el = el.nextElementSibling) {
+          if (el.matches('p, ul, ol, blockquote')) { add(el); break; }
+        }
+      } else if (target.matches('.js-run')) {
+        var caption = target.querySelector(':scope > figcaption');
+        if (caption && caption === target.firstElementChild) add(caption);
+        add(target.querySelector(target.classList.contains('ready') ? ':scope > .run-out' : ':scope > .run-fallback'));
+        if (caption && caption !== target.firstElementChild) add(caption);
+      } else if (target.tagName === 'LI') {
+        div.append.apply(div, copyOf(target).childNodes);
+      } else add(target);
+      return div;
+    }
+
+    function hide() {
+      clearTimeout(timer);
+      if (!pop) return;
+      pop.remove();
+      owner.removeAttribute('aria-describedby');
+      pop = owner = null;
+    }
+
+    function show(link) {
+      clearTimeout(timer);
+      if (owner === link) return;
+      hide();
+      var target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      if (!target) return;
+      pop = document.createElement('div');
+      pop.className = 'preview markdown';
+      pop.id = 'preview';
+      pop.setAttribute('role', 'tooltip');
+      pop.appendChild(content(target));
+      if (touch) {
+        var go = document.createElement('a');
+        go.className = 'preview-go'; go.href = link.hash; go.textContent = '본문에서 보기';
+        go.addEventListener('click', function () { setTimeout(hide); });
+        pop.appendChild(go);
+      }
+      owner = link;
+      link.setAttribute('aria-describedby', 'preview');
+      body.appendChild(pop);
+      // 아래에 자리가 없고 위가 더 넓으면 위에 놓는다.
+      var r = link.getClientRects()[0] || link.getBoundingClientRect();
+      var w = pop.offsetWidth, h = pop.offsetHeight, gap = 6;
+      var up = innerHeight - r.bottom < h + gap && r.top > innerHeight - r.bottom;
+      pop.style.left = scrollX + Math.max(16, Math.min(r.left, document.documentElement.clientWidth - w - 16)) + 'px';
+      pop.style.top = scrollY + (up ? r.top - h - gap : r.bottom + gap) + 'px';
+    }
+
+    var linkOf = function (e) { return e.target.closest ? e.target.closest(LINKS) : null; };
+    var inside = function (el) { return !!(el && el.closest && el.closest('.preview')); };
+    var later = function (f, ms) { clearTimeout(timer); timer = setTimeout(f, ms); };
+
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType === 'touch') return;
+      touch = false;
+      if (inside(e.target)) { clearTimeout(timer); return; }
+      var link = linkOf(e);
+      if (link) later(function () { show(link); }, 200);
+      else if (pop) later(hide, 250); // 미리보기로 마우스를 옮길 틈을 둔다
+      else clearTimeout(timer);
+    });
+    document.addEventListener('focusin', function (e) {
+      var link = linkOf(e);
+      if (link && !inside(link) && link.matches(':focus-visible')) { touch = false; show(link); }
+      else if (pop && !inside(e.target)) hide();
+    });
+    document.addEventListener('pointerdown', function (e) {
+      touch = e.pointerType === 'touch';
+      if (pop && !inside(e.target) && linkOf(e) !== owner) hide();
+    });
+    document.addEventListener('click', function (e) {
+      var link = linkOf(e);
+      if (!link || inside(link)) return;
+      if (touch && owner !== link) { e.preventDefault(); show(link); } else hide();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
+    addEventListener('resize', hide);
+    $('[data-theme-toggle]').addEventListener('click', hide);
+  })();
+
   // ------------------------------------------------------------ 인용 정보
   var citeBtn = $('[data-cite]');
   citeBtn.addEventListener('click', function () {
