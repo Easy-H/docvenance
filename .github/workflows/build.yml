@@ -44,17 +44,17 @@ jobs:
       contents: read  # 문서의 코드를 실행하는 작업에는 저장소 쓰기 권한을 주지 않는다
     steps:
       - name: 연구 저장소 가져오기
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: docs
           fetch-depth: 0  # 문서마다 최종 수정일을 넣으려면 전체 git 기록이 필요하다
       - name: research-site-kit 가져오기
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.site_repository }}
           ref: ${{ inputs.site_ref }}
           path: builder
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install -r builder/site/requirements.txt
@@ -94,19 +94,19 @@ jobs:
       - name: 지난 판 묶기
         if: inputs.deploy && inputs.archive_versions
         run: tar -cf site-archive.tar -C archive .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.deploy && inputs.archive_versions
         with:
           name: site-archive
           path: site-archive.tar
           retention-days: 1
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: inputs.deploy
         with:
           path: _site
       - name: 미리보기 남기기
         if: ${{ !inputs.deploy }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: site-preview
           path: _site
@@ -118,11 +118,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: repo
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: site-archive
       - name: site-archive 브랜치에 저장
@@ -149,4 +149,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
