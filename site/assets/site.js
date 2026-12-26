@@ -492,6 +492,7 @@ window.rsJsRun = (function () {
 
   // ------------------------------------------------------------ 인용 정보
   $('[data-cite]').addEventListener('click', modal($('#cite'), $('#cite [data-close]')).open);
+  $('[data-print]').addEventListener('click', function () { window.print(); });
   document.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', function () {
       var source = button.nextElementSibling;

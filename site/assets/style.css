@@ -153,7 +153,7 @@ a:hover { text-decoration: underline; }
 .sec-n { margin-right: .25em; }
 .xref { white-space: nowrap; }
 /* 타임머신: 이전 판 보기 */
-.no-js [data-tm], .no-js [data-cite], .tm-old [data-cite] { display: none; }
+.no-js [data-tm], .no-js [data-cite], .no-js [data-print], .tm-old [data-cite] { display: none; }
 .tm-bar { position: sticky; top: var(--topbar-height); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0 0 1.5rem; padding: .55rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .85rem; line-height: 1.5; }
 .tm-bar label, .tm label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
 .tm-bar button { margin-left: auto; padding: .2rem .7rem; border: 1px solid var(--accent); border-radius: .375rem; background: none; color: var(--accent); font: inherit; cursor: pointer; }

@@ -815,7 +815,7 @@ def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], 
 
 def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str], info: dict,
               history: str = '') -> str:
-    """제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보."""
+    """제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보, 인쇄 버튼."""
     link = lambda kind, text: (f'<a href="{html.escape(f"https://github.com/{repo}/{kind}/main/{urllib.parse.quote(md.as_posix())}")}" '
                                f'target="_blank" rel="noopener">{text}</a>')
     items = [link('blob', '원문 보기')]
@@ -826,6 +826,7 @@ def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite
         items.insert(2 if commit else 0, f'<button type="button" aria-haspopup="dialog" data-tm="{history}">타임머신</button>')
     items += paper.items(info)
     items.append('<button type="button" aria-haspopup="dialog" data-cite>인용</button>')
+    items.append('<button type="button" data-print>인쇄·PDF</button>')
     copy = '<button type="button" data-copy>복사</button>'
     close = ('<button class="icon-btn" type="button" aria-label="닫기" data-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>')
     return (paper.byline(info) + f'<div class="page-meta">{"".join(items)}</div>\n'

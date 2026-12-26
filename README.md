@@ -46,7 +46,7 @@ docs/                        기능별 문서
 | [수정일, 인용, 저자 정보](docs/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스 |
 | [타임머신](docs/time-machine.md) | Git 기록으로 이전 판 보기와 비교 |
 | [판 보관](docs/archive.md) | 인용한 시점의 페이지를 그림까지 그대로 보관 |
-| [인쇄와 링크 미리보기](docs/print.md) | PDF로 저장할 때의 모습, 메신저 미리보기 |
+| [인쇄와 링크 미리보기](docs/print.md) | 「인쇄·PDF」 버튼, PDF로 저장할 때의 모습, 메신저 미리보기 |
 
 ### 제안 받기와 운영
 
