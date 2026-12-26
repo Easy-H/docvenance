@@ -238,7 +238,8 @@ def nav_tree(md_set: set, titles: dict, nav: dict) -> list:
             items.append((titles[HOME], HOME, []))
         if top and readme in shown:
             items.append(('소개', readme, []))
-        for p in sorted(p for p in inside if len(p.parts) == depth + 1 and p.name != 'README.md' and p != HOME):
+        # 확장자를 뺀 이름으로 정렬해 본문(x.md)이 보조 문서(x-연구-자료.md)보다 앞에 온다.
+        for p in sorted((p for p in inside if len(p.parts) == depth + 1 and p.name != 'README.md' and p != HOME), key=lambda p: p.with_suffix('').as_posix()):
             items.append((titles[p], p, []))
         sections = []
         for name in sorted({p.parts[depth] for p in inside if len(p.parts) > depth + 1}):
