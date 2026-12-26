@@ -54,14 +54,15 @@ window.rsRenderMermaid = function () {
 };
 
 // js run: 빌더가 div.js-run의 data-code에 담아 둔 코드를 모듈로 실행한다. 테마를 바꾸면 다시 실행한다.
-// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), load(이름), drawMap(데이터, 옵션), theme({dark, palette, fg, soft, bg, line}).
+// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), load(이름), theme({dark, palette, fg, soft, bg, line}).
+// 지도(data-preview="map")는 코드 대신 옆의 링크가 가리키는 파일이나 data-geojson의 GeoJSON을 그린다.
 // load(이름)은 같은 문서의 python run 블록이 export(이름, 값)으로 내보낸 데이터다.
 // 대체 그림(.run-fallback)은 처음부터 보이고, 실행이 끝나 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
 // import 문은 모듈 맨 위로 옮기고 나머지는 async 함수 안에서 실행하므로 await를 바로 쓸 수 있다.
 window.rsJsRun = (function () {
   var modules = new Map();
   var here = document.currentScript.src;
-  var mapCode = null; // 지도(map.js)는 drawMap을 처음 부를 때 불러온다
+  var mapCode = null; // 지도(map.js)는 처음 그릴 때 불러온다
   function mapReady() {
     mapCode = mapCode || new Promise(function (done, fail) {
       var s = document.createElement('script');
@@ -133,7 +134,7 @@ window.rsJsRun = (function () {
     return t;
   }
 
-  function helpers(box, out, waits) {
+  function helpers(box, out) {
     var theme = currentTheme();
     var base = new URL(box.dataset.base || './', location.href);
     var get = function (path) {
@@ -167,16 +168,6 @@ window.rsJsRun = (function () {
           return r.json();
         });
       },
-      // 자리는 부른 순서대로 바로 잡는다. await 없이 불러도 다 그릴 때까지 기다린다(waits).
-      drawMap: function (data, options) {
-        var div = document.createElement('div');
-        div.className = 'rs-map';
-        out.appendChild(div);
-        var map = mapReady().then(function () { return window.rsDrawMap(data, options, theme, div); });
-        map.then(function (m) { if (m) box.rsMaps.push(m); }, function () { /* 오류는 waits에서 알린다 */ });
-        waits.push(map);
-        return map;
-      },
     };
   }
 
@@ -185,11 +176,32 @@ window.rsJsRun = (function () {
       var imports = (src.match(IMPORT) || []).join('\n');
       var body = src.replace(IMPORT, '');
       // 안쪽 중괄호: 저자가 load 같은 이름의 변수를 따로 만들어도 충돌하지 않는다.
-      var code = imports + '\nexport default async function ({ el, display, csv, json, text, load, drawMap, theme }) {{\n' + body + '\n}}\n';
+      var code = imports + '\nexport default async function ({ el, display, csv, json, text, load, theme }) {{\n' + body + '\n}}\n';
       var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       modules.set(src, import(url));
     }
     return modules.get(src);
+  }
+
+  // out에 지도를 그리고 Leaflet 지도를 돌려준다. data는 GeoJSON이나 그것을 돌려주는 Promise다. 미리보기도 이것을 쓴다.
+  window.rsMap = function (data, out, height) {
+    var div = document.createElement('div');
+    div.className = 'rs-map';
+    div.style.height = height + 'px';
+    out.appendChild(div);
+    return Promise.all([data, mapReady()]).then(function (got) { return window.rsDrawMap(got[0], currentTheme(), div); });
+  };
+  window.rsGeojson = function (url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('파일을 읽지 못했습니다(' + r.status + ')');
+      return r.json();
+    });
+  };
+  function embedMap(box, out, turn) {
+    var data = box.dataset.geojson ? JSON.parse(box.dataset.geojson) : window.rsGeojson(box.querySelector('.file-tools a').href);
+    return window.rsMap(data, out, 420).then(function (m) {
+      if (m && turn === box.rsTurn) box.rsMaps.push(m);
+    });
   }
 
   return function () {
@@ -203,8 +215,7 @@ window.rsJsRun = (function () {
       box.classList.remove('ready');
       delete box.dataset.error; // 빌드(jssnap.py)가 ready와 이 값으로 실행이 끝났는지 안다
       box.querySelectorAll('.run-note').forEach(function (n) { n.remove(); });
-      load(box.dataset.code)
-        .then(function (m) { var waits = []; return m.default(helpers(box, out, waits)).then(function () { return Promise.all(waits); }); })
+      (box.dataset.preview === 'map' ? embedMap(box, out, turn) : load(box.dataset.code).then(function (m) { return m.default(helpers(box, out)); }))
         .then(function () { if (turn === box.rsTurn) box.classList.add('ready'); })
         .catch(function (e) {
           if (turn !== box.rsTurn) return;
@@ -325,7 +336,7 @@ window.rsJsRun = (function () {
   function setupFilters() { document.querySelectorAll('.csv-table').forEach(function (box) {
     if (box.dataset.ready) return;
     box.dataset.ready = '1';
-    var tools = $('.csv-tools', box), table = $('.csv-data', box);
+    var tools = $('.file-tools', box), table = $('.csv-data', box);
     if (!tools || !table) return;
     var rows = Array.prototype.slice.call(table.tBodies[0].rows);
     var texts = rows.map(function (r) { return Array.prototype.map.call(r.cells, function (c) { return c.textContent; }).join('\n').toLowerCase(); });
@@ -372,6 +383,8 @@ window.rsJsRun = (function () {
           if (box.width) b.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height);
         }
       });
+      // 지도는 복사하면 크기가 어긋나므로 정적 그림을 보인다.
+      copy.querySelectorAll('.js-run:has(.rs-map):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
       copy.querySelectorAll('.footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
       return copy;
     }
@@ -391,9 +404,7 @@ window.rsJsRun = (function () {
       } else if (target.matches('.js-run')) {
         var caption = target.querySelector(':scope > figcaption');
         if (caption && caption === target.firstElementChild) add(caption);
-        // 지도는 복사하면 크기가 어긋나므로 정적 그림을 보인다.
-        var still = target.querySelector('.rs-map') && target.querySelector(':scope > .run-fallback');
-        add(still || target.querySelector(target.classList.contains('ready') ? ':scope > .run-out' : ':scope > .run-fallback'));
+        add(target.querySelector(target.classList.contains('ready') ? ':scope > .run-out' : ':scope > .run-fallback'));
         if (caption && caption !== target.firstElementChild) add(caption);
       } else if (target.tagName === 'LI') {
         div.append.apply(div, copyOf(target).childNodes);
@@ -465,6 +476,18 @@ window.rsJsRun = (function () {
           var lines = file.text.replace(/\s+$/, '').split(/\r?\n/), pre = document.createElement('pre'), SHOWN = 15;
           pre.textContent = lines.slice(0, SHOWN).map(function (l) { return l.length > 300 ? l.slice(0, 300) + '…' : l; }).join('\n');
           return lines.length > SHOWN || file.cut ? [pre, note('처음 ' + Math.min(SHOWN, lines.length) + '줄')] : [pre];
+        });
+      },
+      map: function (url) {
+        return window.rsGeojson(url).then(function (data) {
+          var div = document.createElement('div');
+          div.className = 'preview-map';
+          // 화면에 붙은 뒤에 그려야 크기를 잴 수 있다.
+          setTimeout(function () {
+            window.rsMap(data, div, 240).catch(function (e) { div.replaceChildren(note('지도를 그리지 못했습니다: ' + e.message)); });
+            place();
+          });
+          return [div];
         });
       },
       image: function (url) {

@@ -36,12 +36,12 @@ tests/                       빌더 테스트
 
 | 문서 | 내용 | 실행하는 때 |
 | --- | --- | --- |
-| [CSV 표](docs/csv-table.md) | `csv table`. 정렬, 필터, 내려받기 | 실행할 코드 없음 |
+| [CSV 표](docs/csv-table.md) | 한 줄로 적은 CSV 링크를 표로 펼치기. 정렬, 필터, 내려받기 | 실행할 코드 없음 |
 | [Mermaid 다이어그램과 차트](docs/mermaid.md) | `mermaid`. 순서도, 막대·꺾은선 | 읽는 사람의 브라우저 |
 | [python run](docs/python-run.md) | Python으로 계산하고 그린 정적 그림과 표 | 빌드 |
 | [js run과 js static](docs/js.md) | JavaScript로 그린 움직이는 그림과 정적 그림 | `js run`은 브라우저(대기 그림은 빌드), `js static`은 빌드 |
 | [Python 결과를 JavaScript로 넘기기](docs/python-to-js.md) | `export`, `load`, 대체 그림(`fallback`) | 빌드와 브라우저 |
-| [지도](docs/map.md) | `draw_map`, `drawMap`, GeoJSON과 경도·위도 표 | 정적 지도는 빌드, 동적 지도는 브라우저 |
+| [지도](docs/map.md) | 한 줄로 적은 GeoJSON 링크와 `geojson` 블록을 지도로 펼치기 | 브라우저. 인쇄용 정적 그림은 빌드 |
 
 ### 인용과 이전 판
 

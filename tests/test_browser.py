@@ -165,7 +165,7 @@ def test_backlink_opens_section_and_is_not_printed(open_page):
 # ---------------------------------------------------------------- 그 밖의 화면
 
 def test_js_run_gets_python_data(open_page):
-    expect(open_page('기능/').locator('.js-run .run-out')).to_contain_text('합은 6')
+    expect(open_page('기능/').locator('#fig-js .run-out')).to_contain_text('합은 6')
 
 
 def test_csv_table_sorts_and_filters(open_page):
@@ -175,8 +175,33 @@ def test_csv_table_sorts_and_filters(open_page):
     before = first.inner_text().split()[1]
     page.locator('.csv-data th .sort-button').nth(1).click()
     assert {before, first.inner_text().split()[1]} == {'1', '10'}  # 글자가 아니라 수로 정렬한다
-    page.fill('.csv-tools input', '나')
+    page.fill('.file-tools input', '나')
     expect(page.locator('.csv-data tbody tr:visible')).to_have_count(1)
+
+
+def test_map(open_page):
+    page = open_page('기능/', network=True)
+    box = page.locator('[id="주요-유적"] .js-run')
+    expect(box).to_have_class(re.compile('ready'), timeout=20000)
+    expect(page.locator('#fig-js')).to_have_class(re.compile('ready'))  # 늦게 끝나면 밑의 글이 밀려 마우스를 올린 링크가 움직인다
+    expect(box.locator('.run-fallback')).to_be_hidden()
+    box.locator('path[aria-label="졸본"]').press('Enter')
+    expect(box.locator('.leaflet-popup-content')).to_contain_text('세기')
+    page.keyboard.press('Escape')
+    page.get_by_role('link', name='그림 1', exact=True).hover()
+    expect(page.locator('.preview .run-light img')).to_be_visible()  # 본문 지도의 미리보기는 정적 그림
+    page.get_by_role('link', name='지도 파일').hover()
+    expect(page.locator('.preview .rs-map path[aria-label="국내성"]')).to_be_visible(timeout=20000)
+    assert page.evaluate("document.querySelector('.preview').getBoundingClientRect().bottom <= innerHeight")
+    page.emulate_media(media='print')
+    expect(box.locator('.run-out')).to_be_hidden()
+    expect(box.locator('.run-light img')).to_be_visible()
+
+
+def test_map_without_network_shows_still(open_page):
+    box = open_page('기능/').locator('[id="주요-유적"] .js-run')
+    expect(box.locator('.run-note')).to_be_visible()
+    expect(box.locator('.run-light img')).to_be_visible()
 
 
 def test_theme_toggle_is_remembered(open_page):

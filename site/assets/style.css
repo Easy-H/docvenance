@@ -211,11 +211,11 @@ div.tm-gone { padding: 1.5rem 1rem; border: 1px dashed var(--line); border-radiu
 span.tm-gone { display: inline-block; padding: .25rem .75rem; border: 1px dashed var(--line); border-radius: .375rem; }
 .tm-fig { margin: 1rem 0; }
 .markdown pre.mermaid { padding: 0; background: none; text-align: center; }
-/* csv table */
+/* 펼친 CSV 표와 내려받기 */
 .csv-table { margin: 1.25rem 0; }
-.csv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; color: var(--fg-soft); font-size: .85rem; }
-.csv-tools input { flex: 0 1 16rem; min-width: 0; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--bg-soft); color: var(--fg); font: inherit; }
-.csv-tools a { margin-left: auto; }
+.file-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; color: var(--fg-soft); font-size: .85rem; }
+.file-tools input { flex: 0 1 16rem; min-width: 0; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--bg-soft); color: var(--fg); font: inherit; }
+.file-tools a { margin-left: auto; }
 .csv-scroll { max-height: 32rem; overflow: auto; }
 .markdown .csv-data { display: table; margin: 0; max-width: none; overflow: visible; }
 .csv-data th { position: sticky; top: 0; z-index: 1; }
@@ -240,6 +240,7 @@ span.tm-gone { display: inline-block; padding: .25rem .75rem; border: 1px dashed
 .preview > :last-child, .preview > :last-child > :last-child { margin-bottom: 0; }
 .preview img, .preview svg:not(.katex svg) { max-width: 100%; height: auto; }
 .markdown .preview-table :is(th, td) { max-width: 14rem; padding: .25rem .6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-map { width: min(30rem, calc(100vw - 4rem)); }
 .preview-note { margin: .5rem 0 0; color: var(--fg-soft); font-size: .8rem; }
 .preview-go { display: block; margin-top: .5rem; }
 .markdown table { display: block; width: max-content; max-width: 100%; overflow: auto; margin: 1rem 0; border-collapse: collapse; font-size: .9rem; line-height: 1.6; }
@@ -325,7 +326,7 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
 .fb button.primary:active { transform: scale(.97); }
 .fb button.primary:disabled { opacity: .6; cursor: wait; }
 
-/* ---------------------------------------------------------------- 지도(drawMap). 색은 pyrun.py의 THEMES와 같다 */
+/* ---------------------------------------------------------------- 지도(map.js) */
 .rs-map { --sea: #e8eff6; --land: #fbfbf8; --coast: #b9c4cf; position: relative; z-index: 0; isolation: isolate; max-width: 100%; border: 1px solid var(--coast); background: var(--sea); }
 :root[data-theme="dark"] .rs-map { --sea: #141b26; --land: #272d38; --coast: #465062; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rs-map { --sea: #141b26; --land: #272d38; --coast: #465062; } }
@@ -333,8 +334,6 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
 .rs-map .rs-land { fill: var(--land); stroke: var(--coast); }
 .rs-map path[role="button"]:focus { outline: none; }
 .rs-map path[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.rs-map .rs-map-label { padding: 0 .15rem; border: 0; background: none; box-shadow: none; color: var(--fg); font-size: .8rem; text-shadow: 0 0 2px var(--land), 0 0 2px var(--land), 0 0 3px var(--land); }
-.rs-map .rs-map-label::before { display: none; }
 .rs-map .leaflet-popup-content-wrapper, .rs-map .leaflet-popup-tip { background: var(--bg); color: var(--fg); }
 .rs-map .leaflet-popup-content { margin: .6rem .9rem; }
 .markdown .rs-map .leaflet-popup-content table { display: table; margin: 0; font-size: .8rem; }
@@ -342,8 +341,6 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
 .markdown .rs-map .leaflet-bar a { border-color: var(--line); background: var(--bg); color: var(--fg); text-decoration: none; }
 .markdown .rs-map .leaflet-control-attribution { background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--fg-soft); }
 .markdown .rs-map .leaflet-control-attribution a { color: inherit; }
-.markdown .rs-map-legend { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin: .4rem 0 0; font-size: .875rem; }
-.rs-map-legend i { display: inline-block; width: .65em; height: .65em; margin-right: .35em; border-radius: 50%; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 
 /* 푸터(configure.yaml의 footer + Powered by) */
 .markdown { margin-bottom: 2rem; }
@@ -454,7 +451,7 @@ html { scroll-behavior: smooth; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
   .markdown .tm-now { outline: 0; }
-  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools a, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }

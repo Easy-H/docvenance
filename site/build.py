@@ -131,14 +131,16 @@ def _math_fence(self, tokens, idx, options, env):
         return run_box('py-run', opts, '', env['py'][token.map[0]], caption, label) + run_code(token.content, 'python')
     if run == 'js' or (run == 'static' and 'snaps' in env):
         return js_box(token.content, opts, env, run == 'static', token.map[0] + 1, label)
-    if run == 'csv':
-        where = f'{env.get("md")}: csv table 블록({token.map[0] + 1}행)'
-        inner = csvtable.render(token.content, opts, env['md'], env['read'], lambda w: env['warn'](f'{where}: {w}'), env.get('file_link')) if 'read' in env else ''
-        return run_box('csv-table', opts, '', inner, opts.get('caption'), label)
     if run == 'mermaid':
         # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
         pre = f'<pre class="mermaid">{html.escape(token.content)}</pre>'
         return run_box('fig', opts, '', pre, opts.get('caption'), label) if opts else pre + '\n'
+    if token.info.strip().lower() == 'geojson' and 'xref' in env:
+        # GitHub과 같이 블록에 적은 GeoJSON을 지도로 그린다.
+        why = geojson_error(token.content)
+        if not why:
+            return map_box(env, token.map[0] + 1, None, token.content)
+        env.get('warn', lambda _: None)(f'{env.get("md")}: geojson 블록({token.map[0] + 1}행): {why}')
     return _fence(tokens, idx, options, env)
 
 
@@ -270,8 +272,84 @@ def caption_tokens(children: list[Token], label: str) -> list[Token]:
             Token('figcaption_close', 'figcaption', -1, block=True)]
 
 
-def figure_open(name: str) -> Token:
-    return Token('figure_open', 'figure', 1, attrs={'class': 'fig', 'id': name}, block=True)
+def figure_open(name: str | None, kind: str = 'fig') -> Token:
+    return Token('figure_open', 'figure', 1, attrs={'class': kind, **({'id': name} if name else {})}, block=True)
+
+
+# 파일 펼치기: 문단에 저장소 안의 CSV(TSV)나 GeoJSON을 가리키는 링크만 있으면 그 자리에 표나 지도로 보인다.
+# 링크의 글이 설명이 되고 번호가 붙는다. 이름은 링크의 글로 만들며, 끝에 {#이름}을 적으면 그것을 쓴다.
+# 글과 함께 있거나 목록, 인용문 안에 있는 링크는 그대로 둔다.
+def sole_link(inline: Token) -> Token | None:
+    """문단에 링크 하나만 있으면(끝의 {#이름}은 있어도 된다) 그 링크."""
+    kids = [c for c in inline.children if c.type != 'text' or c.content.strip()]
+    if kids and kids[-1].type == 'text' and MARK.fullmatch(kids[-1].content):
+        kids.pop()
+    if len(kids) < 3 or kids[0].type != 'link_open' or kids[-1].type != 'link_close':
+        return None
+    return kids[0] if not any(c.type in ('link_open', 'image') for c in kids[1:]) else None
+
+
+def geojson_error(text: str) -> str | None:
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        return f'JSON이 아닙니다: {e}'
+    return None if isinstance(data, dict) and any(k in data for k in ('features', 'geometry', 'coordinates', 'geometries')) else 'GeoJSON이 아닙니다'
+
+
+def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
+    """펼칠 파일을 가리키는 문단이면 ('표'나 '그림', 내용). 읽을 수 없는 파일은 알리고 링크로 둔다."""
+    link = sole_link(inline) if 'read' in env else None
+    found = link_target(link.attrGet('href'), env['md']) if link else None
+    if not found or found[0].suffix.lower() not in ('.csv', '.tsv', '.geojson'):
+        return None
+    path, href = found[0], link.attrGet('href')
+    data = env['read'](path)
+    if data is None:
+        return None  # 없는 파일은 rewrite_links가 알린다
+    try:
+        if path.suffix.lower() != '.geojson':
+            shown = csvtable.render(data, path.name, env['file_link'](path) if 'file_link' in env else href)
+            return '표', Token('html_block', '', 0, content=shown, block=True)
+        if why := geojson_error(data.decode('utf-8-sig')):
+            raise ValueError(why)
+        return '그림', Token('map', '', 0, meta={'href': href, 'line': line}, block=True)
+    except ValueError as e:
+        env.get('notice', lambda _: None)(f'{env["md"]}: {line}행: {path}을(를) 펼치지 못해 링크로 둡니다: {e}')
+        return None
+
+
+def map_box(env: dict, line: int, href: str | None, text: str = '') -> str:
+    """지도. 브라우저에서 그리고(site.js의 rsJsRun), 인쇄와 스크립트가 없을 때 쓸 그림은 js run처럼 빌드가 만든다."""
+    if 'old' in env:
+        return gone(env['old']['url']) + '\n'
+    attrs, inner = f' {archive.MAP_MARK}', '<div class="run-out"></div>'
+    if not href:
+        attrs += f' data-geojson="{html.escape(text)}"'
+    if 'snaps' in env:
+        n = len(env['snaps'])
+        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': False, 'what': '지도'})
+        attrs += f' data-snap="{n}"'
+        inner += f'<!--rs-snap:{n}--><!--/rs-snap:{n}-->'
+    if href:
+        inner += f'<div class="file-tools"><a href="{html.escape(href)}" download>GeoJSON 내려받기</a></div>'
+    return f'<div class="js-run"{attrs}>{inner}</div>\n'
+
+
+MD.add_render_rule('map', lambda self, tokens, idx, options, env:
+                   map_box(env, tokens[idx].meta['line'], tokens[idx].meta['href']))
+
+
+def heading_slugs(tokens: list[Token], env: dict) -> set[str]:
+    """절 제목이 쓸 주소(add_heading_ids와 같은 규칙)."""
+    seen: dict[str, int] = {}
+    slugs = set()
+    for t, inline in zip(tokens, tokens[1:]):
+        if t.type == 'heading_open' and not t.attrGet('data-id'):
+            base = github_slug(strip_tags(strip_footnote_marks(MD.renderer.renderInline(inline.children, MD.options, env))))
+            n = seen[base] = seen.get(base, -1) + 1
+            slugs.add(f'{base}-{n}' if n else base)
+    return slugs
 
 
 def _number(state):
@@ -296,6 +374,7 @@ def _number(state):
         return label
 
     out: list[Token] = []
+    unnamed: list[tuple[Token, str, str]] = []  # 펼친 파일 가운데 이름을 적지 않은 것: (figure, 설명, 번호)
     tokens, i, table = state.tokens, 0, 0
     while i < len(tokens):
         t = tokens[i]
@@ -310,7 +389,7 @@ def _number(state):
                 add(name, None, line, '대체 그림으로 쓰는 블록입니다. js run 블록의 id를 적으세요')
             elif lang and lang != 'math':
                 if opts.get('caption') or static.get(opts.get('fallback'), {}).get('caption'):
-                    t.meta['label'] = add(name, '표' if lang == 'csv' or (name or '').startswith('tbl-') else '그림', line)
+                    t.meta['label'] = add(name, '표' if (name or '').startswith('tbl-') else '그림', line)
                 elif name:
                     add(name, None, line, 'caption이 없어 번호가 없습니다')
         elif t.type == 'math_block_label':
@@ -345,6 +424,17 @@ def _number(state):
                 out += [t, Token('figure_close', 'figure', -1, block=True)]
                 i += 4
                 continue
+        elif t.type == 'paragraph_open' and not t.level and nxt.children and (opened := open_file(nxt, line, env)):
+            kind, inside = opened
+            name = take_mark(nxt)
+            words = [c for c in nxt.children if c.type not in ('link_open', 'link_close')]
+            label = add(name, kind, line)
+            caption, box = caption_tokens(words, label), figure_open(name, 'csv-table' if kind == '표' else 'fig')
+            if not name:
+                unnamed.append((box, ''.join(c.content for c in words), label))
+            out += [box, *(caption + [inside] if kind == '표' else [inside] + caption), Token('figure_close', 'figure', -1, block=True)]
+            i += 3
+            continue
         elif t.type == 'paragraph_open' and nxt.children:
             # 그림 하나만 있는 문단이 {#이름}으로 끝나면 번호 붙은 그림이다.
             rest = [c for c in nxt.children if c.type != 'image' and not c.type.startswith('link_') and c.content.strip()]
@@ -358,6 +448,13 @@ def _number(state):
         out.append(t)
         i += 1
     state.tokens = out
+    taken = heading_slugs(out, env) if unnamed else set()
+    for box, words, label in unnamed:
+        base, n = github_slug(words) or github_slug(label), 0
+        while (name := f'{base}-{n}' if n else base) in taken or name in xref:
+            n += 1
+        box.attrSet('id', name)
+        xref[name] = {'text': label, 'why': ''}
     refs, cited = env.get('bib', {}), []
     for t in out:
         for c in (t.children or []) if t.type == 'inline' else []:
@@ -405,9 +502,9 @@ MD.add_render_rule('xref', _xref_render)
 # 링크: 저장소 안의 문서나 파일을 가리키는 보통 링크에 미리보기의 종류(data-preview)를 붙인다. 내용은 site.js가 띄운다.
 # 글이 [그림 1](문서.md#fig-map)처럼 번호로 끝나고 번호 붙은 것을 가리키면 실제 번호로 바꾼다.
 # 다른 문서의 번호를 알아야 하므로 모든 문서를 읽은 뒤(env의 docs)에 부른다.
-PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'),
+PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'), '.geojson': 'map',
             **dict.fromkeys(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif'), 'image'),
-            **dict.fromkeys(('.txt', '.json', '.geojson', '.py', '.r', '.js', '.ts', '.css', '.sh', '.sql', '.yaml', '.yml', '.toml', '.bib', '.tex', '.log', '.xml'), 'text')}
+            **dict.fromkeys(('.txt', '.json', '.py', '.r', '.js', '.ts', '.css', '.sh', '.sql', '.yaml', '.yml', '.toml', '.bib', '.tex', '.log', '.xml'), 'text')}
 NUMBERED = r'(?:(?:그림|표) ?\d+|식 ?\(?\d+\)?|\d+(?:\.\d+)*절)'
 
 
@@ -482,13 +579,13 @@ MERMAID_JS = (f'<script src="{MERMAID}" '
 # 실행 블록: ```python run은 빌드할 때(pyrun.py), ```js run은 브라우저에서 실행한다.
 # js run의 대기 그림과 ```js static의 결과는 빌드할 때 Chrome으로 만든다(jssnap.py). 결과 아래에 코드를 접어 둔다.
 RUN_OPTIONS = {'python': {'id', 'caption'}, 'js': {'id', 'caption', 'fallback'}, 'static': {'id', 'caption'},
-               'mermaid': {'id', 'caption'}, 'math': {'id'}, 'csv': {'file', 'id', 'caption'}}
-RUN_NAMES = {'python': 'python run', 'js': 'js run', 'static': 'js static', 'mermaid': 'mermaid', 'math': 'math', 'csv': 'csv table'}
+               'mermaid': {'id', 'caption'}, 'math': {'id'}}
+RUN_NAMES = {'python': 'python run', 'js': 'js run', 'static': 'js static', 'mermaid': 'mermaid', 'math': 'math'}
 
 
 def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
     """코드 블록 머리글(python run id=… caption="…")을 (RUN_NAMES의 열쇠, 옵션, 잘못된 점)으로 읽는다. 해당하는 블록이 아니면 첫 값이 None이다."""
-    m = re.fullmatch(r'(python\s+run|js\s+run|js\s+static|csv\s+table|mermaid|math)(?:\s+(.*))?', info.strip(), re.I)
+    m = re.fullmatch(r'(python\s+run|js\s+run|js\s+static|mermaid|math)(?:\s+(.*))?', info.strip(), re.I)
     if not m:
         return None, {}, []
     kind = ' '.join(m.group(1).lower().split())
@@ -503,7 +600,7 @@ def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
             errors.append(f'모르는 옵션 {word}')
         elif key in opts:
             errors.append(f'{key}를 두 번 적었습니다')
-        elif not value or (key not in ('caption', 'file') and not re.fullmatch(r'[\w-]+', value)):
+        elif not value or (key != 'caption' and not re.fullmatch(r'[\w-]+', value)):
             errors.append(f'{key}의 값이 잘못되었습니다: {value!r}')
         else:
             opts[key] = value
@@ -539,7 +636,7 @@ def js_box(code: str, opts: dict, env: dict, is_static: bool, line: int, label: 
         inner += f'<div class="run-fallback">{fig_html(static["figs"], caption)}</div>'
     elif 'snaps' in env and 'fallback' not in opts:
         n = len(env['snaps'])
-        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': is_static,
+        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': is_static, 'what': 'js static 블록' if is_static else 'js run 블록',
                              'opts': opts, 'label': label})
         attrs += f' data-snap="{n}"'
         if is_static:
@@ -562,7 +659,7 @@ def fill_snaps(out: Path, repo: str, snaps: list[dict], warn, notice) -> None:
         text = dest.read_text(encoding='utf-8')
         for n in numbers:
             s, r = snaps[n], results[n]
-            where = f'{s["md"]}: {"js static" if s["static"] else "js run"} 블록({s["line"]}행)'
+            where = f'{s["md"]}: {s["what"]}({s["line"]}행)'
             error = r.get('error')
             if error:
                 if s['static']:
@@ -1353,7 +1450,7 @@ def main() -> int:
         search.append(('' if str(page) == '.' else page.as_posix() + '/', titles[md], body))
 
     fill_snaps(out, a.repo, snaps, warnings.append, notices.append)
-    if not any('drawMap' in s for s in sources.values()):
+    if not any(archive.MAP_MARK in body for body in bodies.values()):
         for name in ('map.js', 'land.json'):  # 지도가 없는 사이트에는 넣지 않는다
             (out / 'assets' / name).unlink()
     # 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.

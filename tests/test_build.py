@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import sys
 from datetime import datetime
 from urllib.parse import unquote
 from xml.etree import ElementTree
@@ -29,7 +30,7 @@ def test_blocks(site):
     assert page.count('type="checkbox" disabled') == 2
     assert '파이썬결과말' in page
     assert re.search(r'<td[^>]*>10</td>', page)
-    assert '>표 1</a>' in page and '>그림 1</a>' in page
+    assert '>표 1</a>' in page and '>그림 1</a>' in page and '>그림 2</a>' in page
     assert '정적결과말' in site.page('cases')
 
 
@@ -44,6 +45,85 @@ def test_cross_document_references(site):
 def test_file_links_are_marked(site):
     kinds = dict(re.findall(r'<a href="([^"]*)" data-preview="(csv|text|image)">', site.page('.')))
     assert kinds == {'data/표.csv': 'csv', 'data/엑셀.csv': 'csv', 'data/셈.py': 'text', 'cases/지도.svg': 'image'}
+
+
+def test_file_alone_in_a_paragraph_is_opened(site):
+    page = site.page('기능')
+    table = section(page, '<figure class="csv-table" id="값-목록">', '</figure>')
+    assert '<strong class="cap-n">표 1.</strong> <strong>값</strong> 목록</figcaption>' in table
+    assert 'href="../data/표.csv" download="표.csv"' in table
+    place = section(page, '<figure class="fig" id="주요-유적">', '</figure>')
+    assert 'href="../data/유적.geojson" download' in place and '그림 1.</strong> 주요 유적' in place
+    assert place.count('class="js-snap') == 2 and 'alt="지도: 졸본, 국내성"' in place  # 인쇄와 스크립트가 없을 때 쓸 그림
+    assert 'data-preview="map">지도 파일</a>' in page
+    assert (site.out / 'assets/map.js').exists()
+    kept = next((site.out / 'v').glob('*/기능')).parent
+    assert (kept / 'data/유적.geojson').exists() and (kept / 'assets/map.js').exists()
+
+
+def test_map_still_does_not_make_a_new_version(make, tmp_path):
+    archive = tmp_path / 'archive'
+    place = '{"type": "Point", "coordinates": [127, %d]}'
+    r = make({'README.md': '# 가\n\n[곳](a.geojson)\n', 'a.geojson': place % 37})
+    commit(r.docs, '첫 판')
+    make({}, '--archive', archive)
+    article = lambda: (r.out / 'index.html').read_text(encoding='utf-8')
+    assert re.search(r'_run/map1-1-light\.png\?v=', article())
+    # 다시 찍은 그림이 눈에 보이지 않게 달라진 것처럼, 저장된 판의 비교값이 그림에 기대지 않는지 본다.
+    sys.path.insert(0, str(ROOT / 'site'))
+    from archive import Archive
+    vault = Archive(archive, r.out, ('f' * 40, '2026-01-01'), SITE, {'a.geojson'})
+    text = article()
+    body = text[text.index('<article'):text.rindex('</article>')]
+    first = vault.version('.', body, set())[0]
+    for still in (r.out / '_run').glob('map*.png'):
+        still.write_bytes(still.read_bytes() + b'x')
+    assert vault.version('.', re.sub(r'\?v=[0-9a-f]{10}', '?v=0123456789', body), set()) == (first, False)
+    (r.out / 'a.geojson').write_text(place % 38, encoding='utf-8')
+    assert vault.version('.', body, set())[1]
+
+
+def test_which_links_are_opened(make):
+    r = make({'README.md': """# 가
+
+## 겹침
+
+[겹침](a.csv)
+
+[탭](b.tsv){#내표}
+
+자료: [글과 함께](a.csv)
+
+- [목록](a.csv)
+
+> [인용문](a.csv)
+
+[둘](a.csv)
+[이상](b.tsv)
+
+[코드](c.py)
+
+[문서](d.md)
+
+[깨짐](bad.geojson)
+
+[표 1](#겹침-1), [표 2](#내표)
+
+```geojson
+{"type": "Point", "coordinates": [127, 37]}
+```
+""", 'a.csv': 'x,y\n1,2\n', 'b.tsv': 'x\ty\n1\t2\n', 'c.py': 'x = 1\n', 'd.md': '# 라\n', 'bad.geojson': '{"a": 1}'})
+    page = (r.out / 'index.html').read_text(encoding='utf-8')
+    assert r.code == 0, r.stderr
+    assert re.findall(r'<figure class="[\w-]+" id="([^"]*)">', page) == ['겹침-1', '내표']  # 절 제목의 주소는 그대로다
+    assert page.count('class="csv-data"') == 2 and '<td style="text-align:right">2</td>' in page
+    assert 'bad.geojson을(를) 펼치지 못해' in r.stdout + r.stderr and '>깨짐</a>' in page
+    assert page.count('class="js-run" data-preview="map"') == 1
+
+
+def test_no_map_files_without_maps(make):
+    r = make({'README.md': '# 가\n\n[값](a.csv)\n', 'a.csv': 'x\n1\n'})
+    assert r.code == 0 and not (r.out / 'assets/map.js').exists() and not (r.out / 'assets/land.json').exists()
 
 
 def test_link_text_follows_the_real_number(make):
@@ -176,6 +256,7 @@ def test_archive_grows_only_for_changed_page(site, tmp_path):
     ('각주[^x]', '내용이 없는 각주'),
     ('[끊김](없음.csv)', '찾을 수 없는 링크'),
     ('```python run\n1 / 0\n```', 'ZeroDivisionError'),
+    ('```geojson\n{"type": 1\n```', 'JSON이 아닙니다'),
 ])
 def test_mistakes_fail_the_build(make, text, message):
     r = make({'README.md': f'# 가\n\n{text}\n', 'b.md': '# 나\n\n```mermaid id=fig-x\ngraph LR; A-->B\n```\n\n## 절 {#s}\n'})

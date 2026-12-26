@@ -1,0 +1,5 @@
+{"type": "FeatureCollection", "features": [
+  {"type": "Feature", "properties": {"이름": "졸본", "세기": 1}, "geometry": {"type": "Point", "coordinates": [125.4, 41.3]}},
+  {"type": "Feature", "properties": {"이름": "국내성"}, "geometry": {"type": "Point", "coordinates": [126.2, 41.1]}},
+  {"type": "Feature", "properties": {}, "geometry": {"type": "Polygon", "coordinates": [[[124, 40], [128, 40], [128, 42], [124, 42], [124, 40]]]}}
+]}

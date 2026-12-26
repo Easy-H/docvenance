@@ -181,7 +181,8 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
                 continue
             png = el.screenshot(animations='disabled', timeout=10000, style='.topbar, .fab, .leaflet-control-zoom { display: none !important; }')
             folder.mkdir(parents=True, exist_ok=True)
-            name = f'js{at}-{k + 1}-{theme}.png'
+            kind = 'map' if el.evaluate("e => e.matches('.rs-map')") else 'js'  # archive.py가 지도 그림을 이름으로 가린다
+            name = f'{kind}{at}-{k + 1}-{theme}.png'
             (folder / name).write_bytes(png)
             shots.append(f'_run/{name}?v={hashlib.sha256(png).hexdigest()[:10]}')
         result[n][theme] = tab.evaluate(EXTRACT, [n, f's{at}{theme[0]}-', shots])

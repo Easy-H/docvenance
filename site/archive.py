@@ -15,7 +15,10 @@ import urllib.parse
 from pathlib import Path
 
 ASSETS = ('assets/site.js', 'assets/style.css')
-MAP = {'assets/map.js', 'assets/land.json'}  # drawMap을 쓰는 페이지만
+MAP = {'assets/map.js', 'assets/land.json'}  # 지도가 있는 페이지만
+MAP_MARK = 'data-preview="map"'  # 지도와, 지도로 미리 보일 링크에 붙는 속성
+# 지도의 정적 그림. 같은 데이터로 찍어도 눈에 보이지 않을 만큼 색이 달라지므로 판을 비교할 때 뺀다. 데이터 파일은 비교에 들어간다.
+MAP_STILL = re.compile(r'(_run/map\d+-\d+-\w+\.png)(\?v=[0-9a-f]+)?')
 ATTR = re.compile(r'\b(href|src)="([^"]*)"')
 
 
@@ -42,14 +45,16 @@ class Archive:
         found = {p for _, u in ATTR.findall(text) if (p := self.resolve(page, u)) and self.kept(page, p)}
         run = self.out / page / '_run'
         found |= {f.relative_to(self.out).as_posix() for f in run.rglob('*') if f.is_file()} if run.exists() else set()
-        found |= MAP if 'drawMap' in text else set()
+        found |= MAP if MAP_MARK in text else set()
         return sorted(p for p in found | (extra & self.files) if (self.out / p).is_file())
 
     def version(self, page: str, article: str, extra: set[str]) -> tuple[str, bool]:
         """(이 본문의 판, 새로 만든 판인가)"""
         # 미리보기 표시(build.py의 resolve_links)는 본문이 아니다.
-        digest = hashlib.sha256(re.sub(r' data-preview="\w+"', '', article).encode())
+        digest = hashlib.sha256(MAP_STILL.sub(r'\1', re.sub(r' data-preview="\w+"', '', article)).encode())
         for p in self.used(page, article, extra):
+            if MAP_STILL.search(p):
+                continue
             digest.update(p.encode() + b'\0' + hashlib.sha256((self.out / p).read_bytes()).digest())
         digest = digest.hexdigest()
         versions = self.index.setdefault(page, [])

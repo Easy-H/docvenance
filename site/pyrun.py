@@ -6,7 +6,6 @@
 - 블록은 문서 순서대로 같은 이름공간에서 실행한다(앞 블록의 변수를 뒤 블록이 쓴다). 작업 폴더는 문서가 있는 폴더다.
 - print 출력은 글로, display(값)은 표(DataFrame)나 글로, 그림(matplotlib)은 plt.show() 자리나 블록 끝에서 SVG로 남긴다.
 - export(이름, 값)은 값을 JSON으로 저장한다. js run 블록이 load(이름)으로 읽는다. 난수를 써도 밝은 그림과 데이터가 맞게 light에서만 저장한다.
-- geojson(표), draw_map(데이터)는 지도를 만든다(geo.py).
 - 그림은 테마 색(글자, 격자, 계열 8색)을 미리 맞춰 두고 배경은 투명하게 저장한다."""
 import contextlib
 import html
@@ -24,13 +23,11 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 from cycler import cycler  # noqa: E402
 
-import geo  # noqa: E402
-
 # 계열 색: 색각 이상에서도 이웃한 계열이 구분되도록 고른 순서의 8색. 어두운 테마는 같은 색상을 어두운 배경에 맞춘 값이다.
 THEMES = {
-    'light': {'fg': '#1f2328', 'soft': '#59636e', 'grid': '#d8dee4', 'sea': '#e8eff6', 'land': '#fbfbf8', 'coast': '#b9c4cf',
+    'light': {'fg': '#1f2328', 'soft': '#59636e', 'grid': '#d8dee4',
               'palette': ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']},
-    'dark': {'fg': '#e6e8ee', 'soft': '#9aa3b2', 'grid': '#2b313c', 'sea': '#141b26', 'land': '#272d38', 'coast': '#465062',
+    'dark': {'fg': '#e6e8ee', 'soft': '#9aa3b2', 'grid': '#2b313c',
              'palette': ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']},
 }
 FONTS = ['Noto Sans CJK KR', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', 'NanumGothic', 'DejaVu Sans']
@@ -76,7 +73,9 @@ def to_plain(v):
     if hasattr(v, 'to_frame') and hasattr(v, 'index') and not hasattr(v, 'columns'):  # Series
         v = v.to_frame()
     if hasattr(v, 'to_crs'):  # GeoDataFrame → GeoJSON
-        return to_plain(geo.geojson(v))
+        if v.crs is None:
+            raise ValueError('export: GeoDataFrame의 좌표계(crs)를 정하세요')
+        return to_plain(json.loads(v.to_crs(4326).to_json(drop_id=True)))
     if hasattr(v, 'to_html') and hasattr(v, 'columns'):  # DataFrame → 행마다 객체 하나
         frame = flat(v)
         cols = [str(c) for c in frame.columns]
@@ -143,8 +142,7 @@ def main() -> None:
                 f.write(data)
 
     plt.show = lambda *a, **k: save_figures()
-    ns = {'__name__': '__main__', 'display': display, 'export': export, 'geojson': geo.geojson,
-          'draw_map': lambda data, **options: geo.draw_map(THEMES[job['theme']], data, **options)}
+    ns = {'__name__': '__main__', 'display': display, 'export': export}
     error = None
     for i, code in enumerate(job['blocks']):
         current = []
