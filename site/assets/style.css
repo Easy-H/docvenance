@@ -323,9 +323,11 @@ html { scroll-behavior: smooth; }
      js run 결과는 site.js가 무채색만 밝게 바꾼다. 바꿀 수 없는 캔버스(print-as-is)는 어두운 바탕째 찍는다 */
   .run-fig.run-light { display: block !important; }
   .run-fig.run-dark { display: none !important; }
-  /* 대체 그림이 있는 js run은 결과 대신 그 그림을 찍는다 */
-  .js-run > .run-fallback { display: block !important; }
-  .js-run:has(> .run-fallback) > .run-out, .run-note { display: none !important; }
+  .js-snap.run-light { display: block !important; }
+  .js-snap.run-dark { display: none !important; }
+  /* 저자가 fallback으로 정한 그림은 js run 결과 대신 찍는다. 빌드가 만든 대기 그림(run-auto)은 결과가 없을 때만 찍힌다 */
+  .js-run > .run-fallback:not(.run-auto) { display: block !important; }
+  .js-run:has(> .run-fallback:not(.run-auto)) > .run-out, .run-note { display: none !important; }
   .run-out { --accent: var(--screen-accent); --accent-soft: var(--screen-accent-soft); }
   .print-dark .run-out.print-as-is { --bg: #0f1117; --bg-soft: #171a22; --fg: #e6e8ee; --fg-soft: #9aa3b2; --line: #2b313c;
     padding: .75rem 1rem; border-radius: .5rem; background: var(--bg); color: var(--fg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -24,6 +24,7 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import posixpath
 import re
 import shlex
@@ -36,6 +37,7 @@ import urllib.parse
 from pathlib import Path, PurePosixPath
 from string import Template
 
+import jssnap
 import yaml
 from markdown_it import MarkdownIt
 from mdit_py_plugins.dollarmath import dollarmath_plugin
@@ -103,8 +105,8 @@ def _math_fence(self, tokens, idx, options, env):
     if run == 'python':
         # 빌드할 때 미리 실행한 결과(run_python)를 넣는다.
         return env.get('py', {}).get(token.map[0], '')
-    if run == 'js':
-        return js_box(token.content, opts, env)
+    if run == 'js' or (run == 'static' and 'snaps' in env):
+        return js_box(token.content, opts, env, run == 'static', token.map[0] + 1)
     if lang == 'mermaid':
         # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
         return f'<pre class="mermaid">{html.escape(token.content)}</pre>\n'
@@ -152,9 +154,10 @@ MERMAID_JS = (f'<script src="{MERMAID}" '
               '<style>.markdown pre.mermaid { padding: 0; background: none; text-align: center; }</style>')
 
 
-# 실행 블록: ```python run은 빌드할 때(pyrun.py), ```js run은 브라우저에서 실행한다. 결과 아래에 코드를 접어 둔다.
+# 실행 블록: ```python run은 빌드할 때(pyrun.py), ```js run은 브라우저에서 실행한다.
+# js run의 대기 그림과 ```js static의 결과는 빌드할 때 Chrome으로 만든다(jssnap.py). 결과 아래에 코드를 접어 둔다.
 RUN_STYLE = '''<style>
-.py-run, .js-run { margin: 1rem 0 .25rem; }
+.py-run, .js-run, .js-static { margin: 1rem 0 .25rem; }
 .run-fig { display: block; max-width: 100%; height: auto; }
 .run-dark { display: none; }
 :root[data-theme="dark"] .run-light { display: none; }
@@ -168,6 +171,7 @@ RUN_STYLE = '''<style>
 /* 대체 그림이 있으면 실행이 끝날 때까지(또는 실패하면 계속) 그 그림을 보인다. 그동안 결과 칸은 폭을 잴 수 있게 높이만 없앤다 */
 .js-run.ready > .run-fallback { display: none; }
 .js-run:not(.ready):has(> .run-fallback) > .run-out { height: 0; overflow: hidden; visibility: hidden; }
+.js-snap svg { max-width: 100%; height: auto; }
 .run-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
 .run-text { margin: .5rem 0; font-size: .85rem; }
 .run-error { margin: .5rem 0; padding: .75rem 1rem; border: 1px solid #dc3c3d; border-radius: .5rem; font-size: .85rem; white-space: pre-wrap; }
@@ -176,15 +180,17 @@ RUN_STYLE = '''<style>
 </style>'''
 
 
-RUN_OPTIONS = {'python': {'id', 'caption'}, 'js': {'id', 'caption', 'fallback'}}
+RUN_OPTIONS = {'python': {'id', 'caption'}, 'js': {'id', 'caption', 'fallback'}, 'static': {'id', 'caption'}}
+RUN_NAMES = {'python': 'python run', 'js': 'js run', 'static': 'js static'}
 
 
 def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
-    """코드 블록 머리글(python run id=… caption="…")을 (언어, 옵션, 잘못된 점)으로 읽는다. 실행 블록이 아니면 언어가 None이다."""
-    m = re.fullmatch(r'(python|js)\s+run(?:\s+(.*))?', info.strip(), re.I)
+    """코드 블록 머리글(python run id=… caption="…")을 (RUN_NAMES의 열쇠, 옵션, 잘못된 점)으로 읽는다. 실행 블록이 아니면 첫 값이 None이다."""
+    m = re.fullmatch(r'(python\s+run|js\s+run|js\s+static)(?:\s+(.*))?', info.strip(), re.I)
     if not m:
         return None, {}, []
-    lang, opts, errors = m.group(1).lower(), {}, []
+    kind = ' '.join(m.group(1).lower().split())
+    lang, opts, errors = next(k for k, v in RUN_NAMES.items() if v == kind), {}, []
     try:
         words = shlex.split(m.group(2) or '')
     except ValueError:
@@ -202,6 +208,9 @@ def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
     return lang, opts, errors
 
 
+JS_RUN_START = '<script>window.rsJsRun && window.rsJsRun();</script>'
+
+
 def run_box(kind: str, opts: dict, attrs: str, inner: str, caption: str | None) -> str:
     tag = 'figure' if caption else 'div'
     ident = f' id="{html.escape(opts["id"])}"' if 'id' in opts else ''
@@ -209,11 +218,12 @@ def run_box(kind: str, opts: dict, attrs: str, inner: str, caption: str | None) 
     return f'<{tag} class="{kind}"{ident}{attrs}>{inner}{note}</{tag}>\n'
 
 
-def js_box(code: str, opts: dict, env: dict) -> str:
-    """js run 블록. 브라우저에서 실행한다(site.js의 rsJsRun).
+def js_box(code: str, opts: dict, env: dict, is_static: bool, line: int) -> str:
+    """js run, js static 블록. 브라우저에서 실행한다(site.js의 rsJsRun).
 
     base는 이 문서가 있는 폴더의 주소로, csv() 같은 상대 경로의 기준이다. exports는 load()가 읽는 이름 → 주소다.
-    대체 그림은 처음부터 보이게 두고 실행이 끝나면 숨긴다. 스크립트가 전혀 돌지 않아도 그림이 남는다."""
+    대체 그림은 처음부터 보이게 두고 실행이 끝나면 숨긴다. 스크립트가 전혀 돌지 않아도 그림이 남는다.
+    fallback이 없으면 자리 표시(rs-snap)를 넣어 두고, 사이트를 다 만든 뒤 fill_snaps가 Chrome으로 만든 그림으로 바꾼다."""
     static = env.get('static', {}).get(opts.get('fallback'))
     caption = opts.get('caption') or (static or {}).get('caption')
     attrs = f' data-base="{html.escape(env.get("base", "./"))}" data-code="{html.escape(code)}"'
@@ -222,7 +232,55 @@ def js_box(code: str, opts: dict, env: dict) -> str:
     inner = '<div class="run-out"></div>'
     if static and static['figs']:
         inner += f'<div class="run-fallback">{fig_html(static["figs"], caption)}</div>'
+    elif 'snaps' in env and 'fallback' not in opts:
+        n = len(env['snaps'])
+        env['snaps'].append({'page': env['page'], 'md': env['md'], 'line': line, 'static': is_static, 'opts': opts})
+        attrs += f' data-snap="{n}"'
+        if is_static:
+            box = run_box('js-run', opts, attrs, inner, caption)
+            return f'<!--rs-snap:{n}-->{box}<!--/rs-snap:{n}-->' + run_code(code, 'js')
+        inner += f'<!--rs-snap:{n}--><!--/rs-snap:{n}-->'
     return run_box('js-run', opts, attrs, inner, caption) + run_code(code, 'js')
+
+
+def fill_snaps(out: Path, repo: str, snaps: list[dict], search: list[dict], warn, notice) -> None:
+    """js run의 대기 그림과 js static의 결과를 Chrome으로 만들어, 이미 써 둔 페이지의 자리 표시와 바꾼다."""
+    if not snaps:
+        return
+    pages: dict[str, list[int]] = {}
+    for n, s in enumerate(snaps):
+        pages.setdefault(s['page'], []).append(n)
+    results = jssnap.take(out, pages, repo)
+    for page, numbers in pages.items():
+        dest = out / page / 'index.html'
+        text = dest.read_text(encoding='utf-8')
+        for n in numbers:
+            s, r = snaps[n], results[n]
+            where = f'{s["md"]}: {"js static" if s["static"] else "js run"} 블록({s["line"]}행)'
+            error = r.get('error')
+            if error:
+                if s['static']:
+                    warn(f'{where}에서 오류: {error}')
+                else:
+                    notice(f'{where}의 대기 그림을 만들지 못했습니다: {error}')
+                shown = f'<pre class="run-error">실행 오류: {html.escape(error)}</pre>' if s['static'] else ''
+            else:
+                shown = (f'<div class="js-snap run-light">{r["light"]}</div>'
+                         f'<div class="js-snap run-dark">{r["dark"]}</div>')
+                if s['static']:
+                    # 표와 글은 검색되게 한다. 그림 안의 눈금 같은 글자는 뺀다.
+                    words = strip_tags(re.sub(r'<(svg|style)\b.*?</\1>', ' ', r['light'], flags=re.S).replace('<', ' <'))
+                    entry = next(e for e in search if e['u'] == ('' if page == '.' else page + '/'))
+                    entry['x'] = re.sub(r'\s+', ' ', f'{entry["x"]} {words}').strip()
+            if s['static']:
+                shown = run_box('js-static', s['opts'], '', shown, s['opts'].get('caption'))
+            elif shown:
+                shown = f'<div class="run-fallback run-auto">{shown}</div>'
+            text = re.sub(f'<!--rs-snap:{n}-->.*?<!--/rs-snap:{n}-->', lambda _: shown, text, count=1, flags=re.S)
+            text = text.replace(f' data-snap="{n}"', '', 1)
+        if 'class="js-run"' not in text:
+            text = text.replace(JS_RUN_START, '')
+        dest.write_text(text, encoding='utf-8')
 
 
 def fig_html(figs: list[tuple[str, str, int]], caption: str | None) -> str:
@@ -248,7 +306,7 @@ def run_python(md: PurePosixPath, source: str, docs: Path, fig_dir: Path, warn) 
         lang, opts, errors = run_info(t.info) if t.type == 'fence' else (None, {}, [])
         if not lang:
             continue
-        where = f'{md}: {lang} run 블록({t.map[0] + 1}행)'
+        where = f'{md}: {RUN_NAMES[lang]} 블록({t.map[0] + 1}행)'
         for e in errors:
             warn(f'{where}: {e}')
         if opts.get('id') in ids:
@@ -669,7 +727,9 @@ def main() -> int:
     global HOME
     docs, out = a.docs.resolve(), a.out.resolve()
     name = a.repo.split('/')[1]
-    warnings: list[str] = []
+    warnings: list[str] = []  # 하나라도 있으면 빌드가 실패한다
+    notices: list[str] = []   # 알리기만 한다
+    snaps: list[dict] = []
     cfg = load_config(docs, warnings.append)
 
     md_list, other = collect(docs)
@@ -717,7 +777,7 @@ def main() -> int:
     for md in md_list:
         page = out_dir(md)
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
-        env = {'base': './' if base == '.' else base + '/',
+        env = {'base': './' if base == '.' else base + '/', 'page': page.as_posix(), 'md': md, 'snaps': snaps,
                **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
         for mark in missing_footnotes(sources[md]):
             warnings.append(f'{md}: 내용이 없는 각주 {mark}')
@@ -753,7 +813,7 @@ def main() -> int:
             footer=f'<footer class="site-footer">{footer}</footer>',
             math_css=MATH_CSS if 'class="math ' in body else '',
             math_js=(MATH_JS if 'class="math ' in body else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
-            + (RUN_STYLE if 'class="run-code"' in body else '') + ('<script>window.rsJsRun && window.rsJsRun();</script>' if 'class="js-run"' in body else ''),
+            + (RUN_STYLE if 'class="run-code"' in body else '') + (JS_RUN_START if 'class="js-run"' in body else ''),
         ), encoding='utf-8')
         search.append({
             'u': '' if str(page) == '.' else page.as_posix() + '/',
@@ -761,8 +821,12 @@ def main() -> int:
             'x': re.sub(r'\s+', ' ', strip_tags(strip_footnote_marks(body).replace('aria-hidden="true">#</a>', '></a>'))).strip(),
         })
 
+    fill_snaps(out, a.repo, snaps, search, warnings.append, notices.append)
     (out / 'assets' / 'search.json').write_text(json.dumps(search, ensure_ascii=False), encoding='utf-8')
     (out / '.nojekyll').write_text('')
+    for w in notices:
+        # GitHub Actions에서는 실행 요약에 경고로 보인다.
+        print(f'::warning::{w}' if os.environ.get('GITHUB_ACTIONS') else f'알림: {w}')
     for w in warnings:
         print('경고:', w, file=sys.stderr)
     print(f'{len(md_list)}개 문서, {len(other)}개 파일 → {out}')

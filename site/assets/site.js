@@ -170,12 +170,14 @@ window.rsJsRun = (function () {
       var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 실행했으면 앞 실행의 결과는 무시한다
       out.replaceChildren();
       box.classList.remove('ready');
+      delete box.dataset.error; // 빌드(jssnap.py)가 ready와 이 값으로 실행이 끝났는지 안다
       box.querySelectorAll('.run-note').forEach(function (n) { n.remove(); });
       load(box.dataset.code)
         .then(function (m) { return m.default(helpers(box, out)); })
         .then(function () { if (turn === box.rsTurn) box.classList.add('ready'); })
         .catch(function (e) {
           if (turn !== box.rsTurn) return;
+          box.dataset.error = e && e.message ? e.message : String(e);
           if (fallback) {
             console.error(e);
             out.replaceChildren();
@@ -258,7 +260,7 @@ window.rsJsRun = (function () {
     };
     var changes = [];
     document.querySelectorAll('.run-out').forEach(function (out) {
-      if (out.parentNode.querySelector('.run-fallback')) return; // 대체 그림을 찍는다
+      if (out.parentNode.querySelector('.run-fallback:not(.run-auto)')) return; // 저자가 정한 대체 그림을 찍는다
       // 캔버스는 안의 색을 가려 바꿀 수 없으므로 어두운 바탕째 찍는다.
       if (out.querySelector('canvas, iframe')) { out.classList.add('print-as-is'); return; }
       out.querySelectorAll('*').forEach(function (el) {
@@ -316,6 +318,7 @@ window.rsJsRun = (function () {
     return m ? parseFloat(m[0].replace('−', '-').replace(/,/g, '')) : null;
   };
   document.querySelectorAll('.markdown table').forEach(function (table) {
+    if (table.closest('.run-fallback')) return; // 곧 js run 결과로 바뀔 그림
     var tbody = table.tBodies[0];
     var heads = table.tHead ? table.tHead.rows[0].cells : [];
     if (!tbody || tbody.rows.length < 2 || !heads.length) return;

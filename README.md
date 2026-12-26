@@ -4,7 +4,7 @@
 
 ```
 .github/workflows/build.yml  재사용 워크플로. 연구 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
-site/                        사이트 빌더(build.py, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
+site/                        사이트 빌더(build.py, pyrun.py, jssnap.py, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 ```
 
@@ -99,7 +99,7 @@ python_requirements: analysis/requirements.txt  # ```python run 블록이 쓰는
 - 제목 아래에 최종 수정일, 변경 이력(GitHub), 원문 링크를 넣는다. 날짜는 그 문서가 마지막으로 바뀐 커밋의 날짜이고, 오타나 서식만 고친 커밋도 포함한다. git 기록이 없거나 일부만 받은(shallow) 폴더에서 만들면 날짜와 변경 이력을 뺀다.
 - 제목 아래 「인용」을 누르면 인용문과 BibTeX가 나오고 복사할 수 있다. 문서는 계속 바뀌므로, 사이트 주소와 함께 마지막으로 바뀐 커밋의 GitHub 주소(인용한 판)를 넣는다. 저자는 `configure.yaml`의 `authors`에 적는다.
 - 메신저나 SNS에 문서 주소를 붙이면 제목과 설명이 미리보기로 나온다. 설명은 문서 앞부분의 문단과 목록에서 150자까지 가져온다. 이미지는 넣지 않는다.
-- 인쇄하거나 PDF로 저장하면 상단바, 목차, 버튼을 빼고 본문만 밝은 색으로 찍는다. 접어 둔 코드와 인용 정보는 빠지고, 펼쳐 두면 함께 찍힌다. `js run` 결과는 대체 그림(`fallback`)이 있으면 그 그림을, 없으면 읽는 사람이 바꾼 값 그대로 찍는다. 어두운 테마에서는 글자·축·격자 같은 무채색만 밝은 바탕에 맞게 바꾸고 데이터 색은 그대로 둔다(캔버스에 그린 결과는 어두운 바탕째 찍는다).
+- 인쇄하거나 PDF로 저장하면 상단바, 목차, 버튼을 빼고 본문만 밝은 색으로 찍는다. 접어 둔 코드와 인용 정보는 빠지고, 펼쳐 두면 함께 찍힌다. `js run` 결과는 대체 그림(`fallback`)이 있으면 그 그림을, 없으면 읽는 사람이 바꾼 값 그대로 찍는다(아직 실행이 끝나지 않았거나 실패했으면 대기 그림). 어두운 테마에서는 글자·축·격자 같은 무채색만 밝은 바탕에 맞게 바꾸고 데이터 색은 그대로 둔다(캔버스에 그린 결과는 어두운 바탕째 찍는다).
 - 각주는 GitHub과 같은 문법이다. 본문에 `[^이름]`을 달고 문서 아무 곳에나 `[^이름]: 내용`을 적으면, 번호는 나온 순서대로 붙고 내용은 문서 끝에 모인다. 내용 안에도 링크를 쓸 수 있다. 내용이 없는 각주가 있으면 빌드가 경고를 내고 실패한다. `[^이름]`을 글자 그대로 보이려면 코드(`` ` ``)로 감싼다.
 - 본문 표는 머리글을 눌러 정렬한다. 누를 때마다 오름차순 → 내림차순 → 원래 순서다. 열의 값이 모두 숫자로 시작하면(`0.193`, `−0.267`, `9.65(이름)`) 숫자로, 아니면 한국어 순서로 비교하고, 빈 칸은 맨 뒤에 둔다. 따로 설정할 것은 없다.
 - [Mermaid](https://mermaid.js.org) 블록(```` ```mermaid ````)을 그린다. 순서도·시퀀스 같은 다이어그램과 차트(`xychart`의 막대·꺾은선, `pie`)를 쓸 수 있다. Mermaid(13.0.0, jsDelivr CDN, 버전과 무결성 해시 고정)는 이 블록이 있는 페이지에서만 불러오고, 테마를 바꾸면 그 색으로 다시 그린다. 문법이 틀리면 그 자리에 Mermaid의 오류 문구가 보인다.
@@ -157,8 +157,27 @@ display(Plot.lineY(rows, { x: 'ops', y: 'actual_d_re', stroke: 'env' })
 
   - 코드는 모듈로 돌아 `import`(CDN 주소)와 `await`를 쓸 수 있다.
   - 쓸 수 있는 값: `el`(결과가 들어갈 요소), `display(값)`(DOM 요소는 그대로, 객체 배열은 표, 문자열은 문단, 나머지는 JSON), `csv(경로)`·`json(경로)`·`text(경로)`(문서 기준 상대 경로, CSV는 숫자를 숫자로 바꾼다), `load(이름)`(아래), `theme`(`dark`, `palette`, `fg`, `soft`, `bg`, `line`, `accent`).
-  - 테마를 바꾸면 다시 실행한다. 오류는 그 자리에 「실행 오류」로 보인다(대체 그림이 있으면 그 그림과 함께). 빌드는 이 코드를 실행하지 않는다.
+  - 테마를 바꾸면 다시 실행한다. 오류는 그 자리에 「실행 오류」로 보인다(대체 그림이 있으면 그 그림과 함께).
+  - 빌드할 때도 Chrome으로 한 번 실행해, 그 결과(처음 화면)를 대기 그림으로 넣는다. 실행이 끝날 때까지, 그리고 스크립트가 꺼져 있거나 실패했을 때 보인다. 만들지 못하면 알리기만 하고 대기 그림 없이 배포한다. 따로 그린 그림을 쓰려면 아래 `fallback`을 적는다.
   - 코드는 사이트를 여는 사람의 브라우저에서 사이트 권한으로 돈다. 믿을 수 있는 주소의 라이브러리만 불러온다.
+- 움직일 필요가 없는 그림을 JavaScript로 그리려면 ```` ```js static ````이라고 적는다. 빌드할 때만 실행하고, 읽는 사람에게는 결과만 보낸다.
+
+````markdown
+```js static id=fig-bunt caption="번트 기대 득점 변화"
+import * as Plot from 'https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6.19/+esm'
+
+const rows = await csv('../data/bunt-by-ops.csv')
+display(Plot.lineY(rows, { x: 'ops', y: 'actual_d_re', stroke: 'env' })
+  .plot({ color: { range: theme.palette, legend: true } }))
+```
+````
+
+  - 쓸 수 있는 값은 `js run`과 같다. 옵션은 `id`와 `caption`이다. 오류가 나거나 결과가 없으면 빌드가 실패한다.
+  - `js static`의 결과와 `js run`의 대기 그림은 밝은·어두운 테마로 한 번씩 만든다. SVG, 표, 글은 그대로 넣고, 캔버스와 iframe은 PNG로 찍는다. 슬라이더 같은 입력 칸은 누를 수 없는 상태로 들어간다.
+  - 결과 밖(`document.head` 등)에 넣은 스타일은 담기지 않는다. 필요한 `<style>`은 결과 안에 넣는다.
+  - 한 페이지의 블록이 60초 안에 끝나지 않으면 오류로 본다. 라이브러리 주소(CDN)가 응답하지 않을 때도 마찬가지다.
+  - 워크플로가 필요할 때만 `playwright`를 설치하고 GitHub Actions에 들어 있는 Chrome을 쓴다. 로컬에서는 Chrome이 있으면 `pip install playwright`만 하면 된다.
+  - 이 코드도 `python run`처럼 GitHub Actions에서 실행된다. 남이 보낸 PR의 코드를 합치기 전에 읽어 본다.
 - Python 계산 결과를 JavaScript 그림에 넘기고, 같은 데이터로 그린 정적 그림을 대체 그림으로 둘 수 있다.
 
 `````markdown
@@ -229,6 +248,7 @@ research-site-kit을 포크하면 빌더와 접수처를 자기 것으로 쓸 �
 # 사이트(--endpoint를 빼면 제안하기 버튼 없이 만든다)
 pip install -r site/requirements.txt
 pip install matplotlib pandas numpy   # ```python run 블록이 있을 때
+pip install playwright                # ```js run, ```js static 블록이 있을 때(Chrome 필요)
 python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
 python3 -m http.server -d _build/site   # http://localhost:8000
 
