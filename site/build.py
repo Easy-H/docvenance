@@ -21,6 +21,7 @@ Markdown 변환은 markdown-it-py(CommonMark + GFM 표·취소선·자동 링크
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import posixpath
@@ -31,6 +32,7 @@ import urllib.parse
 from pathlib import Path, PurePosixPath
 from string import Template
 
+import yaml
 from markdown_it import MarkdownIt
 
 HERE = Path(__file__).resolve().parent
@@ -45,7 +47,34 @@ FOLDER_NAMES = {
     'fetch': '수집',
 }
 
-SKIP = {'.git', '.github', 'node_modules', '__pycache__', '.venv', '_build', 'site'}
+SKIP = {'.git', '.github', 'node_modules', '__pycache__', '.venv', '_build', 'site', 'configure.yaml'}
+
+# 연구 저장소 맨 위의 configure.yaml에서 읽는 설정(없으면 기본값)
+CONFIG_KEYS = {
+    'title': None,            # 사이트 이름. 없으면 README.md의 H1
+    'home': None,             # 첫 화면으로 쓸 문서. 없으면 README.md
+    'footer': None,           # 모든 페이지 아래에 붙는 Markdown
+    'theme': {
+        'accent': None,       # 강조색(링크, 버튼, 현재 위치). 예: "#3949ab"
+        'accent_dark': None,  # 어두운 테마의 강조색. 없으면 accent
+        'font': 'sans',       # sans | serif
+        'content_width': None,  # 본문 폭. 예: 50rem
+        'default': 'auto',    # auto | light | dark
+        'animation': True,    # false면 애니메이션을 끈다
+    },
+    'nav': {
+        'hide': [],           # 목차에서 뺄 문서(페이지는 만든다)
+        'folders': {},        # README 없는 폴더의 표시 이름
+        'order': [],          # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
+    },
+}
+
+FONTS = {
+    'sans': None,
+    'serif': '"Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, "Batang", serif',
+}
+
+HOME: PurePosixPath | None = None
 
 MD = MarkdownIt('gfm-like')
 
@@ -68,7 +97,51 @@ def collect(docs: Path) -> tuple[list[PurePosixPath], list[PurePosixPath]]:
 
 
 def out_dir(md: PurePosixPath) -> PurePosixPath:
+    if HOME is not None:
+        if md == HOME:
+            return PurePosixPath('.')
+        if md == PurePosixPath('README.md'):
+            return PurePosixPath('readme')
     return md.parent if md.name == 'README.md' else md.parent / md.stem
+
+
+def load_config(docs: Path, warn) -> dict:
+    """configure.yaml을 읽어 기본값과 합친다. 모르는 키는 경고만 한다."""
+    path = docs / 'configure.yaml'
+    raw = yaml.safe_load(path.read_text(encoding='utf-8')) if path.exists() else {}
+    raw = raw or {}
+
+    def merge(defaults: dict, given: dict, where: str) -> dict:
+        out = {}
+        for k, v in given.items():
+            if k not in defaults:
+                warn(f'configure.yaml: 알 수 없는 설정 {where}{k}')
+        for k, d in defaults.items():
+            v = given.get(k, d) if isinstance(given, dict) else d
+            out[k] = merge(d, v or {}, f'{where}{k}.') if isinstance(d, dict) and k != 'folders' else (d if v is None else v)
+        return out
+
+    return merge(CONFIG_KEYS, raw, '')
+
+
+def theme_style(theme: dict) -> str:
+    rules, dark = [], []
+    if theme['accent']:
+        rules += [f'--accent: {theme["accent"]}', f'--accent-soft: color-mix(in srgb, {theme["accent"]} 14%, #ffffff)']
+    accent_dark = theme['accent_dark'] or theme['accent']
+    if accent_dark:
+        dark += [f'--accent: {accent_dark}', f'--accent-soft: color-mix(in srgb, {accent_dark} 22%, #0f1117)']
+    if FONTS.get(theme['font']):
+        rules.append(f'--font-body: {FONTS[theme["font"]]}')
+    if theme['content_width']:
+        rules.append(f'--content-width: {theme["content_width"]}')
+    css = ''
+    if rules:
+        css += ':root { ' + '; '.join(rules) + '; }\n'
+    if dark:
+        d = '; '.join(dark) + ';'
+        css += f':root[data-theme="dark"] {{ {d} }}\n@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ {d} }} }}\n'
+    return f'<style>\n{css}</style>' if css else ''
 
 
 def h1(text: str) -> str | None:
@@ -149,29 +222,36 @@ def rewrite_links(body: str, src: PurePosixPath, md_set: set, files: set, dirs: 
 
 # ---------------------------------------------------------------- 목차
 
-def nav_tree(md_set: set, titles: dict) -> list:
+def nav_tree(md_set: set, titles: dict, nav: dict) -> list:
     """[(제목, md 경로 또는 None, 하위 항목)]"""
+    hidden = {PurePosixPath(h) for h in nav['hide']}
+    folders = {**FOLDER_NAMES, **nav['folders']}
+    order = list(nav['order'])
+    shown = {p for p in md_set if p not in hidden}
 
     def walk(d: PurePosixPath, top: bool) -> list:
         depth = 0 if str(d) == '.' else len(d.parts)
-        inside = [p for p in md_set if depth == 0 or p.parts[:depth] == d.parts]
+        inside = [p for p in shown if depth == 0 or p.parts[:depth] == d.parts]
         items = []
         readme = PurePosixPath('README.md')
-        if top and readme in md_set:
+        if top and HOME in shown:
+            items.append((titles[HOME], HOME, []))
+        if top and readme in shown:
             items.append(('소개', readme, []))
-        for p in sorted(p for p in inside if len(p.parts) == depth + 1 and p.name != 'README.md'):
+        for p in sorted(p for p in inside if len(p.parts) == depth + 1 and p.name != 'README.md' and p != HOME):
             items.append((titles[p], p, []))
         sections = []
         for name in sorted({p.parts[depth] for p in inside if len(p.parts) > depth + 1}):
             sub = PurePosixPath(*d.parts, name) if depth else PurePosixPath(name)
             children = walk(sub, False)
             sub_readme = sub / 'README.md'
-            if sub_readme in md_set:
-                sections.append((titles[sub_readme], sub_readme, children))
+            if sub_readme in shown:
+                sections.append((name, titles[sub_readme], sub_readme, children))
             elif children:
-                sections.append((FOLDER_NAMES.get(name, name), None, children))
-        # 절은 보이는 이름 순서로 둔다(예: 1차 사료, 연구 문헌).
-        items.extend(sorted(sections, key=lambda x: x[0]))
+                sections.append((name, folders.get(name, name), None, children))
+        # 절은 configure.yaml의 nav.order 순서, 나머지는 보이는 이름 순서(예: 1차 사료, 연구 문헌)로 둔다.
+        rank = lambda x: (order.index(x[0]) if x[0] in order else len(order), x[1])
+        items.extend((t, md, ch) for _, t, md, ch in sorted(sections, key=rank))
         return items
 
     return walk(PurePosixPath('.'), True)
@@ -216,17 +296,36 @@ def main() -> int:
     ap.add_argument('--out', default='_build/site', type=Path)
     a = ap.parse_args()
 
+    global HOME
     docs, out = a.docs.resolve(), a.out.resolve()
     name = a.repo.split('/')[1]
     warnings: list[str] = []
+    cfg = load_config(docs, warnings.append)
 
     md_list, other = collect(docs)
     md_set, files = set(md_list), set(other)
     dirs = {p for f in md_list + other for p in f.parents} - {PurePosixPath('.')}
     sources = {p: (docs / p).read_text(encoding='utf-8') for p in md_list}
     titles = {p: h1(sources[p]) or p.stem for p in md_list}
-    site_name = titles.get(PurePosixPath('README.md'), name)
-    tree = nav_tree(md_set, titles)
+    if cfg['home']:
+        HOME = PurePosixPath(cfg['home'])
+        if HOME not in md_set:
+            warnings.append(f'configure.yaml: home 문서 {HOME}가 없습니다')
+            HOME = None
+    for h in cfg['nav']['hide']:
+        if PurePosixPath(h) not in md_set:
+            warnings.append(f'configure.yaml: nav.hide의 {h}가 없습니다')
+    site_name = cfg['title'] or titles.get(PurePosixPath('README.md'), name)
+    tree = nav_tree(md_set, titles, cfg['nav'])
+    theme = cfg['theme']
+    footer = MD.render(cfg['footer']) if cfg['footer'] else ''
+    # 배포마다 바뀌는 자산 주소(브라우저가 예전 CSS·JS를 쓰지 않게)
+    digest = hashlib.sha256()
+    for f in sorted((HERE / 'assets').rglob('*')):
+        if f.is_file():
+            digest.update(f.read_bytes())
+    digest.update(json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode())
+    ver = digest.hexdigest()[:10]
     template_text = (HERE / 'template.html').read_text(encoding='utf-8')
     if not a.endpoint:
         # 접수처가 없으면 지적하기 버튼과 모달을 넣지 않는다.
@@ -261,6 +360,11 @@ def main() -> int:
             doc_path=html.escape(md.as_posix()),
             source_url=html.escape(f'https://github.com/{a.repo}/blob/main/{urllib.parse.quote(md.as_posix())}'),
             repo_url=html.escape(f'https://github.com/{a.repo}'),
+            ver=ver,
+            theme_style=theme_style(theme),
+            default_theme=theme['default'] if theme['default'] in ('light', 'dark') else '',
+            html_class='' if theme['animation'] else ' no-motion',
+            footer=f'<footer class="site-footer">{footer}</footer>' if footer else '',
         ), encoding='utf-8')
         search.append({
             'u': '' if str(page) == '.' else page.as_posix() + '/',

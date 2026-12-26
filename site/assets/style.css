@@ -130,26 +130,27 @@ a:hover { text-decoration: underline; }
 .markdown tr:nth-child(2n) td { background: color-mix(in srgb, var(--bg-soft) 50%, transparent); }
 
 /* ---------------------------------------------------------------- 지적하기 */
-.fab { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 20; display: flex; align-items: center; gap: .5rem; }
-.fab-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--line); border-radius: 50%; background: var(--bg); color: var(--fg-soft); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.12); transition: transform var(--mid) var(--ease), color var(--fast), opacity var(--mid), background-color var(--mid), border-color var(--mid); animation: pop-in .45s var(--ease) both; }
-.fab-btn:nth-of-type(1) { animation-delay: .12s; } .fab-btn:nth-of-type(2) { animation-delay: .18s; } .fab-btn:nth-of-type(3) { animation-delay: .24s; }
-.fab-btn:hover { color: var(--accent); transform: translateY(-2px); }
-.fab-btn:active { transform: scale(.92); }
-.fab-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
-.fab-btn.dim { opacity: .35; pointer-events: none; }
-.fab-toc { position: absolute; right: 0; bottom: calc(100% + .75rem); width: min(20rem, calc(100vw - 2rem)); max-height: 60vh; overflow: auto; padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); box-shadow: 0 12px 32px rgba(0,0,0,.18); font-size: .875rem; line-height: 1.5; transform-origin: bottom right; }
+.fab { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+/* 목차·맨 위·맨 아래·지적하기 버튼은 아이콘만 다르고 모양이 같다. */
+.fab-btn, .fb-open { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font: 700 1.5rem/1 var(--font-body); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: .82; transition: transform var(--mid) var(--ease), box-shadow var(--mid), opacity var(--mid), background-color var(--mid); animation: pop-in .45s var(--ease) both; }
+:root[data-theme="dark"] .fab-btn, :root[data-theme="dark"] .fb-open { color: #0f1117; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fab-btn, :root:not([data-theme="light"]) .fb-open { color: #0f1117; } }
+.fab-btn svg { width: 1.35rem; height: 1.35rem; }
+.fab-btn:hover, .fb-open:hover, .fab-btn[aria-expanded="true"] { opacity: 1; transform: translateY(-2px) scale(1.05); box-shadow: 0 10px 24px rgba(0,0,0,.3); }
+.fab-btn:active, .fb-open:active { transform: scale(.94); }
+.fab-btn.dim { opacity: .3; pointer-events: none; }
+.fab > :nth-last-child(1) { animation-delay: .3s; }
+.fab > :nth-last-child(2) { animation-delay: .36s; }
+.fab > :nth-last-child(3) { animation-delay: .42s; }
+.fab > :nth-last-child(4) { animation-delay: .48s; }
+.fab-toc { position: absolute; right: calc(100% + .75rem); bottom: 0; width: min(20rem, calc(100vw - 6rem)); max-height: 60vh; overflow: auto; padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); box-shadow: 0 12px 32px rgba(0,0,0,.18); font-size: .875rem; line-height: 1.5; transform-origin: bottom right; }
 .fab-toc:not([hidden]) { animation: pop-up var(--mid) var(--ease); }
 .fab-toc ul { margin: 0; padding: 0; list-style: none; }
 .fab-toc a { display: block; padding: .3rem .5rem; border-radius: .375rem; color: var(--fg-soft); }
 .fab-toc a:hover, .fab-toc a.active { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
 .fab-toc li.l3 a { padding-left: 1.25rem; font-size: .8rem; }
 .fab-toc .toc-title { margin: 0 0 .4rem .5rem; font-weight: 600; }
-.fb-open { position: relative; width: 3.25rem; height: 3.25rem; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font: 700 1.5rem/1 var(--font-body); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
-.fb-open { transition: transform var(--mid) var(--ease), box-shadow var(--mid), filter var(--fast); animation: pop-in .5s var(--ease) .3s both; }
-.fb-open:hover { filter: brightness(1.1); transform: translateY(-2px) scale(1.06); box-shadow: 0 10px 24px rgba(0,0,0,.3); }
-.fb-open:active { transform: scale(.94); }
 .fb-open.has-issues::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); animation: ring 1.6s var(--ease) 2; pointer-events: none; }
-:root[data-theme="dark"] .fb-open { color: #0f1117; }
 .fb-count:not([hidden]) { animation: pop-in .4s var(--ease); }
 .fb-count { position: absolute; top: -.2rem; right: -.2rem; min-width: 1.3rem; height: 1.3rem; padding: 0 .3rem; border-radius: .65rem; background: #d1242f; color: #fff; font-size: .75rem; line-height: 1.3rem; }
 .fb { width: min(36rem, 92vw); max-height: 90vh; padding: 1rem 1.25rem; border: 0; border-radius: .75rem; background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgba(0,0,0,.3); }
@@ -200,7 +201,8 @@ a:hover { text-decoration: underline; }
   body.nav-open .sidebar { transform: none; visibility: visible; transition: transform var(--mid) var(--ease), visibility 0s; }
   .content { padding: 1.25rem 1rem 6rem; }
   .search { width: 9rem; }
-  .fab { right: 1rem; bottom: 1rem; gap: .4rem; }
+  .fab { right: 1rem; bottom: 1rem; gap: .5rem; }
+  .fab-btn, .fb-open { width: 2.9rem; height: 2.9rem; }
 }
 @media (max-width: 600px) {
   .gh-link { display: none; }
@@ -224,3 +226,10 @@ a:hover { text-decoration: underline; }
   html { scroll-behavior: auto; }
 }
 html { scroll-behavior: smooth; }
+
+/* configure.yaml의 theme.animation: false */
+.no-motion *, .no-motion *::before, .no-motion *::after, .no-motion ::backdrop { animation: none !important; transition: none !important; }
+
+/* 푸터(configure.yaml의 footer) */
+.site-footer { max-width: var(--content-width); margin-top: 4rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .875rem; line-height: 1.6; }
+.site-footer p { margin: .25rem 0; }

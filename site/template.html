@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="ko" class="no-js">
+<html lang="ko" class="no-js$html_class">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>$title · $site_name</title>
-<link rel="stylesheet" href="${root}assets/style.css">
+<link rel="stylesheet" href="${root}assets/style.css?v=$ver">
+$theme_style
 <script>
   // 깜빡임 없이 저장된 테마를 먼저 적용한다.
-  (function () { var r = document.documentElement, t = localStorage.getItem('rs-theme'); r.classList.remove('no-js'); if (t) r.dataset.theme = t; })();
+  (function () { var r = document.documentElement, t = localStorage.getItem('rs-theme') || '$default_theme'; r.classList.remove('no-js'); if (t) r.dataset.theme = t; })();
 </script>
 </head>
-<body data-root="$root" data-repo="$repo" data-endpoint="$endpoint" data-doc="$doc_path">
+<body data-ver="$ver" data-root="$root" data-repo="$repo" data-endpoint="$endpoint" data-doc="$doc_path">
 <header class="topbar">
   <button class="icon-btn nav-toggle" type="button" aria-label="목차 열기" data-nav-toggle><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="site-name" href="$root">$site_name</a>
@@ -29,6 +30,7 @@
       <div class="page-actions"><a href="$source_url" target="_blank" rel="noopener">원문 보기</a></div>
 $content
     </article>
+    $footer
   </main>
   <aside class="toc" aria-label="이 문서의 목차">$toc</aside>
 </div>
@@ -73,6 +75,6 @@ $content
 </dialog>
 <!-- feedback:end -->
 
-<script src="${root}assets/site.js"></script>
+<script src="${root}assets/site.js?v=$ver"></script>
 </body>
 </html>

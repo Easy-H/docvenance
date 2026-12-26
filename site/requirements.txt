@@ -1,1 +1,2 @@
 markdown-it-py[linkify]>=3,<4
+pyyaml>=6

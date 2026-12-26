@@ -44,7 +44,7 @@
 
   function loadIndex() {
     if (index) return Promise.resolve(index);
-    return fetch(ROOT + 'assets/search.json').then(function (r) { return r.json(); }).then(function (d) { return (index = d); });
+    return fetch(ROOT + 'assets/search.json?v=' + body.dataset.ver).then(function (r) { return r.json(); }).then(function (d) { return (index = d); });
   }
 
   function snippet(text, q) {

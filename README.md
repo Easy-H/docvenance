@@ -62,11 +62,37 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 
 목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.py`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
 
+## 설정(configure.yaml)
+
+연구 저장소 맨 위에 `configure.yaml`을 두면 빌더가 읽는다. 파일이 없거나 항목을 빼면 기본값을 쓴다. 이 파일은 사이트에 올라가지 않는다.
+
+```yaml
+title: 만주계 정치체의 확장        # 사이트 이름. 없으면 README.md의 H1
+home: 만주계-정치체의-확장.md      # 첫 화면으로 쓸 문서. 없으면 README.md(지정하면 README는 /readme/로)
+footer: |                         # 모든 페이지 아래에 붙는 Markdown
+  ○○대학교 △△연구실 · [홈페이지](https://example.com) · 문의 lab@example.com
+theme:
+  accent: "#3949ab"               # 강조색(링크, 버튼, 현재 위치)
+  accent_dark: "#8c9eff"          # 어두운 테마의 강조색. 없으면 accent
+  font: sans                      # sans | serif(본문 명조체)
+  content_width: 50rem            # 본문 폭
+  default: auto                   # auto(기기 설정) | light | dark
+  animation: true                 # false면 애니메이션을 끈다
+nav:
+  hide: [README.md]               # 목차에서 뺄 문서(페이지는 만든다)
+  folders:                        # README 없는 폴더의 표시 이름
+    cases: 사례
+  order: [cases, sources]         # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
+```
+
+- 모르는 설정이나 없는 문서를 적으면 빌드가 경고를 내고 실패한다.
+
 ## 사이트 빌더
 
-- 사이트 생성기(MkDocs 등)를 쓰지 않고 `site/build.py`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it-py` 하나다(`site/requirements.txt`).
+- 사이트 생성기(MkDocs 등)를 쓰지 않고 `site/build.py`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it-py`와 설정 파일용 `pyyaml`이다(`site/requirements.txt`).
 - `markdown-it-py`는 GitHub과 같은 CommonMark 기준이라 2칸 들여쓴 하위 목록, 표, `\~`가 저장소 화면과 같게 나온다.
 - 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 지적하기)은 `site/assets/site.js`에 있다.
+- CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.
 - 지적하기 모달은 저장소의 「지적」 이슈를 GitHub API로 읽어, 이 문서에 들어온 지적을 보여 주고 버튼에 건수를 표시한다. 이슈 본문의 `<!-- doc: 경로 -->`(접수처가 넣는다)나 페이지 주소로 문서를 구분한다. 방문자마다 GitHub API를 시간당 60번까지 부를 수 있어 목록은 5분 동안 브라우저에 저장해 둔다.
 
 ## 처음 설정
