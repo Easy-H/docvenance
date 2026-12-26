@@ -140,7 +140,7 @@
   var countBadge = $('[data-fb-count]');
   var issuesBox = $('[data-fb-issues]');
   var list = $('[data-fb-list]');
-  var CACHE_KEY = 'rs-issues:' + REPO;
+  var CACHE_KEY = 'rs-open-issues:' + REPO;
   var CACHE_MS = 5 * 60 * 1000;
 
 
@@ -190,7 +190,7 @@
       var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
       if (c && Date.now() - c.at < CACHE_MS) return Promise.resolve(c.issues);
     } catch (e) { /* 캐시 무시 */ }
-    var url = 'https://api.github.com/repos/' + REPO + '/issues?labels=' + encodeURIComponent('지적') + '&state=all&per_page=100';
+    var url = 'https://api.github.com/repos/' + REPO + '/issues?labels=' + encodeURIComponent('지적') + '&state=open&per_page=100';
     return fetch(url, { headers: { Accept: 'application/vnd.github+json' } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (all) {
@@ -207,20 +207,17 @@
       var mine = issues.filter(function (i) { return belongsHere({ body: i.b }); });
       list.innerHTML = '';
       countBadge.hidden = mine.length === 0;
-      $('[data-fb-open]').classList.toggle('has-issues', mine.some(function (i) { return i.s === 'open'; }));
+      $('[data-fb-open]').classList.toggle('has-issues', mine.length > 0);
       countBadge.textContent = mine.length;
       issuesBox.hidden = mine.length === 0;
       mine.forEach(function (i) {
         var li = document.createElement('li');
-        var state = document.createElement('span');
-        state.className = 'state ' + i.s;
-        state.textContent = i.s === 'open' ? '열림' : '닫힘';
         var a = document.createElement('a');
         a.href = i.u; a.target = '_blank'; a.rel = 'noopener';
         a.textContent = i.t.replace(/^\[지적\]\s*/, '') + ' #' + i.n;
         var date = document.createElement('time');
         date.textContent = i.d.slice(0, 10);
-        li.append(state, a, date);
+        li.append(a, date);
         list.append(li);
       });
     }).catch(function () { /* 목록을 못 읽어도 폼은 그대로 쓴다 */ });
