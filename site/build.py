@@ -37,7 +37,11 @@ import urllib.parse
 from pathlib import Path, PurePosixPath
 from string import Template
 
+import archive
+import bib
+import csvtable
 import jssnap
+import paper
 import yaml
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -62,7 +66,10 @@ SKIP = {'.git', '.github', 'node_modules', '__pycache__', '.venv', '_build', 'si
 CONFIG_KEYS = {
     'title': None,            # 사이트 이름. 없으면 README.md의 H1
     'home': None,             # 첫 화면으로 쓸 문서. 없으면 README.md
-    'authors': [],            # 저자 이름. 인용 정보에 쓴다. 비우면 저자를 뺀다
+    'authors': [],            # 저자. 이름이나 {name, orcid, affiliation}. 비우면 저자를 뺀다
+    'doi': None,              # DOI. 문서 머리말에서 바꿀 수 있다(authors, license도)
+    'license': None,          # CC-BY-4.0 같은 이름이나 {name, url}
+    'bibliography': [],       # 참고문헌 BibTeX 파일
     'url': None,              # 사이트 주소. 없으면 https://<주인>.github.io/<저장소>/
     'footer': None,           # 모든 페이지 아래에 붙는 Markdown
     'theme': {
@@ -113,6 +120,10 @@ def _math_fence(self, tokens, idx, options, env):
         return run_box('py-run', opts, '', env['py'][token.map[0]], caption, label) + run_code(token.content, 'python')
     if run == 'js' or (run == 'static' and 'snaps' in env):
         return js_box(token.content, opts, env, run == 'static', token.map[0] + 1, label)
+    if run == 'csv':
+        where = f'{env.get("md")}: csv table 블록({token.map[0] + 1}행)'
+        inner = csvtable.render(token.content, opts, env['md'], env['docs'], env['files'], lambda w: env['warn'](f'{where}: {w}')) if 'docs' in env else ''
+        return run_box('csv-table', opts, '', inner, opts.get('caption'), label)
     if run == 'mermaid':
         # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
         pre = f'<pre class="mermaid">{html.escape(token.content)}</pre>'
@@ -146,24 +157,38 @@ MD.add_render_rule('footnote_block_open', lambda self, tokens, idx, options, env
 # 상호 참조: 이름을 붙인 그림, 표, 수식, 절에 문서 순서대로 번호를 매기고, 본문의 [@이름]을 「그림 1」 같은 링크로 바꾼다.
 #   ![설명](그림.png){#fig-map}      표 다음 문단의 ": 설명 {#tbl-a}"      $$ … $$ (eq-a)      ## 제목 {#sec-a}
 #   실행 블록과 mermaid의 id=… caption="…", ```math id=…
+# 같은 [@키]가 참고문헌(configure.yaml의 bibliography)에 있으면 (홍길동, 2024) 같은 인용이 되고, 인용한 문헌의 목록이 문서 끝에 붙는다.
+#   [@kim2024]   [@kim2024, 12쪽; @lee2023]   홍길동[-@kim2024](연도만)
 # env에 xref가 있을 때(문서 본문을 만들 때)만 동작한다.
 MARK = re.compile(r'\s*\{#([\w-]+)\}\s*$')
 
 
 def _xref_inline(state, silent):
-    m = re.compile(r'\[@([\w-]+)\](?!\()').match(state.src, state.pos)
+    m = re.compile(r'\[(-?@[^\[\]\n]+)\](?!\()').match(state.src, state.pos)
     if not m or 'xref' not in state.env:
         return False
+    parts = [re.fullmatch(r'\s*(-?)@(\w[\w:./+-]*)\s*(?:,\s*(.+?))?\s*', p) for p in m.group(1).split(';')]
+    if not all(parts):
+        return False
     if not silent:
-        state.push('xref', '', 0).meta = {'id': m.group(1)}
+        state.push('xref', '', 0).meta = {'src': m.group(0), 'items': [(p[2], bool(p[1]), p[3]) for p in parts]}
     state.pos = m.end()
     return True
 
 
 def _xref_render(self, tokens, idx, options, env):
-    name = tokens[idx].meta['id']
-    text = env['xref'].get(name, {}).get('text')
-    return f'<a class="xref" href="#{html.escape(name)}">{html.escape(text)}</a>' if text else f'[@{html.escape(name)}]'
+    meta = tokens[idx].meta
+    if meta.get('mode') == 'ref':
+        name = meta['items'][0][0]
+        return f'<a class="xref" href="#{html.escape(name)}">{html.escape(env["xref"][name]["text"])}</a>'
+    if meta.get('mode') == 'cite':
+        out = []
+        for key, only_year, at in meta['items']:
+            e = env['bib'][key]
+            text = ('' if only_year else bib.short(e) + ', ') + bib.year(e) + env['suffix'].get(key, '') + (f', {at}' if at else '')
+            out.append(f'<a class="ref-cite" href="#ref-{html.escape(key)}">{html.escape(text)}</a>')
+        return f'({"; ".join(out)})'
+    return html.escape(meta['src'])
 
 
 def take_mark(inline: Token) -> str | None:
@@ -200,6 +225,7 @@ def _number(state):
     xref, warn, static = env['xref'], env.get('warn', lambda _: None), env.get('static', {})
     counts = {'그림': 0, '표': 0, '식': 0}
     sections = [0] * 5  # H2~H6
+    titles: dict[str, Token] = {}  # 번호 대신 제목으로 가리키는 절
 
     def add(name, kind, line, why=''):
         """이름을 등록하고 번호를 매긴다. kind가 None이면 번호가 없고, why는 그 까닭이다."""
@@ -228,7 +254,7 @@ def _number(state):
                 add(name, None, line, '대체 그림으로 쓰는 블록입니다. js run 블록의 id를 적으세요')
             elif lang and lang != 'math':
                 if opts.get('caption') or static.get(opts.get('fallback'), {}).get('caption'):
-                    t.meta['label'] = add(name, '표' if (name or '').startswith('tbl-') else '그림', line)
+                    t.meta['label'] = add(name, '표' if lang == 'csv' or (name or '').startswith('tbl-') else '그림', line)
                 elif name:
                     add(name, None, line, 'caption이 없어 번호가 없습니다')
         elif t.type == 'math_block_label':
@@ -246,9 +272,10 @@ def _number(state):
             name = take_mark(nxt)
             if name:
                 t.attrSet('data-id', name)
-                title = strip_tags(strip_footnote_marks(state.md.renderer.renderInline(nxt.children, state.md.options, env))).strip()
                 add(name, None, line)
-                xref[name]['text'] = f'{number}절' if number else f'「{title}」'
+                xref[name]['text'] = f'{number}절' if number else '절'
+                if not number:
+                    titles[name] = nxt
         elif t.type == 'table_open':
             table = len(out)
         elif t.type == 'table_close' and nxt and nxt.type == 'paragraph_open':
@@ -275,11 +302,40 @@ def _number(state):
         out.append(t)
         i += 1
     state.tokens = out
+    refs, cited = env.get('bib', {}), []
     for t in out:
         for c in (t.children or []) if t.type == 'inline' else []:
-            if c.type == 'xref' and not xref.get(c.meta['id'], {}).get('text'):
-                why = xref.get(c.meta['id'], {}).get('why') or '그런 이름이 없습니다'
-                warn(f'{env.get("md")}: {f"{t.map[0] + 1}행: " if t.map else ""}참조 [@{c.meta["id"]}]: {why}')
+            if c.type != 'xref':
+                continue
+            keys = [k for k, _, _ in c.meta['items']]
+            say = lambda why: warn(f'{env.get("md")}: {f"{t.map[0] + 1}행: " if t.map else ""}참조 {c.meta["src"]}: {why}')
+            both = [k for k in keys if k in xref and k in refs]
+            missing = [k for k in keys if k not in xref and k not in refs]
+            if both:
+                say(f'{both[0]}이라는 이름이 문서와 참고문헌에 모두 있습니다')
+            elif missing:
+                say(f'{missing[0]}: 그런 이름이나 참고문헌이 없습니다')
+            elif all(k in refs for k in keys):
+                c.meta['mode'] = 'cite'
+                cited += keys
+            elif len(keys) > 1 or c.meta['items'][0][1:] != (False, None):
+                say('그림, 표, 수식, 절은 하나씩 이름만 적습니다')
+            elif not xref[keys[0]]['text']:
+                say(xref[keys[0]]['why'])
+            else:
+                c.meta['mode'] = 'ref'
+    if cited:
+        env['suffix'] = bib.suffixes(refs, cited)
+    for name, inline in titles.items():  # 제목 안의 참조까지 정해진 뒤에 글로 만든다
+        title = strip_tags(strip_footnote_marks(state.md.renderer.renderInline(inline.children, state.md.options, env))).strip()
+        xref[name]['text'] = f'「{title}」'
+    if cited:
+        rows = ''.join(f'<li id="ref-{html.escape(k)}">{bib.full(refs[k], env["suffix"].get(k, ""))}</li>\n' for k in bib.sort(refs, cited))
+        # 저자가 문서 끝에 「참고문헌」 제목을 적어 두었으면 그 아래에, 없으면 제목을 만들어 넣는다.
+        last = next((out[k + 1].content.strip() for k in range(len(out) - 1, -1, -1) if out[k].type == 'heading_open'), '')
+        title = '' if re.fullmatch(r'참고\s?(문헌|자료)|references|bibliography', MARK.sub('', last), re.I) else '<h2>참고문헌</h2>\n'
+        at = next((k for k, t in enumerate(out) if t.type == 'footnote_block_open'), len(out))
+        out.insert(at, Token('html_block', '', 0, content=f'{title}<ul class="references">\n{rows}</ul>\n', block=True))
 
 
 MD.inline.ruler.before('link', 'xref', _xref_inline)
@@ -342,13 +398,13 @@ RUN_STYLE = '''<style>
 
 
 RUN_OPTIONS = {'python': {'id', 'caption'}, 'js': {'id', 'caption', 'fallback'}, 'static': {'id', 'caption'},
-               'mermaid': {'id', 'caption'}, 'math': {'id'}}
-RUN_NAMES = {'python': 'python run', 'js': 'js run', 'static': 'js static', 'mermaid': 'mermaid', 'math': 'math'}
+               'mermaid': {'id', 'caption'}, 'math': {'id'}, 'csv': {'file', 'id', 'caption'}}
+RUN_NAMES = {'python': 'python run', 'js': 'js run', 'static': 'js static', 'mermaid': 'mermaid', 'math': 'math', 'csv': 'csv table'}
 
 
 def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
     """코드 블록 머리글(python run id=… caption="…")을 (RUN_NAMES의 열쇠, 옵션, 잘못된 점)으로 읽는다. 해당하는 블록이 아니면 첫 값이 None이다."""
-    m = re.fullmatch(r'(python\s+run|js\s+run|js\s+static|mermaid|math)(?:\s+(.*))?', info.strip(), re.I)
+    m = re.fullmatch(r'(python\s+run|js\s+run|js\s+static|csv\s+table|mermaid|math)(?:\s+(.*))?', info.strip(), re.I)
     if not m:
         return None, {}, []
     kind = ' '.join(m.group(1).lower().split())
@@ -363,13 +419,14 @@ def run_info(info: str) -> tuple[str | None, dict[str, str], list[str]]:
             errors.append(f'모르는 옵션 {word}')
         elif key in opts:
             errors.append(f'{key}를 두 번 적었습니다')
-        elif not value or (key != 'caption' and not re.fullmatch(r'[\w-]+', value)):
+        elif not value or (key not in ('caption', 'file') and not re.fullmatch(r'[\w-]+', value)):
             errors.append(f'{key}의 값이 잘못되었습니다: {value!r}')
         else:
             opts[key] = value
     return lang, opts, errors
 
 
+META_MARK = '<!--rs-meta-->'
 JS_RUN_START = '<script>window.rsJsRun && window.rsJsRun();</script>'
 
 
@@ -579,6 +636,36 @@ def last_commits(docs: Path) -> dict[str, tuple[str, str]]:
     return out
 
 
+def head_commit(docs: Path) -> tuple[str, str] | None:
+    """지금 커밋의 (해시, 날짜)."""
+    try:
+        done = subprocess.run(['git', '-C', str(docs), 'log', '-1', '--format=%H %cs'], capture_output=True, text=True, check=True)
+        sha, date = done.stdout.split()
+        return sha, date
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return None
+
+
+def load_bibliography(paths: str | list, docs: Path, warn) -> dict[str, dict]:
+    refs: dict[str, dict] = {}
+    for path in [paths] if isinstance(paths, str) else paths:
+        f = docs / path
+        if not f.is_file():
+            warn(f'configure.yaml: bibliography 파일 {path}가 없습니다')
+            continue
+        entries, errors = bib.parse(f.read_text(encoding='utf-8-sig'))
+        for e in errors + [f'다른 파일에도 있는 인용 키 {k}' for k in entries.keys() & refs.keys()]:
+            warn(f'{path}: {e}')
+        refs = entries | refs
+    return refs
+
+
+def data_files(md: PurePosixPath, source: str) -> set[str]:
+    """js run, js static 코드에 글자로 적힌 상대 경로. 판을 보관할 때 데이터 파일을 함께 담는 데 쓴다."""
+    code = [t.content for t in MD.parse(source) if t.type == 'fence' and run_info(t.info)[0] in ('js', 'static')]
+    return {posixpath.normpath(posixpath.join(md.parent.as_posix(), p)) for c in code for _, p in re.findall(r'([\'"`])([^\'"`\n]+)\1', c)}
+
+
 def site_url(cfg: dict, repo: str) -> str:
     """사이트의 절대 주소. 끝에 /를 붙인다."""
     if cfg['url']:
@@ -630,17 +717,17 @@ def tex_escape(s: str) -> str:
 
 
 def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], base: str, repo: str,
-             commit: tuple[str, str] | None) -> tuple[str, str]:
-    """(인용문, BibTeX). 문서는 계속 바뀌므로 지금 판을 가리키는 GitHub 주소도 넣는다."""
+             commit: tuple[str, str] | None, doi: str = '', version: str = '') -> tuple[str, str]:
+    """(인용문, BibTeX). 문서는 계속 바뀌므로 지금 판을 가리키는 주소도 넣는다. 보관한 판(version)이 없으면 GitHub의 원문이다."""
     url = page_url(md, base)
-    version = f'https://github.com/{repo}/blob/{commit[0]}/{md.as_posix()}' if commit else ''
+    version = version or (f'https://github.com/{repo}/blob/{commit[0]}/{md.as_posix()}' if commit else '')
     parts = [', '.join(a.strip('{}') for a in authors)] if authors else []
     parts.append(f'「{title}」')
     if site_name != title:
         parts.append(f'『{site_name}』')
     if commit:
         parts.append(f'{commit[1]} 수정')
-    text = '. '.join(parts) + f'. {readable_url(url)}' + (f' (인용한 판: {readable_url(version)})' if version else '')
+    text = '. '.join(parts) + (f'. https://doi.org/{doi}' if doi else '') + f'. {readable_url(url)}' + (f' (인용한 판: {readable_url(version)})' if version else '')
 
     # LaTeX에서 한글 주소가 깨지지 않게 BibTeX에는 %로 바꾼 주소를 넣는다.
     quoted = lambda u: urllib.parse.quote(u, safe=':/')
@@ -651,6 +738,8 @@ def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], 
     if commit:
         year, month, _ = commit[1].split('-')
         fields += [('year', '{' + year + '}'), ('month', 'jan feb mar apr may jun jul aug sep oct nov dec'.split()[int(month) - 1])]
+    if doi:
+        fields.append(('doi', '{' + doi + '}'))
     fields.append(('url', '{' + quoted(url) + '}'))
     if version:
         fields.append(('note', r'{Version: \url{' + quoted(version) + '}}'))
@@ -659,17 +748,18 @@ def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], 
     return text, '@misc{' + key + ',\n' + ',\n'.join(f'  {k} = {v}' for k, v in fields) + '\n}'
 
 
-def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str]) -> str:
-    """제목 아래에 놓는 최종 수정일, 변경 이력, 원문 링크, 인용 정보."""
+def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str], info: dict) -> str:
+    """제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보."""
     link = lambda kind, text: (f'<a href="{html.escape(f"https://github.com/{repo}/{kind}/main/{urllib.parse.quote(md.as_posix())}")}" '
                                f'target="_blank" rel="noopener">{text}</a>')
     items = [link('blob', '원문 보기')]
     if commit:
         date = commit[1]
         items = [f'<span>최종 수정 <time datetime="{date}">{date}</time></span>', link('commits', '변경 이력')] + items
+    items += paper.items(info)
     items.append('<button type="button" aria-expanded="false" aria-controls="cite" data-cite>인용</button>')
     copy = '<button type="button" data-copy>복사</button>'
-    return (f'<div class="page-meta">{"".join(items)}</div>\n'
+    return (paper.byline(info) + f'<div class="page-meta">{"".join(items)}</div>\n'
             f'<div class="cite" id="cite" hidden>'
             f'<div><strong>인용문</strong>{copy}<p>{html.escape(cite[0])}</p></div>'
             f'<div><strong>BibTeX</strong>{copy}<pre>{html.escape(cite[1])}</pre></div></div>\n')
@@ -891,6 +981,7 @@ def main() -> int:
     ap.add_argument('--repo', required=True, help='owner/name')
     ap.add_argument('--endpoint', default='', help='제안 접수처 주소. 비우면 제안하기 버튼을 넣지 않는다')
     ap.add_argument('--out', default='_build/site', type=Path)
+    ap.add_argument('--archive', type=Path, help='지난 판을 모아 둔 폴더. 적으면 바뀐 문서의 판을 더하고 사이트의 v/에 넣는다')
     a = ap.parse_args()
 
     global HOME
@@ -904,7 +995,8 @@ def main() -> int:
     md_list, other = collect(docs)
     md_set, files = set(md_list), set(other)
     dirs = {p for f in md_list + other for p in f.parents} - {PurePosixPath('.')}
-    sources = {p: (docs / p).read_text(encoding='utf-8') for p in md_list}
+    front = {p: paper.front_matter((docs / p).read_text(encoding='utf-8')) for p in md_list}
+    sources = {p: text for p, (_, text) in front.items()}
     titles = {p: h1(sources[p]) or p.stem for p in md_list}
     if cfg['home']:
         HOME = PurePosixPath(cfg['home'])
@@ -941,12 +1033,22 @@ def main() -> int:
 
     commits = last_commits(docs)
     base_url = site_url(cfg, a.repo)
-    authors = [cfg['authors']] if isinstance(cfg['authors'], str) else [str(n) for n in cfg['authors']]
-    search = []
+    refs = load_bibliography(cfg['bibliography'], docs, warnings.append)
+    vault = None
+    if a.archive:
+        head = head_commit(docs)
+        if any(p.parts[0] == 'v' for p in md_list + other):
+            warnings.append('지난 판을 보관하려면 맨 위에 v 폴더가 없어야 합니다(보관한 판의 주소로 씁니다)')
+        elif not head:
+            warnings.append('지난 판을 보관하려면 git 저장소여야 합니다')
+        else:
+            vault = archive.Archive(a.archive.resolve(), out, head, base_url, {f.as_posix() for f in other})
+    search, pages = [], []
     for md in md_list:
         page = out_dir(md)
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
         env = {'xref': {}, 'number_sections': cfg['number_sections'], 'warn': warnings.append,
+               'bib': refs, 'docs': docs, 'files': files,
                'base': './' if base == '.' else base + '/', 'page': page.as_posix(), 'md': md, 'snaps': snaps,
                **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
         for mark in missing_footnotes(sources[md]):
@@ -960,8 +1062,9 @@ def main() -> int:
         # 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
         commit = commits.get(unicodedata.normalize('NFC', md.as_posix()))
         plain_title = strip_tags(MD.renderInline(titles[md])).strip()
-        cite = citation(md, plain_title, site_name, authors, base_url, a.repo, commit)
-        meta = page_meta(md, a.repo, commit, cite)
+        info = paper.read(cfg, front[md][0], md.as_posix() if front[md][0] else 'configure.yaml', warnings.append)
+        pages.append({'md': md, 'page': page.as_posix(), 'title': plain_title, 'commit': commit, 'info': info,
+                      'extra': data_files(md, sources[md])})
         cut = body.index('</h1>') + len('</h1>\n') if body.startswith('<h1') else 0
         root = '../' * (0 if str(page) == '.' else len(page.parts)) or './'
         dest = out / page / 'index.html'
@@ -969,12 +1072,13 @@ def main() -> int:
         dest.write_text(template.substitute(
             title=html.escape(titles[md]),
             site_name=html.escape(site_name),
-            link_preview=link_preview(plain_title, site_name, description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static')} | {'xref': {}}),
-                                      urllib.parse.quote(page_url(md, base_url), safe=':/')),
+            link_preview=link_preview(plain_title, site_name, description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib')} | {'xref': {}}),
+                                      urllib.parse.quote(page_url(md, base_url), safe=':/'))
+            + paper.head(info, plain_title, urllib.parse.quote(page_url(md, base_url), safe=':/'), commit[1] if commit else None),
             root=root,
             nav=nav_html(tree, md),
             toc=toc_html(toc),
-            content=body[:cut] + meta + body[cut:],
+            content=body[:cut] + META_MARK + body[cut:],
             repo=html.escape(a.repo),
             endpoint=html.escape(a.endpoint.rstrip('/')),
             doc_path=html.escape(md.as_posix()),
@@ -991,10 +1095,27 @@ def main() -> int:
         search.append({
             'u': '' if str(page) == '.' else page.as_posix() + '/',
             't': titles[md],
-            'x': re.sub(r'\s+', ' ', strip_tags(strip_footnote_marks(body).replace('aria-hidden="true">#</a>', '></a>'))).strip(),
+            'x': re.sub(r'\s+', ' ', strip_tags(strip_footnote_marks(re.sub(r'<table class="csv-data">.*?</table>', '', body, flags=re.S)).replace('aria-hidden="true">#</a>', '></a>'))).strip(),
         })
 
     fill_snaps(out, a.repo, snaps, search, warnings.append, notices.append)
+    # 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.
+    for p in pages:
+        dest = out / p['page'] / 'index.html'
+        text = dest.read_text(encoding='utf-8')
+        version, new = '', False
+        if vault:
+            article = text[text.index('<article'):text.rindex('</article>')]
+            version, new = vault.version(p['page'], article, p['extra'])
+        names = [x['name'] for x in p['info']['authors']]
+        cite = citation(p['md'], p['title'], site_name, names, base_url, a.repo, p['commit'], p['info']['doi'],
+                        vault.url(p['page'], version) if vault else '')
+        text = text.replace(META_MARK, page_meta(p['md'], a.repo, p['commit'], cite, p['info']), 1)
+        dest.write_text(text, encoding='utf-8')
+        if new:
+            vault.save(p['page'], version, text, p['extra'])
+    if vault and (size := vault.publish()) > 700_000_000:
+        notices.append(f'보관한 판이 {size // 1_000_000}MB입니다. GitHub Pages 사이트는 1GB까지입니다')
     (out / 'assets' / 'search.json').write_text(json.dumps(search, ensure_ascii=False), encoding='utf-8')
     (out / '.nojekyll').write_text('')
     for w in notices:

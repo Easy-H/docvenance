@@ -162,7 +162,8 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
     except Exception:
         pass  # 끝나지 않은 블록만 아래에서 오류로 적는다
     tab.evaluate(SETTLE)
-    for n in numbers:
+    # 이름에는 페이지 안의 순서를 쓴다. 다른 문서가 바뀌어도 이 페이지의 결과가 달라지지 않는다.
+    for at, n in enumerate(numbers, 1):
         error = tab.evaluate(STATE, n)
         if error:
             result[n].setdefault('error', f'{TIMEOUT}초 안에 끝나지 않았습니다' if error == 'timeout' else error)
@@ -176,7 +177,7 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
                 continue
             png = el.screenshot(animations='disabled', timeout=10000, style='.topbar, .fab { display: none !important; }')
             folder.mkdir(parents=True, exist_ok=True)
-            name = f'js{n}-{k + 1}-{theme}.png'
+            name = f'js{at}-{k + 1}-{theme}.png'
             (folder / name).write_bytes(png)
             shots.append(f'_run/{name}?v={hashlib.sha256(png).hexdigest()[:10]}')
-        result[n][theme] = tab.evaluate(EXTRACT, [n, f's{n}{theme[0]}-', shots])
+        result[n][theme] = tab.evaluate(EXTRACT, [n, f's{at}{theme[0]}-', shots])

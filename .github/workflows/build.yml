@@ -26,10 +26,16 @@ on:
         description: 빌더의 브랜치나 태그
         type: string
         default: main
+      archive_versions:
+        description: 인용한 시점의 페이지를 site-archive 브랜치와 사이트의 v/에 보관한다. 호출하는 워크플로에 contents write 권한이 필요하다
+        type: boolean
+        default: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read  # 문서의 코드를 실행하는 작업에는 저장소 쓰기 권한을 주지 않는다
     steps:
       - name: 연구 저장소 가져오기
         uses: actions/checkout@v4
@@ -64,6 +70,13 @@ jobs:
             pip install 'playwright>=1.49,<2'
             command -v google-chrome > /dev/null || playwright install --with-deps chromium
           fi
+      - name: 지난 판 가져오기
+        if: inputs.archive_versions
+        run: |
+          mkdir archive
+          if git -C docs rev-parse -q --verify refs/remotes/origin/site-archive > /dev/null; then
+            git -C docs archive refs/remotes/origin/site-archive | tar -x -C archive
+          fi
       - name: 사이트 만들기
         run: >
           python builder/site/build.py
@@ -71,12 +84,51 @@ jobs:
           --repo "${{ github.repository }}"
           --endpoint "${{ inputs.feedback_endpoint }}"
           --out _site
+          ${{ inputs.archive_versions && '--archive archive' || '' }}
+      - name: 지난 판 묶기
+        if: inputs.archive_versions
+        run: tar -cf site-archive.tar -C archive .
+      - uses: actions/upload-artifact@v4
+        if: inputs.archive_versions
+        with:
+          name: site-archive
+          path: site-archive.tar
+          retention-days: 1
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
-  deploy:
+  # 인용한 주소가 사라지지 않게, 배포하기 전에 판을 브랜치에 저장한다. 문서의 코드는 이 작업에서 실행하지 않는다.
+  archive:
+    if: inputs.archive_versions
     needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-archive
+      - name: site-archive 브랜치에 저장
+        run: |
+          cd repo
+          if git rev-parse -q --verify refs/remotes/origin/site-archive > /dev/null; then
+            git switch -q -C site-archive refs/remotes/origin/site-archive
+          else
+            git switch -q --orphan site-archive
+          fi
+          tar -xf ../site-archive.tar
+          git add -A
+          if git diff --cached --quiet; then echo "새 판이 없습니다"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "판 보관: ${GITHUB_SHA::10}"
+          git push -q origin site-archive
+
+  deploy:
+    needs: [build, archive]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.archive.result == 'success' || needs.archive.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

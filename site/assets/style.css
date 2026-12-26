@@ -153,6 +153,24 @@ a:hover { text-decoration: underline; }
 .eq-n, .sec-n { font-variant-numeric: tabular-nums; }
 .sec-n { margin-right: .25em; }
 .xref { white-space: nowrap; }
+/* csv table */
+.csv-table { margin: 1.25rem 0; }
+.csv-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0; color: var(--fg-soft); font-size: .85rem; }
+.csv-tools input { flex: 0 1 16rem; min-width: 0; padding: .35rem .6rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--bg-soft); color: var(--fg); font: inherit; }
+.csv-tools a { margin-left: auto; }
+.csv-scroll { max-height: 32rem; overflow: auto; }
+.markdown .csv-data { display: table; margin: 0; max-width: none; overflow: visible; }
+.csv-data th { position: sticky; top: 0; z-index: 1; }
+/* 저자, 참고문헌, 보관한 판 */
+.byline { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin: -.25rem 0 .75rem; }
+.byline .affiliation { color: var(--fg-soft); font-size: .9em; }
+.byline a { font-size: .75em; }
+.markdown h1:has(+ .byline) { margin-bottom: .75rem; }
+.byline + .page-meta { margin-top: 0; }
+.markdown .references { padding-left: 1.5rem; list-style: none; }
+.references li { text-indent: -1.5rem; }
+.preview .references li, .preview { text-indent: 0; }
+.old-version { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
 /* 각주 번호와 참조에 올리면 그 자리에서 보이는 미리보기(site.js) */
 .preview { position: absolute; z-index: 30; width: max-content; max-width: min(36rem, calc(100vw - 2rem)); max-height: min(24rem, 60vh); overflow: auto; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .18); font-size: .9rem; line-height: 1.6; animation: none; }
 .preview > :first-child, .preview > :first-child > :first-child { margin-top: 0; }
@@ -318,7 +336,7 @@ html { scroll-behavior: smooth; }
   :root:root:root { --bg: #fff; --bg-soft: #f6f7f9; --fg: #000; --fg-soft: #444; --line: #bbb; --accent: #000; --accent-soft: transparent; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
-  .topbar, .sidebar, .toc, .fab, .fb, .preview, .page-meta a, .page-meta button, .cite [data-copy], .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .preview, .csv-tools input, .csv-tools a, .page-meta a, .page-meta button, .cite [data-copy], .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }
@@ -344,6 +362,8 @@ html { scroll-behavior: smooth; }
      js run 결과는 site.js가 무채색만 밝게 바꾼다. 바꿀 수 없는 캔버스(print-as-is)는 어두운 바탕째 찍는다 */
   .run-fig.run-light { display: block !important; }
   .run-fig.run-dark { display: none !important; }
+  .csv-scroll { max-height: none; overflow: visible; }
+  .csv-data th { position: static; }
   .js-snap.run-light { display: block !important; }
   .js-snap.run-dark { display: none !important; }
   /* 저자가 fallback으로 정한 그림은 js run 결과 대신 찍는다. 빌드가 만든 대기 그림(run-auto)은 결과가 없을 때만 찍힌다 */

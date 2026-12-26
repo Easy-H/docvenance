@@ -37,7 +37,7 @@ def style(theme: str) -> dict:
     t = THEMES[theme]
     return {
         'font.family': 'sans-serif', 'font.sans-serif': FONTS, 'font.size': 10, 'axes.unicode_minus': False,
-        'svg.fonttype': 'none',
+        'svg.fonttype': 'none', 'svg.hashsalt': 'research-site-kit',  # 같은 코드면 파일도 같게(판 비교에 쓴다)
         'text.color': t['fg'], 'axes.labelcolor': t['fg'], 'axes.titlecolor': t['fg'],
         'xtick.color': t['soft'], 'ytick.color': t['soft'], 'axes.edgecolor': t['soft'],
         'axes.grid': True, 'grid.color': t['grid'], 'grid.linewidth': 0.8, 'axes.axisbelow': True,
@@ -108,7 +108,7 @@ def main() -> None:
             fig = plt.figure(num) if not hasattr(num, 'savefig') else num
             state['n'] += 1
             name = f'{job["prefix"]}{state["n"]}-{job["theme"]}.svg'
-            fig.savefig(os.path.join(job['out'], name), format='svg')
+            fig.savefig(os.path.join(job['out'], name), format='svg', metadata={'Date': None})
             current.append({'type': 'img', 'file': name, 'n': state['n']})
             plt.close(fig)
 

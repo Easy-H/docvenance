@@ -288,11 +288,35 @@ window.rsJsRun = (function () {
     if (body.classList.contains('nav-open') && !e.target.closest('.sidebar')) body.classList.remove('nav-open');
   });
 
+  // ------------------------------------------------------------ CSV 표 필터
+  // 빈칸으로 나눈 낱말이 모두 든 행만 보인다. 정렬은 본문 표와 같은 코드가 한다.
+  document.querySelectorAll('.csv-table').forEach(function (box) {
+    var tools = $('.csv-tools', box), table = $('.csv-data', box);
+    if (!tools || !table) return;
+    var rows = Array.prototype.slice.call(table.tBodies[0].rows);
+    var texts = rows.map(function (r) { return Array.prototype.map.call(r.cells, function (c) { return c.textContent; }).join('\n').toLowerCase(); });
+    var input = document.createElement('input');
+    input.type = 'search'; input.placeholder = '표에서 찾기'; input.setAttribute('aria-label', '표에서 찾기');
+    var count = document.createElement('span');
+    count.setAttribute('role', 'status');
+    var apply = function () {
+      var words = input.value.toLowerCase().split(/\s+/).filter(Boolean), n = 0;
+      rows.forEach(function (r, i) {
+        r.hidden = !words.every(function (w) { return texts[i].indexOf(w) >= 0; });
+        if (!r.hidden) n++;
+      });
+      count.textContent = (words.length ? n.toLocaleString() + ' / ' : '') + rows.length.toLocaleString() + '행';
+    };
+    input.addEventListener('input', apply);
+    tools.prepend(input, count);
+    apply();
+  });
+
   // ------------------------------------------------------------ 미리보기
   // 각주 번호나 [@이름] 참조에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
   // 터치 화면에서는 한 번 누르면 미리보기, 미리보기의 「본문에서 보기」나 한 번 더 누르면 그 자리로 간다.
   (function () {
-    var LINKS = '.markdown .footnote-ref a, .markdown a.xref';
+    var LINKS = '.markdown .footnote-ref a, .markdown a.xref, .markdown a.ref-cite';
     var pop = null, owner = null, timer = 0, touch = false;
 
     function copyOf(el) {
