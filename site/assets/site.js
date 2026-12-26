@@ -39,6 +39,51 @@ window.rsRenderMath = function () {
     if (body.classList.contains('nav-open') && !e.target.closest('.sidebar')) body.classList.remove('nav-open');
   });
 
+  // ------------------------------------------------------------ 표 정렬
+  // 본문 표의 머리글을 누르면 오름차순 → 내림차순 → 원래 순서로 바뀐다.
+  // 열의 값이 모두 숫자로 시작하면(예: 0.193, −0.267, 9.65(안현민), 17\~30) 숫자로, 아니면 한국어 순서로 정렬한다.
+  var NUM = /^[+\-−]?\d[\d,]*(\.\d+)?/;
+  var cellNumber = function (text) {
+    var m = text.trim().match(NUM);
+    return m ? parseFloat(m[0].replace('−', '-').replace(/,/g, '')) : null;
+  };
+  document.querySelectorAll('.markdown table').forEach(function (table) {
+    var tbody = table.tBodies[0];
+    var heads = table.tHead ? table.tHead.rows[0].cells : [];
+    if (!tbody || tbody.rows.length < 2 || !heads.length) return;
+    var original = Array.prototype.slice.call(tbody.rows);
+    var state = { col: -1, dir: 0 };
+    Array.prototype.forEach.call(heads, function (th, col) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sort-button';
+      while (th.firstChild) button.appendChild(th.firstChild);
+      th.appendChild(button);
+      th.setAttribute('aria-sort', 'none');
+      button.addEventListener('click', function () {
+        state.dir = state.col === col ? (state.dir + 1) % 3 : 1;
+        state.col = col;
+        Array.prototype.forEach.call(heads, function (h, i) {
+          h.setAttribute('aria-sort', i === col && state.dir ? (state.dir === 1 ? 'ascending' : 'descending') : 'none');
+        });
+        var rows = original.slice();
+        if (state.dir) {
+          var text = function (row) { return row.cells[col] ? row.cells[col].textContent.trim() : ''; };
+          var numeric = rows.every(function (row) { return text(row) === '' || cellNumber(text(row)) !== null; });
+          var sign = state.dir === 1 ? 1 : -1;
+          rows.sort(function (a, b) {
+            var x = text(a), y = text(b);
+            // 빈 칸은 방향과 관계없이 맨 뒤에 둔다.
+            if (x === '' || y === '') return (x === '') - (y === '');
+            var d = numeric ? cellNumber(x) - cellNumber(y) : x.localeCompare(y, 'ko', { numeric: true });
+            return d * sign || original.indexOf(a) - original.indexOf(b);
+          });
+        }
+        rows.forEach(function (row) { tbody.appendChild(row); });
+      });
+    });
+  });
+
   // ------------------------------------------------------------ 오른쪽 목차: 지금 읽는 절 표시
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
   if (tocLinks.length && 'IntersectionObserver' in window) {

@@ -127,6 +127,16 @@ a:hover { text-decoration: underline; }
 .markdown th, .markdown td { padding: .5rem .75rem; border: 1px solid var(--line); vertical-align: top; }
 .markdown th { background: var(--bg-soft); text-align: left; white-space: nowrap; }
 .markdown tr:nth-child(2n) td { background: color-mix(in srgb, var(--bg-soft) 50%, transparent); }
+/* 표 정렬: 머리글 전체가 버튼이다. 화살표는 정렬한 열에만 진하게 보인다. */
+.markdown th:has(.sort-button) { padding: 0; }
+.sort-button { display: flex; align-items: center; gap: .35rem; width: 100%; padding: .5rem .75rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: inherit; cursor: pointer; }
+.sort-button::after { content: "↕"; font-size: .8em; opacity: .3; transition: opacity var(--fast); }
+.sort-button:hover::after, .sort-button:focus-visible::after { opacity: .7; }
+.sort-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+th[aria-sort="ascending"] .sort-button::after { content: "▲"; opacity: 1; color: var(--accent); }
+th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; color: var(--accent); }
+.markdown th[style*="center"] .sort-button { justify-content: center; }
+.markdown th[style*="right"] .sort-button { justify-content: flex-end; }
 
 /* ---------------------------------------------------------------- 제안하기 */
 .fab { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
