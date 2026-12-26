@@ -7,6 +7,7 @@
 site/                        사이트 빌더(build.py와 기능별 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 docs/                        기능별 문서
+tests/                       빌더 테스트
 ```
 
 처음이라면 [연구 저장소에 사이트 붙이기](docs/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
@@ -58,4 +59,4 @@ docs/                        기능별 문서
 | [접수처 붙이기 ↗](https://github.com/apps/research-site-relay) | GitHub 앱 페이지로 이동한다. 「Install」을 눌러 제안을 받을 저장소를 고른다. 나머지 두 단계는 [제안하기](docs/feedback.md#접수처-붙이기)에 있다 |
 | [접수처 직접 만들기](docs/relay-setup.md) | 자기 GitHub App과 Cloudflare Worker로 운영할 때만 |
 | [포크해서 쓰기](docs/fork.md) | 빌더와 접수처를 자기 것으로 쓰기 |
-| [로컬 확인과 빌더 구조](docs/development.md) | 로컬에서 빌드하기, 빌더와 디자인 파일 |
+| [로컬 확인과 빌더 구조](docs/development.md) | 로컬에서 빌드하기, 테스트, 빌더와 디자인 파일 |

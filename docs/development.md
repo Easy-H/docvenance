@@ -16,6 +16,19 @@ npm install
 npm run dev   # http://localhost:8787
 ```
 
+## 테스트
+
+```sh
+pip install -r tests/requirements.txt   # Chrome도 필요하다
+python3 -m pytest tests                 # 30초쯤 걸린다
+python3 -m pytest tests -k search       # 이름에 search가 든 것만
+```
+
+- `tests/_docs/`의 예제 문서로 사이트를 한 번 만들어 두고 검사한다. `test_build.py`는 만든 파일을, `test_browser.py`는 Chrome에서 화면 동작을 본다. 기능을 더하면 예제 문서와 테스트도 더한다.
+- `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. 이때 연구 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.
+- 바깥 주소는 막고 돌리지만, KaTeX와 Mermaid를 불러오는 테스트 하나는 인터넷을 쓴다. 이것만 실패하면 CDN이 잠시 멈춘 것일 수 있다.
+- 연구 저장소는 `main`의 빌더를 바로 쓴다. 테스트가 실패해도 이미 push한 것은 되돌려지지 않으므로, 큰 변경은 PR로 확인한 뒤 합친다.
+
 ## 빌더 구조
 
 사이트 생성기(MkDocs 등)를 쓰지 않고 `site/build.py`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it-py`, 수식 문법용 `mdit-py-plugins`, 설정 파일용 `pyyaml`이다(`site/requirements.txt`).

@@ -1,0 +1,6 @@
+title: 시험 연구
+authors: [홍길동]
+bibliography: refs.bib
+time_machine: true
+nav:
+  hide: [숨김.md]
