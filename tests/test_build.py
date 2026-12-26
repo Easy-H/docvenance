@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import subprocess
 import sys
 from datetime import datetime
 from urllib.parse import unquote
@@ -375,6 +376,22 @@ def test_errors_are_annotated_on_github(make):
     r = make({'README.md': '# 가\n\n[끊김](%EA%B0%80.md)\n'}, env={'GITHUB_ACTIONS': 'true'})
     assert r.code == 1
     assert [line for line in r.stdout.splitlines() if line.startswith('::error::README.md') and '%25EA' in line]
+
+
+# ---------------------------------------------------------------- 워크플로
+
+@pytest.mark.parametrize('text, needed', [
+    ('```js run id=a', True), ('```js static', True), ('```geojson', True), ('[지도](../data/a.geojson)', True), ('[그래프](charts/a.vl.json){#a}', True),
+    ('[페이지](charts/a.html)', True), ('[페이지](<charts/가 나.html>)', True), ('[페이지]: charts/a.html', True),
+    ('[값](a.json)', False), ('[표](a.csv)', False), ('[밖](https://example.com/a.html)', False), ('```python run', False), ('a.html 파일', False)])
+def test_workflow_installs_chrome_driver_when_needed(tmp_path, text, needed):
+    # 빠지면 빌드는 성공하지만 인쇄용 정적 그림이 없다.
+    flow = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')
+    line = next(x for x in flow.splitlines() if 'if grep' in x and 'geojson' in x)
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/a.md').write_text(f'# 가\n\n{text}\n', encoding='utf-8')
+    done = subprocess.run(['bash', '-c', f'{line}\n exit 0\nfi\nexit 1'], cwd=tmp_path)
+    assert (done.returncode == 0) == needed
 
 
 # ---------------------------------------------------------------- 화면 코드
