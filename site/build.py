@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import urllib.parse
 from pathlib import Path, PurePosixPath
 from string import Template
@@ -235,6 +236,39 @@ def collect(docs: Path) -> tuple[list[PurePosixPath], list[PurePosixPath]]:
         if visible(rel):
             (md if rel.suffix == '.md' else other).append(rel)
     return md, other
+
+
+def last_commits(docs: Path) -> dict[str, tuple[str, str]]:
+    """파일마다 마지막으로 바뀐 커밋: {경로: (커밋 해시, 날짜)}. git 기록이 없거나 일부만 받았으면 비어 있다."""
+    def git(*args: str) -> str:
+        return subprocess.run(['git', '-C', str(docs), '-c', 'core.quotepath=off', *args],
+                              capture_output=True, text=True, encoding='utf-8', check=True).stdout
+
+    try:
+        # 일부만 받은 기록(shallow)에서는 모든 파일이 마지막 커밋에 바뀐 것처럼 나오므로 쓰지 않는다.
+        if git('rev-parse', '--is-shallow-repository').strip() != 'false':
+            return {}
+        log = git('log', '--relative', '--name-only', '--format=%x01%H %cs')
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    out: dict[str, tuple[str, str]] = {}
+    for commit in log.split('\x01')[1:]:
+        head, *names = commit.splitlines()
+        sha, date = head.split()
+        for name in filter(None, names):
+            out.setdefault(unicodedata.normalize('NFC', name), (sha, date))
+    return out
+
+
+def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None) -> str:
+    """제목 아래에 놓는 최종 수정일, 변경 이력, 원문 링크."""
+    link = lambda kind, text: (f'<a href="{html.escape(f"https://github.com/{repo}/{kind}/main/{urllib.parse.quote(md.as_posix())}")}" '
+                               f'target="_blank" rel="noopener">{text}</a>')
+    items = [link('blob', '원문 보기')]
+    if commit:
+        date = commit[1]
+        items = [f'<span>최종 수정 <time datetime="{date}">{date}</time></span>', link('commits', '변경 이력')] + items
+    return f'<div class="page-meta">{"".join(items)}</div>\n'
 
 
 def out_dir(md: PurePosixPath) -> PurePosixPath:
@@ -492,6 +526,7 @@ def main() -> int:
         (out / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(docs / f, out / f)
 
+    commits = last_commits(docs)
     search = []
     for md in md_list:
         page = out_dir(md)
@@ -503,6 +538,9 @@ def main() -> int:
         body, toc = add_heading_ids(MD.render(sources[md], env))
         body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
         body = body.replace('data-run-img="', 'src="')
+        # 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
+        meta = page_meta(md, a.repo, commits.get(unicodedata.normalize('NFC', md.as_posix())))
+        cut = body.index('</h1>') + len('</h1>\n') if body.startswith('<h1') else 0
         root = '../' * (0 if str(page) == '.' else len(page.parts)) or './'
         dest = out / page / 'index.html'
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -512,11 +550,10 @@ def main() -> int:
             root=root,
             nav=nav_html(tree, md),
             toc=toc_html(toc),
-            content=body,
+            content=body[:cut] + meta + body[cut:],
             repo=html.escape(a.repo),
             endpoint=html.escape(a.endpoint.rstrip('/')),
             doc_path=html.escape(md.as_posix()),
-            source_url=html.escape(f'https://github.com/{a.repo}/blob/main/{urllib.parse.quote(md.as_posix())}'),
             repo_url=html.escape(f'https://github.com/{a.repo}'),
             ver=ver,
             theme_style=theme_style(theme),

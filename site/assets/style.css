@@ -103,8 +103,10 @@ a:hover { text-decoration: underline; }
 .toc-title { margin: 0 0 .5rem; font-weight: 600; color: var(--fg); }
 
 /* ---------------------------------------------------------------- 본문 */
-.page-actions { float: right; margin-top: .6rem; font-size: .8rem; }
-.page-actions a { color: var(--fg-soft); }
+/* 제목 아래 한 줄: 최종 수정일, 변경 이력, 원문 보기 */
+.markdown .page-meta { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin: -.4rem 0 1.5rem; color: var(--fg-soft); font-size: .8rem; }
+.page-meta a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .25em; }
+.page-meta a:hover { color: var(--accent); }
 .markdown h1, .markdown h2, .markdown h3, .markdown h4 { line-height: 1.35; margin: 2rem 0 .75rem; }
 .markdown h1 { margin-top: 0; font-size: 1.9rem; }
 .markdown h2 { padding-bottom: .3rem; border-bottom: 1px solid var(--line); font-size: 1.45rem; }
