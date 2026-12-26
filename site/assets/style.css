@@ -57,7 +57,7 @@ a:hover { text-decoration: underline; }
 [data-theme-toggle]:hover svg { transform: rotate(-20deg); }
 .search input { transition: border-color var(--fast), box-shadow var(--fast), background-color var(--mid); }
 .search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.nav-toggle { display: none; }
+.nav-toggle, .search-toggle, .search-close { display: none; }
 .search { position: relative; margin-left: auto; width: min(20rem, 40vw); }
 .search input { width: 100%; height: 2rem; padding: 0 .75rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--bg-soft); color: var(--fg); font: inherit; font-size: .9rem; }
 .search-results { position: absolute; right: 0; top: 2.4rem; width: min(28rem, 90vw); max-height: 70vh; overflow: auto; margin: 0; padding: .25rem; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
@@ -223,17 +223,24 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
 }
 @media (max-width: 860px) {
   .layout { display: block; }
-  .nav-toggle { display: inline-flex; }
+  .nav-toggle, .search-toggle, .search-close { display: inline-flex; }
   .sidebar { position: fixed; inset: var(--topbar-height) auto 0 0; width: min(20rem, 85vw); z-index: 15; max-height: none; background: var(--bg); border-right: 1px solid var(--line); box-shadow: 8px 0 24px rgba(0,0,0,.15); transform: translateX(-105%); visibility: hidden; transition: transform var(--mid) var(--ease), visibility 0s linear var(--mid); }
   body.nav-open .sidebar { transform: none; visibility: visible; transition: transform var(--mid) var(--ease), visibility 0s; }
   .content { padding: 1.25rem 1rem; }
-  .search { width: 9rem; }
+  /* 검색창은 접어 두었다가 검색 버튼을 누르면 상단 전체를 덮는다 */
+  .search-toggle { margin-left: auto; }
+  .search { display: none; position: absolute; inset: 0; width: auto; margin: 0; align-items: center; gap: .5rem; padding: 0 1rem; background: var(--bg); }
+  .topbar.search-open .search { display: flex; animation: fade var(--fast) var(--ease); }
+  .topbar.search-open > :not(.search) { visibility: hidden; }
+  /* 16px보다 작으면 iOS가 입력할 때 화면을 확대한다 */
+  .search input { flex: 1; min-width: 0; height: 2.25rem; font-size: 16px; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .search-results { left: 1rem; right: 1rem; top: calc(100% + .35rem); width: auto; }
   .fab { right: 1rem; bottom: 1rem; gap: .5rem; }
   .fab-btn, .fb-open { width: 2.9rem; height: 2.9rem; }
 }
 @media (max-width: 600px) {
   .gh-link { display: none; }
-  .search { width: 7rem; }
   .site-name { font-size: .9rem; }
 }
 

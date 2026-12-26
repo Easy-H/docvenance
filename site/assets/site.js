@@ -122,6 +122,24 @@ window.rsRenderMermaid = function () {
   var input = $('[data-search]');
   var results = $('[data-search-results]');
   var index = null;
+  var topbar = $('.topbar');
+  var searchOpen = $('[data-search-open]'); // 좁은 화면에서만 보인다
+
+  function openSearch() {
+    topbar.classList.add('search-open');
+    searchOpen.setAttribute('aria-expanded', 'true');
+    input.focus();
+  }
+  function closeSearch(refocus) {
+    if (!topbar.classList.contains('search-open')) return;
+    topbar.classList.remove('search-open');
+    searchOpen.setAttribute('aria-expanded', 'false');
+    input.value = '';
+    show([], '');
+    if (refocus) searchOpen.focus();
+  }
+  searchOpen.addEventListener('click', openSearch);
+  $('[data-search-close]').addEventListener('click', function () { closeSearch(true); });
 
   function loadIndex() {
     if (index) return Promise.resolve(index);
@@ -168,15 +186,18 @@ window.rsRenderMermaid = function () {
     });
   });
   input.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { input.value = ''; show([], ''); }
+    if (e.key === 'Escape') { input.value = ''; show([], ''); closeSearch(true); }
     if (e.key === 'Enter') { var a = $('a', results); if (a) location.href = a.href; }
   });
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('.search')) results.hidden = true;
+    if (e.target.closest('.search, [data-search-open]')) return;
+    results.hidden = true;
+    closeSearch(false);
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
-      e.preventDefault(); input.focus();
+      e.preventDefault();
+      if (searchOpen.offsetParent) openSearch(); else input.focus();
     }
   });
 
