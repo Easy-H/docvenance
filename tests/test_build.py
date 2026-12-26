@@ -73,6 +73,48 @@ def test_graph_and_page_are_opened(site):
     assert all((kept / f).exists() for f in ('charts/값.vl.json', 'charts/기준.html', 'data/표.csv'))
 
 
+def test_scores_molecules_and_vega_are_opened(site):
+    page = site.page('형식')
+    for name, kind, label, link in (('짧은-가락', 'score', '그림 1', '악보 파일'), ('짧은-노래', 'score', '그림 2', '악보 파일'),
+                                    ('약의-구조', 'mol', '그림 3', '구조식 파일(SMILES)'), ('원-그래프', 'graph', '그래프 1', '그래프 파일(Vega)')):
+        figure = section(page, f'<figure class="fig" id="{name}">', '</figure>')
+        assert f'data-preview="{kind}"' in figure and f'{label}:</strong>' in figure and f'{link} 내려받기' in figure
+        assert figure.count('class="js-snap') == 2 and figure.count('<svg') >= 2
+    assert '아스피린' in page and page.count('data-preview="score">악보 파일</a>') == 1
+    kept = next((site.out / 'v').glob('*/형식')).parent
+    assert all((kept / f).exists() for f in ('files/가락.abc', 'files/노래.musicxml', 'files/약.smi', 'charts/원.vg.json', 'data/표.csv'))
+
+
+def test_stills_are_the_same_every_time(site, tmp_path):
+    # 다르면 본문이 그대로여도 배포할 때마다 새 판이 생긴다.
+    docs = tmp_path / 'docs'
+    shutil.copytree(site.docs, docs, ignore=lambda d, names: [n for n in names if n in ('.git', '기능.md', 'README.md', '숨김.md', '긴 글.md', 'cases')])
+    (docs / 'configure.yaml').write_text('title: 시험\n', encoding='utf-8')
+    pages = []
+    for name in 'ab':
+        code, _, stderr = build(docs, tmp_path / name)
+        assert code == 0, stderr
+        pages.append((tmp_path / name / '형식/index.html').read_text(encoding='utf-8'))
+    assert pages[0] == pages[1]
+
+
+def test_broken_scores_and_molecules(make):
+    r = make({'README.md': '# 가\n\n' + ''.join(f'[{f}]({f})\n\n' for f in ('a.abc', 'b.musicxml', 'c.mxl', 'd.smi', 'e.vg.json', 'f.abc', 'g.smi')),
+              'a.abc': '글', 'b.musicxml': '<svg/>', 'c.mxl': 'x', 'd.smi': '가나다', 'e.vg.json': '{"mark": "bar"}',
+              'f.abc': 'X:1\nK:C\n[[ C|\n', 'g.smi': 'CC((('})
+    said = r.stdout + r.stderr
+    assert r.code == 0, r.stderr
+    for f in ('a.abc', 'b.musicxml', 'c.mxl', 'd.smi', 'e.vg.json'):
+        assert f'{f}을(를) 펼치지 못해' in said
+    assert '악보(13행)에서 오류가 났습니다' in said and '구조식(15행)의 대기 그림을 만들지 못했습니다: CC(((' in said
+
+
+def test_mhchem_matches_katex():
+    # 화학식 확장은 site.js가 불러온다. KaTeX의 버전만 올리면 어긋난다.
+    version = re.search(r'npm/(katex@[\d.]+)/dist', (ROOT / 'site/build.py').read_text(encoding='utf-8'))[1]
+    assert f'{version}/dist/contrib/mhchem.min.js' in (ROOT / 'site/assets/site.js').read_text(encoding='utf-8')
+
+
 def test_broken_graphs_and_pages(make):
     r = make({'README.md': '# 가\n\n[아님](a.vl.json)\n\n[오류](b.html)\n\n[보통](c.json)\n', 'a.vl.json': '{"a": 1}', 'c.json': '{"mark": "bar"}',
               'b.html': '<p>글</p><script>없는함수()</script>'})
@@ -279,7 +321,7 @@ def locations(out):
 def test_sitemap(site):
     found = locations(site.out)
     paths = {unquote(u.removeprefix(SITE)) for u in found}
-    assert paths == {'', '기능/', '긴 글/', 'cases/', 'cases/건주 여진/'}  # 숨김과 보관한 판(v/)은 없다
+    assert paths == {'', '기능/', '형식/', '긴 글/', 'cases/', 'cases/건주 여진/'}  # 숨김과 보관한 판(v/)은 없다
     assert all(u.isascii() for u in found)
     assert all(re.fullmatch(r'\d{4}-\d\d-\d\d', date) for (date,) in found.values())
 
@@ -288,7 +330,7 @@ def test_feed(site):
     root = ElementTree.parse(site.out / 'feed.xml').getroot()
     entries = root.findall(ATOM + 'entry')
     get = lambda e, name: e.findtext(ATOM + name)
-    assert {get(e, 'title') for e in entries} == {'소개', '기능', '만주 연구', '사례', '건주 여진 & 부'}
+    assert {get(e, 'title') for e in entries} == {'소개', '기능', '여러 형식', '만주 연구', '사례', '건주 여진 & 부'}
     assert {e.find(ATOM + 'link').get('href') for e in entries} == set(locations(site.out))
     times = [datetime.fromisoformat(get(e, 'updated').replace('Z', '+00:00')) for e in entries]
     assert times == sorted(times, reverse=True) and all(t.tzinfo for t in times)
@@ -392,7 +434,7 @@ def test_errors_are_annotated_on_github(make):
 @pytest.mark.parametrize('text, needed', [
     ('```geojson', True), ('[지도](../data/a.geojson)', True), ('[그래프](charts/a.vl.json){#a}', True),
     ('[페이지](charts/a.html)', True), ('[페이지](<charts/가 나.html>)', True), ('[페이지]: charts/a.html', True),
-    ('[값](a.json)', False), ('[표](a.csv)', False), ('[밖](https://example.com/a.html)', False), ('```js run', False), ('a.html 파일', False)])
+    ('[악보](a.abc)', True), ('[악보](a.musicxml)', True), ('[구조](a.smi)', True), ('[그래프](a.vg.json)', True), ('[값](a.json)', False), ('[표](a.csv)', False), ('[밖](https://example.com/a.html)', False), ('```js run', False), ('a.html 파일', False)])
 def test_workflow_installs_chrome_driver_when_needed(tmp_path, text, needed):
     # 빠지면 빌드는 성공하지만 인쇄용 정적 그림이 없다.
     flow = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')

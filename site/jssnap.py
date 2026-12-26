@@ -1,4 +1,4 @@
-"""펼친 지도, 그래프, 웹 페이지를 빌드할 때 Chrome에서 열어 정적 그림으로 꺼낸다. build.py가 사이트를 다 만든 뒤 부른다.
+"""펼친 파일(지도, 그래프, 악보, 구조식, 웹 페이지)을 빌드할 때 Chrome에서 열어 정적 그림으로 꺼낸다. build.py가 사이트를 다 만든 뒤 부른다.
 
 - 만든 사이트를 이 컴퓨터 안에서만 열리는 임시 서버로 띄우고 실제 페이지를 연다. 상대 경로가 배포본과 똑같이 통한다.
 - 페이지마다 밝은·어두운 테마로 한 번씩 연다.
@@ -194,4 +194,6 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
             name = f'{kind}{at}-{k + 1}-{theme}.png'
             (folder / name).write_bytes(png)
             shots.append(f'_run/{name}?v={hashlib.sha256(png).hexdigest()[:10]}')
+        if words := tab.evaluate("n => document.querySelector(`.js-run[data-snap=\"${n}\"] > .run-out`).dataset.warn", n):
+            result[n]['note'] = words
         result[n][theme] = tab.evaluate(EXTRACT, [n, f's{at}{theme[0]}-', shots])

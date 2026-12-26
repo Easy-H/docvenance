@@ -33,8 +33,11 @@ import subprocess
 import sys
 import unicodedata
 import urllib.parse
+import zipfile
+from io import BytesIO
 from pathlib import Path, PurePosixPath
 from string import Template
+from xml.etree import ElementTree
 
 import archive
 import bib
@@ -273,7 +276,8 @@ def figure_open(name: str | None, kind: str = 'fig') -> Token:
     return Token('figure_open', 'figure', 1, attrs={'class': kind, **({'id': name} if name else {})}, block=True)
 
 
-# 파일 펼치기: 문단에 저장소 안의 CSV(TSV), GeoJSON, Vega-Lite(.vl.json), HTML을 가리키는 링크만 있으면 그 자리에 표, 지도, 그래프, 웹 페이지로 보인다.
+# 파일 펼치기: 문단에 저장소 안의 CSV(TSV), GeoJSON, Vega-Lite(.vl.json)와 Vega(.vg.json), 악보(ABC, MusicXML), 분자 구조(SMILES), HTML을
+# 가리키는 링크만 있으면 그 자리에 표, 지도, 그래프, 악보, 구조식, 웹 페이지로 보인다.
 # 링크의 글이 설명이 되고 번호가 붙는다. 이름은 링크의 글로 만들며, 끝에 {#이름}을 적으면 그것을 쓴다.
 # 글과 함께 있거나 목록, 인용문 안에 있는 링크는 그대로 둔다.
 def sole_link(inline: Token) -> Token | None:
@@ -296,12 +300,13 @@ def geojson_error(text: str) -> str | None:
 
 # 펼칠 수 있는 파일. 종류 → (캡션의 종류, 알림에 쓸 이름, 파일 링크의 글)
 EMBEDS = {'csv': ('표', '표', ''), 'map': ('그림', '지도', 'GeoJSON 내려받기'),
-          'graph': ('그래프', '그래프', '그래프 파일(Vega-Lite) 내려받기'), 'page': ('그래프', '웹 페이지', '따로 열기')}
+          'graph': ('그래프', '그래프', '그래프 파일(Vega-Lite) 내려받기'), 'page': ('그래프', '웹 페이지', '따로 열기'),
+          'score': ('그림', '악보', '악보 파일 내려받기'), 'mol': ('그림', '구조식', '구조식 파일(SMILES) 내려받기')}
 
 
 def file_kind(path: PurePosixPath) -> str | None:
     """미리보기의 종류(data-preview). 없으면 None."""
-    return 'graph' if path.name.lower().endswith('.vl.json') else PREVIEWS.get(path.suffix.lower())
+    return 'graph' if path.name.lower().endswith(('.vl.json', '.vg.json')) else PREVIEWS.get(path.suffix.lower())
 
 
 def urls_in(value) -> list[str]:
@@ -318,12 +323,34 @@ def check_graph(text: str, path: PurePosixPath, env: dict) -> None:
         spec = json.loads(text)
     except ValueError as e:
         raise ValueError(f'JSON이 아닙니다: {e}') from None
-    if not isinstance(spec, dict) or not {'$schema', 'mark', 'layer', 'facet', 'repeat', 'concat', 'hconcat', 'vconcat', 'spec'} & spec.keys():
+    if path.name.lower().endswith('.vg.json'):
+        if not isinstance(spec, dict) or 'marks' not in spec:
+            raise ValueError('Vega 그래프가 아닙니다')
+    elif not isinstance(spec, dict) or not {'$schema', 'mark', 'layer', 'facet', 'repeat', 'concat', 'hconcat', 'vconcat', 'spec'} & spec.keys():
         raise ValueError('Vega-Lite 그래프가 아닙니다')
     for url in urls_in(spec):
         found = link_target(url, path)
         if found and env['read'](found[0]) is None:
             env.get('warn', lambda _: None)(f'{env["md"]}: {path}: 데이터 파일이 없습니다: {url}')
+
+
+def score_error(data: bytes, path: PurePosixPath) -> str | None:
+    if path.suffix.lower() == '.mxl':
+        return None if zipfile.is_zipfile(BytesIO(data)) else '압축된 MusicXML이 아닙니다'
+    if path.suffix.lower() == '.abc':
+        text = data.decode('utf-8-sig')
+        return None if all(re.search(rf'^{field}:', text, re.M) for field in 'XK') else 'ABC 악보가 아닙니다(X:와 K: 줄이 있어야 합니다)'
+    try:
+        root = ElementTree.fromstring(data)
+    except ElementTree.ParseError as e:
+        return f'XML이 아닙니다: {e}'
+    return None if root.tag in ('score-partwise', 'score-timewise') else 'MusicXML 악보가 아닙니다'
+
+
+def smiles_error(text: str) -> str | None:
+    lines = [line.split()[0] for line in text.splitlines() if line.strip()]
+    bad = next((s for s in lines if not re.fullmatch(r'[A-Za-z0-9@+\-\[\]()=#$:/\\.%*~]+', s)), None)
+    return '비어 있습니다' if not lines else f'SMILES가 아닙니다: {bad}' if bad else None
 
 
 def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
@@ -345,6 +372,10 @@ def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
             raise ValueError(why)
         if kind == 'graph':
             check_graph(data.decode('utf-8-sig'), path, env)
+        if kind == 'score' and (why := score_error(data, path)):
+            raise ValueError(why)
+        if kind == 'mol' and (why := smiles_error(data.decode('utf-8-sig'))):
+            raise ValueError(why)
         return EMBEDS[kind][0], Token('embed', '', 0, meta={'kind': kind, 'href': href, 'line': line}, block=True)
     except ValueError as e:
         env.get('notice', lambda _: None)(f'{env["md"]}: {line}행: {path}을(를) 펼치지 못해 링크로 둡니다: {e}')
@@ -352,7 +383,7 @@ def open_file(inline: Token, line: int, env: dict) -> tuple[str, Token] | None:
 
 
 def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '') -> str:
-    """지도, 그래프, 웹 페이지. 브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 빌드가 만든다(fill_snaps)."""
+    """지도, 그래프, 악보, 구조식, 웹 페이지. 브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 빌드가 만든다(fill_snaps)."""
     if 'old' in env:
         return gone(env['old']['url']) + '\n'
     attrs, inner = f' data-preview="{kind}"', '<div class="run-out"></div>'
@@ -365,7 +396,8 @@ def embed_box(env: dict, kind: str, line: int, href: str | None, text: str = '')
         inner += f'<!--rs-snap:{n}--><!--/rs-snap:{n}-->'
     if href:
         how = 'target="_blank" rel="noopener"' if kind == 'page' else 'download'
-        inner += f'<div class="file-tools"><a href="{html.escape(href)}" {how}>{EMBEDS[kind][2]}</a></div>'
+        words = EMBEDS[kind][2].replace('Vega-Lite', 'Vega') if href.lower().endswith('.vg.json') else EMBEDS[kind][2]
+        inner += f'<div class="file-tools"><a href="{html.escape(href)}" {how}>{words}</a></div>'
     return f'<div class="js-run"{attrs}>{inner}</div>\n'
 
 
@@ -554,6 +586,7 @@ MD.add_render_rule('xref', _xref_render)
 # 글이 [그림 1](문서.md#fig-map)처럼 번호로 끝나고 번호 붙은 것을 가리키면 실제 번호로 바꾼다.
 # 다른 문서의 번호를 알아야 하므로 모든 문서를 읽은 뒤(env의 docs)에 부른다.
 PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'), '.geojson': 'map', '.html': 'page', '.htm': 'page',
+            **dict.fromkeys(('.abc', '.musicxml', '.mxl'), 'score'), '.smi': 'mol',
             **dict.fromkeys(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif'), 'image'),
             **dict.fromkeys(('.txt', '.json', '.py', '.r', '.js', '.ts', '.css', '.sh', '.sql', '.yaml', '.yml', '.toml', '.bib', '.tex', '.log', '.xml'), 'text')}
 NUMBERED = r'(?:(?:그림|그래프|표) ?\d+|식 ?\(?\d+\)?|\d+(?:\.\d+)*절)'
@@ -687,7 +720,7 @@ def figure(inner: str, opts: dict, label: str | None) -> str:
 
 
 def fill_snaps(out: Path, repo: str, snaps: list[dict], notice) -> None:
-    """지도, 그래프, 웹 페이지의 대기 그림을 Chrome으로 만들어, 이미 써 둔 페이지의 자리 표시와 바꾼다."""
+    """펼친 파일의 대기 그림을 Chrome으로 만들어, 이미 써 둔 페이지의 자리 표시와 바꾼다."""
     if not snaps:
         return
     pages: dict[str, list[int]] = {}

@@ -31,7 +31,7 @@ graph LR; 수집 --> 정리 --> 분석
 | 이미지 | 한 문단에 `![설명](그림.png)`만 적으면 대괄호 안의 글이 설명이 되고, 그 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | 그림 1 |
 | `mermaid` | 머리글에 `id=이름 caption="설명"`. `caption`이 있어야 번호가 붙는다 | 그림 1. `xychart`와 `pie`는 그래프 1 |
 | Markdown 표 | 표 다음에 한 줄을 비우고 `: 설명 {#이름}` | 표 1 |
-| 한 줄로 적은 [CSV](csv-table.md), [GeoJSON](map.md), [Vega-Lite, HTML](graph.md) 링크 | 따로 붙이지 않아도 링크의 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | CSV는 표 1, GeoJSON은 그림 1, Vega-Lite와 HTML은 그래프 1 |
+| 한 줄로 적은 [CSV](csv-table.md), [GeoJSON](map.md), [Vega-Lite, Vega, HTML](graph.md), [악보](score.md), [SMILES](chemistry.md#구조식) 링크 | 따로 붙이지 않아도 링크의 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | CSV는 표 1, GeoJSON, 악보, SMILES는 그림 1, 나머지는 그래프 1 |
 | 수식 | `$$ … $$ (이름)`이나 ```` ```math id=이름 ```` | 식 (1) |
 | 절(H2부터) | 제목 끝에 `{#이름}`. 이 이름이 절의 주소(`#이름`)가 된다 | 「절 제목」. `number_sections: true`면 1.2절 |
 
@@ -75,7 +75,7 @@ number_captions:            # 하나씩 정한다. 적지 않은 것은 true
 
 ## 미리보기
 
-저장소 안을 가리키는 링크, 각주 번호, `[@이름]`에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용이 그 자리에 뜬다. 따로 적을 것은 없다. Esc로 닫는다. CSV, GeoJSON, Vega-Lite, HTML 링크를 한 문단에 홀로 적으면 본문에 [표](csv-table.md), [지도](map.md), [그래프, 웹 페이지](graph.md)로 펼쳐진다.
+저장소 안을 가리키는 링크, 각주 번호, `[@이름]`에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용이 그 자리에 뜬다. 따로 적을 것은 없다. Esc로 닫는다. 이런 파일의 링크를 한 문단에 홀로 적으면 본문에 [표](csv-table.md), [지도](map.md), [그래프, 웹 페이지](graph.md), [악보](score.md), [구조식](chemistry.md#구조식)으로 펼쳐진다.
 
 | 링크가 가리키는 것 | 미리보기 |
 | --- | --- |
@@ -83,7 +83,9 @@ number_captions:            # 하나씩 정한다. 적지 않은 것은 true
 | 문서 안의 자리(`문서.md#이름`, `#이름`) | 그 그림, 표, 수식. 절이면 제목과 첫 문단 |
 | CSV, TSV | 처음 8행 |
 | GeoJSON | 지도 |
-| Vega-Lite(`.vl.json`) | 그래프 |
+| Vega-Lite(`.vl.json`), Vega(`.vg.json`) | 그래프 |
+| ABC, MusicXML | 악보 |
+| SMILES(`.smi`) | 구조식 |
 | HTML | 그 페이지 |
 | 이미지 | 그 이미지 |
 | 코드, JSON, 텍스트 | 처음 15줄 |

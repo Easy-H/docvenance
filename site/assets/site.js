@@ -1,7 +1,19 @@
 // 수식: 빌더가 span/div.math에 담아 둔 TeX를 KaTeX로 그린다. KaTeX는 수식이 있는 페이지에서만 불러온다.
 window.rsRenderMath = function () {
   if (!window.katex) return;
+  var chem = window.rsRenderMath;
   document.querySelectorAll('.math:not(.rendered)').forEach(function (el) {
+    // 화학식(\\ce, \\pu)은 KaTeX의 mhchem 확장이 있어야 한다. 처음 나올 때 불러오고, 그 뒤에 그린다. 버전은 build.py의 KATEX와 맞춘다.
+    if (chem.state !== 'done' && /\\(ce|pu)\s*\{/.test(el.textContent)) {
+      if (chem.state) return;
+      chem.state = 'loading';
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/katex@0.19.2/dist/contrib/mhchem.min.js';
+      s.integrity = 'sha384-fB8BH//9nBzROkMUsu/Dr35jWHIbnKesUo9rW0hfEgw8mZGnkAyBAjKX9F98OVuo'; s.crossOrigin = 'anonymous';
+      s.onload = s.onerror = function () { chem.state = 'done'; window.rsRenderMath(); };
+      document.head.appendChild(s);
+      return;
+    }
     // $$...$$는 문단 안에 붙어 있어도(div.math.inline) 따로 한 줄 수식으로 그린다.
     var display = el.tagName === 'DIV';
     try {
@@ -53,7 +65,7 @@ window.rsRenderMermaid = function () {
   });
 };
 
-// 지도, 그래프, 웹 페이지: 빌더가 만든 div.js-run(data-preview="map|graph|page")에 옆의 링크가 가리키는 파일(지도는 data-geojson도)을 보인다.
+// 펼친 파일(지도, 그래프, 악보, 구조식, 웹 페이지): 빌더가 만든 div.js-run(data-preview="map|graph|score|mol|page")에 옆의 링크가 가리키는 파일(지도는 data-geojson도)을 보인다.
 // 테마를 바꾸면 다시 그린다. 대기 그림(.run-fallback)은 처음부터 보이고, 다 그려 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
 window.rsRenderEmbeds = (function () {
   var here = document.currentScript.src;
@@ -118,38 +130,123 @@ window.rsRenderEmbeds = (function () {
     ['vega-lite@6.5.0/build/vega-lite.min.js', 'sha384-pV2l7nzmyxZh02knvUH7N8zvtyCYsYiGt+SsE/emG/dFiBI6G0YJZFZ2FzEX72P3'],
     ['vega-embed@8.0.1/build/vega-embed.min.js', 'sha384-dMEwTVB5mQmqlvej+yVMb2DLjzVCip3MCQ5w5FL5XWeyzBMEXt0TZF2d2CNVmZBW'],
   ];
-  var vega = null;
-  function vegaReady() {
-    vega = vega || Promise.all(VEGA.map(function (f) {
+  var ABC = [['abcjs@6.7.3/dist/abcjs-basic-min.js', 'sha384-7FwdlK0Td0gOOtFTcUymgFHmpCKEObB1/99Ddjh7jBsLNTJJWVUqZ90IDtMBQtdm']];
+  var OSMD = [['opensheetmusicdisplay@3.0.0/build/opensheetmusicdisplay.min.js', 'sha384-BvGELjnvuscwJK84Xwt8yzm5PQJJNINcqI9zCpdZAnNrd8L9OAJISKpw3Vtw5nf6']];
+  var SMILES = [['smiles-drawer@2.4.2/dist/smiles-drawer.min.js', 'sha384-LRC4uaF5O8kDk4KFwnk94mk+AeK6RoE29vlm6X+xyfdW59ImqvrHZRWy89CgUcSs']];
+  function library(files, name) {
+    files.ready = files.ready || Promise.all(files.map(function (f) {
       return new Promise(function (done, fail) {
         var s = document.createElement('script');
         s.async = false;
         s.src = 'https://cdn.jsdelivr.net/npm/' + f[0]; s.integrity = f[1]; s.crossOrigin = 'anonymous';
         s.onload = done;
-        s.onerror = function () { s.remove(); vega = null; fail(new Error('그래프 라이브러리(Vega-Lite)를 불러오지 못했습니다')); };
+        s.onerror = function () { s.remove(); files.ready = null; fail(new Error(name + ' 라이브러리를 불러오지 못했습니다')); };
         document.head.appendChild(s);
       });
     }));
-    return vega;
+    return files.ready;
   }
-  // url의 Vega-Lite 그래프를 out에 그리고, 치우는 함수를 돌려준다. 색과 글꼴은 사이트에 맞추고, 그래프 파일의 config가 있으면 그것을 따른다.
+  function fetched(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('파일을 읽지 못했습니다(' + r.status + ')');
+      return r;
+    });
+  }
+  function drawing(out) {
+    var div = document.createElement('div');
+    div.className = 'rs-draw';
+    out.appendChild(div);
+    return div;
+  }
+
+  // 악보. ABC(.abc)는 abcjs가, MusicXML(.musicxml, 압축한 .mxl)은 OpenSheetMusicDisplay가 그린다. 색은 글자색(currentColor)을 따른다.
+  window.rsScore = function (url, out) {
+    var div = drawing(out), type = new URL(url).pathname.toLowerCase().split('.').pop();
+    if (type === 'abc') {
+      return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(ABC, '악보')]).then(function (got) {
+        var text = got[0].replace(/^\uFEFF/, ''), room = div.clientWidth || 740, boxes = [];
+        for (var i = 0; i < window.ABCJS.numberOfTunes(text); i++) boxes.push(div.appendChild(document.createElement('div')));
+        // 좁은 화면에서는 줄을 다시 나누어 음표가 겹치지 않게 한다.
+        var options = { staffwidth: Math.min(room, 740) - 30, paddingleft: 0, paddingright: 0, add_classes: true };
+        if (room < 600) options.wrap = { minSpacing: 1.8, maxSpacing: 2.7, preferredMeasuresPerLine: 4 };
+        var wrong = [];
+        window.ABCJS.renderAbc(boxes, text, options).forEach(function (tune) { wrong = wrong.concat(tune.warnings || []); });
+        div.querySelectorAll('svg').forEach(function (svg) {
+          if (!svg.hasAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 ' + parseFloat(svg.getAttribute('width')) + ' ' + parseFloat(svg.getAttribute('height')));
+        });
+        boxes.forEach(function (box) { box.removeAttribute('style'); });
+        if (wrong.length) out.dataset.warn = wrong[0].replace(/<[^>]*>/g, ''); // 빌드(jssnap.py)가 알린다
+      });
+    }
+    return Promise.all([fetched(url).then(function (r) { return type === 'mxl' ? r.blob() : r.text(); }), library(OSMD, '악보')]).then(function (got) {
+      var osmd = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(div, { backend: 'svg', autoResize: false, drawingParameters: 'compact', drawTitle: true });
+      osmd.EngravingRules.PageTopMargin = osmd.EngravingRules.PageBottomMargin = 1;
+      return osmd.load(got[0]).then(function () {
+        osmd.render();
+        div.querySelectorAll('svg, svg *').forEach(function (el) {
+          ['fill', 'stroke'].forEach(function (name) {
+            if (/^(#000(000)?|black)$/i.test(el.getAttribute(name) || '')) el.setAttribute(name, 'currentColor');
+          });
+          if (el.tagName === 'svg') el.style.fill = 'currentColor';
+          if (/^vf-/.test(el.id)) el.removeAttribute('id'); // 그린 순서로 붙는 번호라 빌드할 때마다 달라질 수 있다
+        });
+      });
+    });
+  };
+
+  // 분자 구조식(.smi). 한 줄에 분자 하나, SMILES 뒤에 빈칸을 두고 이름을 적는다.
+  window.rsMol = function (url, out) {
+    var div = drawing(out);
+    div.classList.add('rs-mol');
+    return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(SMILES, '구조식')]).then(function (got) {
+      var t = currentTheme(), p = t.palette;
+      var colors = { C: t.fg, H: t.fg, FOREGROUND: t.fg, BACKGROUND: 'transparent', O: p[7], N: p[0], S: p[3], P: p[1], F: p[5], CL: p[5], BR: p[1], I: p[6], B: p[2], SI: p[3] };
+      // 라이브러리가 그림 안의 이름을 무작위로 지으므로 파일 주소와 순서로 바꾼다. 같은 파일이면 결과도 같아야 새 판이 생기지 않는다.
+      var key = 0, path = new URL(url).pathname;
+      for (var i = 0; i < path.length; i++) key = (key * 31 + path.charCodeAt(i)) >>> 0;
+      return Promise.all(got[0].replace(/^\uFEFF/, '').split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (line, n) {
+        var smiles = line.trim().split(/\s+/)[0], name = line.trim().slice(smiles.length).trim();
+        var figure = div.appendChild(document.createElement('div'));
+        return new Promise(function (done, fail) {
+          var wrong = function (e) { fail(new Error((name || smiles) + ': ' + (e && e.message || e))); };
+          window.SmilesDrawer.parse(smiles, function (tree) {
+            try {
+              var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+              figure.appendChild(svg);
+              new window.SmilesDrawer.SvgDrawer({ width: 300, height: 300, padding: 10, themes: { site: colors } }).draw(tree, svg, 'site');
+              var id = (svg.querySelector('[id]') || { id: '' }).id.split('-')[0];
+              if (id) svg.innerHTML = svg.innerHTML.split(id + '-').join('mol' + key.toString(36) + n + '-');
+              svg.setAttribute('role', 'img');
+              svg.setAttribute('aria-label', name || smiles);
+              svg.style.width = Math.round(Math.min(svg.viewBox.baseVal.width * 1.1, 480)) + 'px';
+              if (name) figure.appendChild(document.createElement('span')).textContent = name;
+              done();
+            } catch (e) { wrong(e); }
+          }, wrong);
+        });
+      }));
+    }).then(function () {});
+  };
+
+  // url의 Vega-Lite나 Vega(.vg.json) 그래프를 out에 그리고, 치우는 함수를 돌려준다. 색과 글꼴은 사이트에 맞추고, 그래프 파일의 config가 있으면 그것을 따른다.
   window.rsGraph = function (url, out) {
     var div = document.createElement('div');
     div.className = 'rs-graph';
     out.appendChild(div);
-    return Promise.all([window.rsJson(url), vegaReady()]).then(function (got) {
-      var spec = got[0], t = currentTheme(), failed = null;
+    return Promise.all([window.rsJson(url), library(VEGA, '그래프')]).then(function (got) {
+      var spec = got[0], t = currentTheme(), failed = null, low = /\.vg\.json$/i.test(new URL(url).pathname);
       // 폭을 적지 않은 그래프는 본문 폭에 맞춘다. 여러 그래프를 나란히 놓은 것은 Vega-Lite가 이것을 지원하지 않는다.
-      if (spec.width === undefined && (spec.mark || spec.layer) && !((spec.encoding || {}).row || (spec.encoding || {}).column || (spec.encoding || {}).facet)) spec.width = 'container';
+      if (!low && spec.width === undefined && (spec.mark || spec.layer) && !((spec.encoding || {}).row || (spec.encoding || {}).column || (spec.encoding || {}).facet)) spec.width = 'container';
       var words = { labelColor: t.fg, titleColor: t.fg };
       var loader = window.vega.loader({ baseURL: new URL('.', url).href }), get = loader.load;
       loader.load = function (uri, options) { return get.call(loader, uri, options).catch(function (e) { failed = uri; throw e; }); };
       return window.vegaEmbed(div, spec, {
-        renderer: 'svg', actions: false, loader: loader, tooltip: { theme: t.dark ? 'dark' : 'light' },
+        mode: low ? 'vega' : 'vega-lite', renderer: 'svg', actions: false, loader: loader, tooltip: { theme: t.dark ? 'dark' : 'light' },
         config: {
           background: 'transparent', font: getComputedStyle(document.body).fontFamily, view: { stroke: null },
           axis: Object.assign({ gridColor: t.line, domainColor: t.soft, tickColor: t.soft }, words), legend: words, header: words,
-          title: { color: t.fg, subtitleColor: t.soft }, mark: { color: t.palette[0] }, text: { color: t.fg }, rule: { color: t.fg },
+          title: { color: t.fg, subtitleColor: t.soft }, mark: low ? { fill: t.palette[0] } : { color: t.palette[0] },
+          text: low ? { fill: t.fg } : { color: t.fg }, rule: low ? { stroke: t.fg } : { color: t.fg },
           range: { category: t.palette },
         },
       }).then(function (r) {
@@ -222,6 +319,8 @@ window.rsRenderEmbeds = (function () {
         .then(function (m) { return m && function () { m.remove(); }; });
     },
     graph: function (box, out) { return window.rsGraph(fileOf(box), out); },
+    score: function (box, out) { return window.rsScore(fileOf(box), out); },
+    mol: function (box, out) { return window.rsMol(fileOf(box), out); },
     page: function (box, out) {
       var caption = box.parentNode.querySelector('figcaption');
       return window.rsPage(fileOf(box), out, caption ? caption.textContent : '');
@@ -514,6 +613,8 @@ window.rsRenderEmbeds = (function () {
         return window.rsJson(url).then(function (data) { return drawn(function (div) { return window.rsMap(data, div, 240); }); });
       },
       graph: function (url) { return Promise.resolve(drawn(function (div) { return window.rsGraph(url, div); })); },
+      score: function (url) { return Promise.resolve(drawn(function (div) { return window.rsScore(url, div); })); },
+      mol: function (url) { return Promise.resolve(drawn(function (div) { return window.rsMol(url, div); })); },
       page: function (url) { return Promise.resolve(drawn(function (div) { return window.rsPage(url, div, '미리보기', 300); })); },
       image: function (url) {
         return new Promise(function (done, fail) {

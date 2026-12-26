@@ -436,6 +436,11 @@ html { scroll-behavior: smooth; }
 .js-snap svg { max-width: 100%; height: auto; }
 .rs-graph { display: block; width: 100%; overflow-x: auto; }
 .rs-graph svg { display: block; }
+.rs-draw { overflow-x: auto; font-family: inherit; }
+.rs-draw svg { max-width: 100%; height: auto; }
+.rs-draw svg text { font-family: inherit; }
+.rs-mol { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: end; }
+.rs-mol > div { display: grid; justify-items: center; gap: .25rem; max-width: 100%; font-size: .9rem; }
 .rs-page { display: block; width: 100%; height: 300px; border: 0; }
 .run-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
 .run-error { margin: .5rem 0; padding: .75rem 1rem; border: 1px solid #dc3c3d; border-radius: .5rem; font-size: .85rem; white-space: pre-wrap; }

@@ -241,6 +241,25 @@ def test_page_of_one_theme_is_left_alone(open_page):
     assert page.evaluate("document.querySelector('.rs-page').contentDocument.documentElement.style.colorScheme") == ''
 
 
+def test_scores_molecules_and_chemistry(open_page):
+    page = open_page('형식/', network=True, color_scheme='light')
+    expect(page.locator('.js-run.ready')).to_have_count(4, timeout=20000)
+    expect(page.locator('p .math .katex')).to_have_count(2)
+    assert page.locator('.katex-error').count() == 0
+    ink = lambda name, el: page.locator(f'[id="{name}"] .run-out {el}').first.evaluate("e => { const s = getComputedStyle(e); return s.fill === 'none' ? s.stroke : s.fill }")
+    parts = (('짧은-가락', '.abcjs-note path'), ('짧은-노래', 'path.vf-notehead'))
+    before = [ink(*p) for p in parts]
+    assert set(before) == {'rgb(31, 35, 40)'}
+    page.click('[data-theme-toggle]')
+    expect(page.locator('.js-run.ready')).to_have_count(4)
+    assert not set(before) & {ink(*p) for p in parts}
+    expect(page.locator('[id="약의-구조"] .run-out svg')).to_have_count(2)
+    page.get_by_role('link', name='악보 파일', exact=True).hover()
+    expect(page.locator('.preview .abcjs-note').first).to_be_visible(timeout=20000)
+    page.get_by_role('link', name='구조식 파일', exact=True).hover()
+    expect(page.locator('.preview .rs-mol svg')).to_have_count(2, timeout=20000)
+
+
 @pytest.mark.parametrize('body, expected', [('height: 100vh', 480), ('height: 900px', 916)])
 def test_frame_height(open_page, body, expected):
     page = open_page('기능/')

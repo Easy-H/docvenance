@@ -1,0 +1,6 @@
+{
+  "$schema": "https://vega.github.io/schema/vega/v6.json", "width": 200, "height": 100,
+  "data": [{"name": "d", "url": "../data/표.csv", "format": {"type": "csv"}}],
+  "scales": [{"name": "c", "type": "ordinal", "domain": {"data": "d", "field": "이름"}, "range": "category"}],
+  "marks": [{"type": "symbol", "from": {"data": "d"}, "encode": {"enter": {"x": {"signal": "30 + 15 * item.datum.값"}, "y": {"value": 50}, "size": {"value": 900}, "fill": {"scale": "c", "field": "이름"}}}}]
+}
