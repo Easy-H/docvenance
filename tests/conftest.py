@@ -63,10 +63,10 @@ def site(tmp_path_factory):
     with (docs / 'README.md').open('a', encoding='utf-8') as f:
         f.write('\n둘째 판에서 더한 말.\n')
     commit(docs, '둘째 판')
-    code, _, stderr = build(docs, out, '--archive', archive, '--endpoint', 'https://relay.example.com')
+    code, stdout, stderr = build(docs, out, '--archive', archive, '--endpoint', 'https://relay.example.com')
     assert code == 0, stderr
     page = lambda name: (out / name / 'index.html').read_text(encoding='utf-8')
-    return SimpleNamespace(docs=docs, out=out, archive=archive, page=page, stderr=stderr)
+    return SimpleNamespace(docs=docs, out=out, archive=archive, page=page, stdout=stdout, stderr=stderr)
 
 
 @pytest.fixture(scope='session')

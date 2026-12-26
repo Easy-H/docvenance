@@ -170,7 +170,6 @@ a:hover { text-decoration: underline; }
 .eq-n, .sec-n { font-variant-numeric: tabular-nums; }
 .sec-n { margin-right: .25em; }
 .xref { white-space: nowrap; }
-.xref-doc { white-space: normal; }
 /* 타임머신: 이전 판 보기 */
 .no-js [data-tm], .no-js [data-cite], .no-js [data-print], .tm-old [data-cite] { display: none; }
 .tm-bar { position: sticky; top: var(--topbar-height); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0 0 1.5rem; padding: .55rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .85rem; line-height: 1.5; }
@@ -240,6 +239,8 @@ span.tm-gone { display: inline-block; padding: .25rem .75rem; border: 1px dashed
 .preview > :first-child, .preview > :first-child > :first-child { margin-top: 0; }
 .preview > :last-child, .preview > :last-child > :last-child { margin-bottom: 0; }
 .preview img, .preview svg:not(.katex svg) { max-width: 100%; height: auto; }
+.markdown .preview-table :is(th, td) { max-width: 14rem; padding: .25rem .6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.preview-note { margin: .5rem 0 0; color: var(--fg-soft); font-size: .8rem; }
 .preview-go { display: block; margin-top: .5rem; }
 .markdown table { display: block; width: max-content; max-width: 100%; overflow: auto; margin: 1rem 0; border-collapse: collapse; font-size: .9rem; line-height: 1.6; }
 .markdown th, .markdown td { padding: .5rem .75rem; border: 1px solid var(--line); vertical-align: top; }
@@ -421,6 +422,27 @@ html { scroll-behavior: smooth; }
 .markdown div.math { margin: 1rem 0; overflow-x: auto; overflow-y: hidden; }
 .markdown div.math:not(.rendered) { white-space: pre-wrap; padding: .75rem 1rem; border-radius: .5rem; background: var(--bg-soft); }
 .markdown .katex { font-size: 1.08em; }
+
+/* ---------------------------------------------------------------- 실행 블록 */
+.py-run, .js-run, .js-static { margin: 1rem 0 .25rem; }
+.run-fig { display: block; max-width: 100%; height: auto; }
+.run-dark { display: none; }
+:root[data-theme="dark"] .run-light { display: none; }
+:root[data-theme="dark"] .run-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .run-light { display: none; }
+  :root:not([data-theme="light"]) .run-dark { display: block; }
+}
+.py-run:empty { margin: 0; }
+/* 대체 그림이 있으면 실행이 끝날 때까지(또는 실패하면 계속) 그 그림을 보인다. 그동안 결과 칸은 폭을 잴 수 있게 높이만 없앤다 */
+.js-run.ready > .run-fallback { display: none; }
+.js-run:not(.ready):has(> .run-fallback) > .run-out { height: 0; overflow: hidden; visibility: hidden; }
+.js-snap svg { max-width: 100%; height: auto; }
+.run-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
+.run-text { margin: .5rem 0; font-size: .85rem; }
+.run-error { margin: .5rem 0; padding: .75rem 1rem; border: 1px solid #dc3c3d; border-radius: .5rem; font-size: .85rem; white-space: pre-wrap; }
+.run-code { margin: 0 0 1rem; font-size: .85rem; }
+.run-code summary { color: var(--fg-soft); cursor: pointer; }
 
 /* ---------------------------------------------------------------- 인쇄, PDF로 저장 */
 .mermaid-print { display: none; }

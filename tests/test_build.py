@@ -18,7 +18,9 @@ def section(html, start, end='</section>'):
 # ---------------------------------------------------------------- 본문
 
 def test_no_warnings(site):
-    assert site.stderr == ''
+    # 예제에 일부러 틀리게 적은 번호 하나만 알린다.
+    assert '표 7이라고 적은 링크를 실제 번호인 표 1(으)로' in site.stdout + site.stderr
+    assert '빌드 실패' not in site.stderr and (site.stdout + site.stderr).count('README.md:') == 1
 
 
 def test_blocks(site):
@@ -32,13 +34,26 @@ def test_blocks(site):
 
 
 def test_cross_document_references(site):
-    links = re.findall(r'<a class="xref[^"]*" href="([^"]*)">([^<]*)</a>', site.page('.'))
+    links = re.findall(r'<a href="([^"]*)" data-preview="doc"(?: class="xref")?>([^<]*)</a>', site.page('.'))
     there = 'cases/건주 여진/'
-    assert links[:7] == [
-        (there + '#fig-map', '「건주 여진 &amp; 부」 그림 1'), (there + '#tbl-a', '「건주 여진 &amp; 부」 표 1'),
-        (there + '#eq-e', '「건주 여진 &amp; 부」 식 (1)'), (there + '#sec-d', '「건주 여진 &amp; 부」의 「자료」'),
-        ('cases/#fig-s', '「사례」 그림 1'), ('cases/#fig-m', '「사례」 그림 2'), ('#sec-c', '「비교」')]
-    assert '<code>[@cases#fig-s]</code>' in site.page('.')
+    assert links[:8] == [
+        (there + '#fig-map', '그림 1'), (there + '#tbl-a', '건주 표 1'), (there + '#eq-e', '식 (1)'), (there + '#sec-d', '자료 절'),
+        ('cases/#fig-s', '그림 1'), ('cases/#fig-m', '그림 2'), ('./#sec-c', '이 절'), (there, '문서')]
+
+
+def test_file_links_are_marked(site):
+    kinds = dict(re.findall(r'<a href="([^"]*)" data-preview="(csv|text|image)">', site.page('.')))
+    assert kinds == {'data/표.csv': 'csv', 'data/엑셀.csv': 'csv', 'data/셈.py': 'text', 'cases/지도.svg': 'image'}
+
+
+def test_link_text_follows_the_real_number(make):
+    r = make({'README.md': '# 가\n\n[그림 9](#b) [앞의 그림 1](#a) [**그림 9**](#b) [표](b.md#없음) [밖](https://example.com/a.csv)\n\n'
+                           + ''.join(f'```mermaid id={x} caption="{x}"\ngraph LR; A-->B\n```\n\n' for x in 'ab'), 'b.md': '# 나\n'})
+    page = (r.out / 'index.html').read_text(encoding='utf-8')
+    assert r.code == 0
+    assert 'class="xref">그림 2</a>' in page and 'class="xref">앞의 그림 1</a>' in page and '<strong>그림 9</strong>' in page
+    assert '실제 번호인 그림 2' in r.stdout + r.stderr and 'b.md에 없음이라는 자리가 없습니다' in r.stdout + r.stderr
+    assert not re.search(r'example\.com/a\.csv"[^>]*data-preview', page)
 
 
 def test_backlinks(site):
@@ -159,11 +174,7 @@ def test_archive_grows_only_for_changed_page(site, tmp_path):
     ('[끊김](없음.md)', '찾을 수 없는 링크'),
     ('[@nokey]', '그런 이름이나 참고문헌이 없습니다'),
     ('각주[^x]', '내용이 없는 각주'),
-    ('[@없음.md#a]', '그런 문서가 없습니다'),
-    ('[@b#no]', '이라는 이름이 없습니다'),
-    ('[@b#fig-x]', 'caption이 없어 번호가 없습니다'),
-    ('[@b#s; @b#t]', '하나씩 이름만 적습니다'),
-    ('## 제목 [@b#s]', '제목 안에서는'),
+    ('[끊김](없음.csv)', '찾을 수 없는 링크'),
     ('```python run\n1 / 0\n```', 'ZeroDivisionError'),
 ])
 def test_mistakes_fail_the_build(make, text, message):

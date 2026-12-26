@@ -47,7 +47,8 @@ class Archive:
 
     def version(self, page: str, article: str, extra: set[str]) -> tuple[str, bool]:
         """(이 본문의 판, 새로 만든 판인가)"""
-        digest = hashlib.sha256(article.encode())
+        # 미리보기 표시(build.py의 resolve_links)는 본문이 아니다.
+        digest = hashlib.sha256(re.sub(r' data-preview="\w+"', '', article).encode())
         for p in self.used(page, article, extra):
             digest.update(p.encode() + b'\0' + hashlib.sha256((self.out / p).read_bytes()).digest())
         digest = digest.hexdigest()

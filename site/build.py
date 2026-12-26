@@ -214,7 +214,7 @@ def _task(state) -> None:
 #   실행 블록과 mermaid의 id=… caption="…", ```math id=…
 # 같은 [@키]가 참고문헌(configure.yaml의 bibliography)에 있으면 (홍길동, 2024) 같은 인용이 되고, 인용한 문헌의 목록이 문서 끝에 붙는다.
 #   [@kim2024]   [@kim2024, 12쪽; @lee2023]   홍길동[-@kim2024](연도만)
-# 다른 문서의 것은 [@문서.md#이름]으로 가리킨다. 그 문서의 번호를 알아야 하므로 모든 문서를 읽은 뒤(env의 docs) 글로 만든다.
+# 다른 문서의 것은 보통 링크([그림 1](문서.md#이름))로 가리킨다(resolve_links).
 # env에 xref가 있을 때(문서 본문을 만들 때)만 동작한다.
 MARK = re.compile(r'\s*\{#([\w-]+)\}\s*$')
 
@@ -223,7 +223,7 @@ def _xref_inline(state, silent):
     m = re.compile(r'\[(-?@[^\[\]\n]+)\](?!\()').match(state.src, state.pos)
     if not m or 'xref' not in state.env:
         return False
-    parts = [re.fullmatch(r'\s*(-?)@([^\s#;,][^#;,]*#[\w-]+|\w[\w:./+-]*)\s*(?:,\s*(.+?))?\s*', p) for p in m.group(1).split(';')]
+    parts = [re.fullmatch(r'\s*(-?)@(\w[\w:./+-]*)\s*(?:,\s*(.+?))?\s*', p) for p in m.group(1).split(';')]
     if not all(parts):
         return False
     if not silent:
@@ -232,38 +232,8 @@ def _xref_inline(state, silent):
     return True
 
 
-def find_doc_ref(key: str, env: dict) -> tuple[PurePosixPath | None, str]:
-    """문서.md#이름 → (문서, 참조에 나올 글). 찾지 못하면 (None, 까닭). 경로는 링크처럼 지금 문서를 기준으로 하고 .md는 빼도 된다."""
-    path, _, name = key.partition('#')
-    rel = posixpath.normpath(posixpath.join(env['md'].parent.as_posix(), urllib.parse.unquote(path)))
-    md = next((p for p in map(PurePosixPath, (rel, rel + '.md', rel + '/README.md')) if p in env['docs']), None)
-    if md is None:
-        return None, f'{path}: 그런 문서가 없습니다'
-    doc = env['docs'][md]
-    if name not in doc['xref']:
-        return None, f'{md}에 {name}이라는 이름이 없습니다'
-    text = doc['xref'][name]['text']
-    if not text:
-        return None, doc['xref'][name]['why']
-    if md == env['md']:
-        return md, text
-    return md, f'「{doc["title"]}」' + ('의 ' if text.startswith('「') else ' ') + text
-
-
 def _xref_render(self, tokens, idx, options, env):
     meta = tokens[idx].meta
-    if meta.get('mode') == 'doc' and 'docs' in env:
-        key = meta['items'][0][0]
-        md, text = find_doc_ref(key, env)
-        if md is None:
-            env.get('warn', lambda _: None)(f'{env["md"]}: {meta["where"]}참조 {meta["src"]}: {text}')
-            return html.escape(meta['src'])
-        frag = '#' + html.escape(key.partition('#')[2])
-        if md == env['md']:
-            return f'<a class="xref" href="{frag}">{html.escape(text)}</a>'
-        env.setdefault('doc_refs', set()).add(md)
-        url = urllib.parse.quote(posixpath.relpath(md.as_posix(), env['md'].parent.as_posix()))
-        return f'<a class="xref xref-doc" href="{url}{frag}">{html.escape(text)}</a>'
     if meta.get('mode') == 'ref':
         name = meta['items'][0][0]
         return f'<a class="xref" href="#{html.escape(name)}">{html.escape(env["xref"][name]["text"])}</a>'
@@ -389,21 +359,13 @@ def _number(state):
         i += 1
     state.tokens = out
     refs, cited = env.get('bib', {}), []
-    for k, t in enumerate(out):
+    for t in out:
         for c in (t.children or []) if t.type == 'inline' else []:
             if c.type != 'xref':
                 continue
             keys = [k for k, _, _ in c.meta['items']]
             where = f'{t.map[0] + 1}행: ' if t.map else ''
             say = lambda why: warn(f'{env.get("md")}: {where}참조 {c.meta["src"]}: {why}')
-            if any('#' in key for key in keys):
-                if len(keys) > 1 or c.meta['items'][0][1:] != (False, None):
-                    say('다른 문서의 것은 하나씩 이름만 적습니다')
-                elif k and out[k - 1].type == 'heading_open':
-                    say('제목 안에서는 다른 문서의 것을 가리킬 수 없습니다')
-                else:
-                    c.meta.update(mode='doc', where=where)
-                continue
             both = [k for k in keys if k in xref and k in refs]
             missing = [k for k in keys if k not in xref and k not in refs]
             if both:
@@ -440,6 +402,54 @@ MD.core.ruler.push('number', _number)
 MD.add_render_rule('xref', _xref_render)
 
 
+# 링크: 저장소 안의 문서나 파일을 가리키는 보통 링크에 미리보기의 종류(data-preview)를 붙인다. 내용은 site.js가 띄운다.
+# 글이 [그림 1](문서.md#fig-map)처럼 번호로 끝나고 번호 붙은 것을 가리키면 실제 번호로 바꾼다.
+# 다른 문서의 번호를 알아야 하므로 모든 문서를 읽은 뒤(env의 docs)에 부른다.
+PREVIEWS = {**dict.fromkeys(('.csv', '.tsv'), 'csv'),
+            **dict.fromkeys(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.avif'), 'image'),
+            **dict.fromkeys(('.txt', '.json', '.geojson', '.py', '.r', '.js', '.ts', '.css', '.sh', '.sql', '.yaml', '.yml', '.toml', '.bib', '.tex', '.log', '.xml'), 'text')}
+NUMBERED = r'(?:(?:그림|표) ?\d+|식 ?\(?\d+\)?|\d+(?:\.\d+)*절)'
+
+
+def link_target(href: str, md: PurePosixPath) -> tuple[PurePosixPath, str] | None:
+    """문서에 적은 상대 링크 → (저장소 맨 위에서 본 경로, # 뒤의 이름). 바깥 주소면 None."""
+    if not href or re.match(r'[a-z][a-z0-9+.-]*:|/', href, re.I):
+        return None
+    path, _, name = href.partition('#')
+    rel = posixpath.normpath(posixpath.join(md.parent.as_posix(), urllib.parse.unquote(path))) if path else md.as_posix()
+    return PurePosixPath(rel), urllib.parse.unquote(name)
+
+
+def resolve_links(tokens: list[Token], env: dict) -> None:
+    for t in tokens:
+        kids = t.children or [] if t.type == 'inline' else []
+        for k, c in enumerate(kids):
+            found = link_target(c.attrGet('href'), env['md']) if c.type == 'link_open' else None
+            if not found:
+                continue
+            path, name = found
+            md = path if path in env['docs'] else path / 'README.md'
+            if md not in env['docs']:
+                if path.suffix.lower() in PREVIEWS:
+                    c.attrSet('data-preview', PREVIEWS[path.suffix.lower()])
+                continue
+            c.attrSet('data-preview', 'doc')
+            if not name:
+                continue
+            where = f'{env["md"]}: {t.map[0] + 1}행: ' if t.map else f'{env["md"]}: '
+            env.setdefault('places', []).append((md, name, where))
+            real = env['docs'][md]['xref'].get(name, {}).get('text') or ''
+            word = kids[k + 1]
+            written = re.search(NUMBERED + r'\s*$', word.content) if word.type == 'text' and kids[k + 2].type == 'link_close' else None
+            if not written or not re.fullmatch(NUMBERED, real):
+                continue
+            if md == env['md']:
+                c.attrSet('class', 'xref')
+            if re.sub(r'[\s()]', '', written[0]) != re.sub(r'[\s()]', '', real):
+                env.get('notice', lambda _: None)(f'{where}{written[0].strip()}이라고 적은 링크를 실제 번호인 {real}(으)로 바꿨습니다')
+            word.content = word.content[:written.start()] + real
+
+
 def equation(tex: str, name: str | None, label: str | None) -> str:
     math = f'<div class="math block">\n{html.escape(tex)}</div>'
     if not label:
@@ -471,29 +481,6 @@ MERMAID_JS = (f'<script src="{MERMAID}" '
 
 # 실행 블록: ```python run은 빌드할 때(pyrun.py), ```js run은 브라우저에서 실행한다.
 # js run의 대기 그림과 ```js static의 결과는 빌드할 때 Chrome으로 만든다(jssnap.py). 결과 아래에 코드를 접어 둔다.
-RUN_STYLE = '''<style>
-.py-run, .js-run, .js-static { margin: 1rem 0 .25rem; }
-.run-fig { display: block; max-width: 100%; height: auto; }
-.run-dark { display: none; }
-:root[data-theme="dark"] .run-light { display: none; }
-:root[data-theme="dark"] .run-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .run-light { display: none; }
-  :root:not([data-theme="light"]) .run-dark { display: block; }
-}
-.py-run:empty { margin: 0; }
-/* 대체 그림이 있으면 실행이 끝날 때까지(또는 실패하면 계속) 그 그림을 보인다. 그동안 결과 칸은 폭을 잴 수 있게 높이만 없앤다 */
-.js-run.ready > .run-fallback { display: none; }
-.js-run:not(.ready):has(> .run-fallback) > .run-out { height: 0; overflow: hidden; visibility: hidden; }
-.js-snap svg { max-width: 100%; height: auto; }
-.run-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
-.run-text { margin: .5rem 0; font-size: .85rem; }
-.run-error { margin: .5rem 0; padding: .75rem 1rem; border: 1px solid #dc3c3d; border-radius: .5rem; font-size: .85rem; white-space: pre-wrap; }
-.run-code { margin: 0 0 1rem; font-size: .85rem; }
-.run-code summary { color: var(--fg-soft); cursor: pointer; }
-</style>'''
-
-
 RUN_OPTIONS = {'python': {'id', 'caption'}, 'js': {'id', 'caption', 'fallback'}, 'static': {'id', 'caption'},
                'mermaid': {'id', 'caption'}, 'math': {'id'}, 'csv': {'file', 'id', 'caption'}}
 RUN_NAMES = {'python': 'python run', 'js': 'js run', 'static': 'js static', 'mermaid': 'mermaid', 'math': 'math', 'csv': 'csv table'}
@@ -733,7 +720,9 @@ def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: se
                'static': {o['id']: o for _, lang, o in runs if lang == 'python' and o.get('id') in used},
                'read': lambda rel: timemachine.show(docs, sha, rel.as_posix()), 'file_link': lambda rel: blob(rel, 'raw'),
                'old': {'url': blob(path), 'before': before}}
-        body = add_heading_ids(MD.render(text, env))[0]
+        tokens = MD.parse(text, env)
+        resolve_links(tokens, env)
+        body = add_heading_ids(MD.renderer.render(tokens, MD.options, env))[0]
 
         def image(m: re.Match) -> str:
             alt = re.search(r'\balt="([^"]*)"', m[0])
@@ -1303,7 +1292,7 @@ def main() -> int:
     for md in md_list:
         page = out_dir(md)
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
-        env = {'xref': {}, 'docs': tables, 'number_sections': cfg['number_sections'], 'warn': warnings.append,
+        env = {'xref': {}, 'docs': tables, 'number_sections': cfg['number_sections'], 'warn': warnings.append, 'notice': notices.append,
                'bib': refs, 'read': lambda rel: (docs / rel).read_bytes() if rel in files else None,
                'base': './' if base == '.' else base + '/', 'page': page.as_posix(), 'md': md, 'snaps': snaps,
                **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
@@ -1313,6 +1302,7 @@ def main() -> int:
         tables[md] = {'title': plain_titles[md], 'xref': env['xref']}
     for md in md_list:
         env = envs[md]
+        resolve_links(parsed[md], env)
         body, toc = add_heading_ids(MD.renderer.render(parsed[md], MD.options, env))
         for slug in set(re.findall(r'<h[1-6] id="([^"]+)"', body)) & {k for k, v in env['xref'].items()}:
             if body.count(f' id="{slug}"') > 1:
@@ -1320,15 +1310,17 @@ def main() -> int:
         body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
         bodies[md], tocs[md] = body.replace('data-run-img="', 'src="'), toc
     for md in md_list:
+        for target, place, where in envs[md].get('places', []):
+            if f' id="{html.escape(place)}"' not in bodies[target]:
+                notices.append(f'{where}{target}에 {place}이라는 자리가 없습니다')
+    for md in md_list:
         page, env, body, toc, plain_title = out_dir(md), envs[md], bodies[md], tocs[md], plain_titles[md]
-        # 다른 문서의 수식과 그림을 미리보기로 띄우는 데 필요한 것도 불러온다.
-        doc_refs = env.get('doc_refs', set())
-        has_math = any('class="math ' in bodies[p] for p in {md} | doc_refs)
+        has_math = 'class="math ' in body
         # 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
         commit = commits.get(unicodedata.normalize('NFC', md.as_posix()))
         info = paper.read(cfg, front[md][0], md.as_posix() if front[md][0] else 'configure.yaml', warnings.append)
         full_url = urllib.parse.quote(page_url(md, base_url), safe=':/')
-        summary = description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib', 'docs', 'md')} | {'xref': {}})
+        summary = description(sources[md], {k: env.get(k, {}) for k in ('number_sections', 'static', 'bib', 'md')} | {'xref': {}})
         pages.append({'url': full_url, 'summary': summary, 'authors': [x['name'].strip('{}') for x in info['authors']], 'md': md, 'page': page.as_posix(), 'title': plain_title, 'commit': commit, 'info': info,
                       'extra': data_files(md, sources[md])})
         cut = body.index('</h1>') + len('</h1>\n') if body.startswith('<h1') else 0
@@ -1356,7 +1348,7 @@ def main() -> int:
             footer=f'<footer class="site-footer">{footer}{feed_link}</footer>',
             math_css=MATH_CSS if has_math else '',
             math_js=(MATH_JS if has_math else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
-            + (RUN_STYLE if any('class="run-code"' in bodies[p] for p in {md} | doc_refs) else '') + (JS_RUN_START if 'class="js-run"' in body else ''),
+            + (JS_RUN_START if 'class="js-run"' in body else ''),
         ), encoding='utf-8')
         search.append(('' if str(page) == '.' else page.as_posix() + '/', titles[md], body))
 

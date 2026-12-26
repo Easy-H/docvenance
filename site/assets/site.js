@@ -88,7 +88,8 @@ window.rsJsRun = (function () {
     };
   }
 
-  function parseCsv(text) {
+  // 행마다 칸의 목록. 빈 줄은 뺀다.
+  function csvRows(text, sep) {
     var rows = [], row = [], cell = '', quoted = false;
     for (var i = 0; i < text.length; i++) {
       var c = text[i];
@@ -97,15 +98,20 @@ window.rsJsRun = (function () {
         else if (c === '"') quoted = false;
         else cell += c;
       } else if (c === '"') quoted = true;
-      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === sep) { row.push(cell); cell = ''; }
       else if (c === '\n' || c === '\r') {
         if (c === '\r' && text[i + 1] === '\n') i++;
         row.push(cell); rows.push(row); row = []; cell = '';
       } else cell += c;
     }
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
-    var head = rows.shift() || [];
-    return rows.filter(function (r) { return r.length > 1 || r[0] !== ''; }).map(function (r) {
+    return rows.filter(function (r) { return r.length > 1 || r[0] !== ''; });
+  }
+  window.rsCsvRows = csvRows;
+
+  function parseCsv(text) {
+    var rows = csvRows(text, ','), head = rows.shift() || [];
+    return rows.map(function (r) {
       var o = {};
       head.forEach(function (h, k) {
         var s = r[k] === undefined ? '' : r[k];
@@ -342,11 +348,11 @@ window.rsJsRun = (function () {
   setupFilters();
 
   // ------------------------------------------------------------ 미리보기
-  // 각주 번호나 [@이름] 참조에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
-  // 다른 문서의 것([@문서.md#이름])은 그 페이지를 받아 와 보인다.
-  // 터치 화면에서는 한 번 누르면 미리보기, 미리보기의 「본문에서 보기」나 한 번 더 누르면 그 자리로 간다.
+  // 각주 번호, [@이름] 참조, 저장소 안의 문서나 파일을 가리키는 링크에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
+  // 다른 문서와 파일은 그때 받아 온다. 링크의 종류(data-preview)는 빌더가 붙인다(build.py의 resolve_links).
+  // 터치 화면에서는 한 번 누르면 미리보기, 미리보기의 「본문에서 보기」나 한 번 더 누르면 그 자리로 간다. 문서 링크는 바로 그 문서로 간다.
   (function () {
-    var LINKS = '.markdown .footnote-ref a, .markdown a.xref, .markdown a.ref-cite';
+    var LINKS = '.markdown .footnote-ref a, .markdown a.xref, .markdown a.ref-cite, .markdown a[data-preview]';
     var pop = null, owner = null, timer = 0, touch = false;
     var waiting = null, pages = {}; // 받는 중인 링크, 받아 둔 다른 문서
 
@@ -378,7 +384,8 @@ window.rsJsRun = (function () {
         var title = document.createElement('strong');
         title.append.apply(title, copyOf(target).childNodes);
         div.appendChild(title);
-        for (var el = target.nextElementSibling; el && !/^H[1-6]$/.test(el.tagName); el = el.nextElementSibling) {
+        var whole = target.tagName === 'H1'; // 문서 전체면 소제목을 지나서라도 첫 문단을 찾는다
+        for (var el = target.nextElementSibling; el && (whole || !/^H[1-6]$/.test(el.tagName)); el = el.nextElementSibling) {
           if (el.matches('p, ul, ol, blockquote')) { add(el); break; }
         }
       } else if (target.matches('.js-run')) {
@@ -403,7 +410,6 @@ window.rsJsRun = (function () {
       pop = owner = null;
     }
 
-    var elsewhere = function (link) { return link.matches('.xref-doc'); };
     function load(url) {
       return pages[url] = pages[url] || fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (text) {
         var doc = new DOMParser().parseFromString(text, 'text/html');
@@ -416,51 +422,135 @@ window.rsJsRun = (function () {
       }).catch(function (e) { delete pages[url]; throw e; });
     }
 
+    // 파일의 앞부분만 받는다. 뒤가 잘렸으면 온전하지 않은 마지막 줄을 버린다.
+    var HEAD = 65536;
+    function head(url) {
+      return fetch(url, { headers: { Range: 'bytes=0-' + (HEAD - 1) } }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.arrayBuffer();
+      }).then(function (bytes) {
+        var cut = bytes.byteLength >= HEAD, text;
+        try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.slice(0, HEAD), { stream: cut }); }
+        catch (e) { text = new TextDecoder('euc-kr').decode(bytes.slice(0, HEAD)); } // 한국어 엑셀이 저장한 CSV
+        return { text: cut ? text.slice(0, text.lastIndexOf('\n') + 1) || text : text, cut: cut };
+      });
+    }
+    function note(text) {
+      var p = document.createElement('p');
+      p.className = 'preview-note'; p.textContent = text;
+      return p;
+    }
+    // 파일 종류(data-preview) → 주소를 받아 보일 요소들을 돌려주는 함수
+    var FILES = {
+      csv: function (url) {
+        return head(url).then(function (file) {
+          var rows = window.rsCsvRows(file.text, /\.tsv$/i.test(new URL(url).pathname) ? '\t' : ',');
+          if (!rows.length) throw new Error('empty');
+          var t = document.createElement('table'), SHOWN = 8;
+          t.className = 'preview-table';
+          rows.slice(0, SHOWN + 1).forEach(function (r, i) {
+            var tr = i ? (t.tBodies[0] || t.createTBody()).insertRow() : t.createTHead().insertRow();
+            rows[0].forEach(function (_, k) {
+              var cell = document.createElement(i ? 'td' : 'th');
+              cell.textContent = r[k] === undefined ? '' : r[k];
+              tr.append(cell);
+            });
+          });
+          var more = rows.length - 1 > SHOWN;
+          return more ? [t, note((file.cut ? '' : '전체 ' + (rows.length - 1).toLocaleString() + '행 중 ') + '처음 ' + SHOWN + '행')] : [t];
+        });
+      },
+      text: function (url) {
+        return head(url).then(function (file) {
+          var lines = file.text.replace(/\s+$/, '').split(/\r?\n/), pre = document.createElement('pre'), SHOWN = 15;
+          pre.textContent = lines.slice(0, SHOWN).map(function (l) { return l.length > 300 ? l.slice(0, 300) + '…' : l; }).join('\n');
+          return lines.length > SHOWN || file.cut ? [pre, note('처음 ' + Math.min(SHOWN, lines.length) + '줄')] : [pre];
+        });
+      },
+      image: function (url) {
+        return new Promise(function (done, fail) {
+          var img = new Image();
+          img.alt = '';
+          img.onload = function () { done([img]); };
+          img.onerror = fail;
+          img.src = url;
+        });
+      },
+    };
+    var fileKind = function (link) { return Object.prototype.hasOwnProperty.call(FILES, link.dataset.preview) ? link.dataset.preview : ''; };
+    var plain = function (url) { return url.split('#')[0]; };
+    var elsewhere = function (link) { return link.dataset.preview === 'doc' && plain(link.href) !== plain(location.href); };
+
     function show(link) {
       clearTimeout(timer);
       if (owner === link || waiting === link) return;
       hide();
-      var id = decodeURIComponent(link.hash.slice(1));
-      if (!elsewhere(link)) { open(link, document.getElementById(id)); return; }
+      var id = decodeURIComponent(link.hash.slice(1)), kind = fileKind(link);
+      if (!kind && !elsewhere(link)) {
+        var here = document.getElementById(id);
+        if (here) open(link, [content(here)]);
+        return;
+      }
+      if (new URL(link.href).origin !== location.origin) return; // 이전 판에서 GitHub의 파일로 이은 링크
       waiting = link;
-      // 터치 화면에서 미리보기를 띄우지 못하면 그 문서로 간다.
-      var leave = function () { if (waiting === link) { waiting = null; if (touch) location.href = link.href; } };
-      load(link.href.split('#')[0]).then(function (doc) {
-        var target = doc.getElementById(id);
-        if (!target) { leave(); return; }
-        if (waiting === link) { waiting = null; open(link, target); }
-      }).catch(leave);
+      var ready = kind ? FILES[kind](link.href) : load(plain(link.href)).then(function (doc) {
+        var target = id ? doc.getElementById(id) : doc.querySelector('article.markdown h1') || doc.querySelector('article.markdown p');
+        if (!target) throw new Error('missing');
+        return [content(target), doc];
+      });
+      ready.then(function (got) {
+        if (waiting !== link) return;
+        waiting = null;
+        if (kind) open(link, got); else open(link, [got[0]], got[1]);
+      }).catch(function () {
+        if (waiting !== link) return;
+        waiting = null;
+        if (touch) location.href = link.href; // 터치 화면에서 미리보기를 띄우지 못하면 그 파일로 간다
+      });
     }
 
-    function open(link, target) {
-      if (!target) return;
+    // 다른 문서의 수식을 그리는 데 필요한 KaTeX는 그 문서가 쓰는 것을 그대로 불러온다.
+    function renderMath(doc) {
+      if (!pop.querySelector('.math:not(.rendered)')) return;
+      if (window.katex) { window.rsRenderMath(); return; }
+      doc.querySelectorAll('link[href*="/katex"], script[src*="/katex"]').forEach(function (from) {
+        var el = document.createElement(from.tagName), name = from.tagName === 'LINK' ? 'href' : 'src';
+        if (document.querySelector(from.tagName + '[' + name + '="' + from.getAttribute(name) + '"]')) return;
+        ['rel', 'integrity', 'crossorigin', name].forEach(function (a) { if (from.hasAttribute(a)) el.setAttribute(a, from.getAttribute(a)); });
+        el.onload = function () { window.rsRenderMath(); place(); };
+        document.head.appendChild(el);
+      });
+    }
+
+    // 아래에 자리가 없고 위가 더 넓으면 위에 놓는다.
+    function place() {
+      if (!pop) return;
+      var r = owner.getClientRects()[0] || owner.getBoundingClientRect();
+      var w = pop.offsetWidth, h = pop.offsetHeight, gap = 6;
+      var up = innerHeight - r.bottom < h + gap && r.top > innerHeight - r.bottom;
+      pop.style.left = scrollX + Math.max(16, Math.min(r.left, document.documentElement.clientWidth - w - 16)) + 'px';
+      pop.style.top = scrollY + (up ? r.top - h - gap : r.bottom + gap) + 'px';
+    }
+
+    // doc은 내용을 가져온 다른 문서다.
+    function open(link, parts, doc) {
       pop = document.createElement('div');
       pop.className = 'preview markdown';
       pop.id = 'preview';
       pop.setAttribute('role', 'tooltip');
-      pop.appendChild(content(target));
+      pop.append.apply(pop, parts);
       if (touch) {
         var go = document.createElement('a');
-        go.className = 'preview-go'; go.href = elsewhere(link) ? link.href : link.hash; go.textContent = elsewhere(link) ? '그 문서에서 보기' : '본문에서 보기';
+        go.className = 'preview-go'; go.href = fileKind(link) ? link.href : link.hash; go.textContent = fileKind(link) ? '파일 열기' : '본문에서 보기';
         go.addEventListener('click', function () { setTimeout(hide); });
         pop.appendChild(go);
       }
       owner = link;
       link.setAttribute('aria-describedby', 'preview');
-      if (elsewhere(link)) {
-        pop.querySelectorAll('pre.mermaid').forEach(function (el) {
-          var note = document.createElement('p'); note.textContent = '다이어그램은 그 문서에서 볼 수 있습니다.';
-          el.replaceWith(note);
-        });
-      }
+      if (doc) pop.querySelectorAll('pre.mermaid').forEach(function (el) { el.replaceWith(note('다이어그램은 그 문서에서 볼 수 있습니다.')); });
       body.appendChild(pop);
-      if (elsewhere(link)) window.rsRenderMath();
-      // 아래에 자리가 없고 위가 더 넓으면 위에 놓는다.
-      var r = link.getClientRects()[0] || link.getBoundingClientRect();
-      var w = pop.offsetWidth, h = pop.offsetHeight, gap = 6;
-      var up = innerHeight - r.bottom < h + gap && r.top > innerHeight - r.bottom;
-      pop.style.left = scrollX + Math.max(16, Math.min(r.left, document.documentElement.clientWidth - w - 16)) + 'px';
-      pop.style.top = scrollY + (up ? r.top - h - gap : r.bottom + gap) + 'px';
+      if (doc) renderMath(doc);
+      place();
     }
 
     var linkOf = function (e) { return e.target.closest ? e.target.closest(LINKS) : null; };
@@ -488,7 +578,8 @@ window.rsJsRun = (function () {
     document.addEventListener('click', function (e) {
       var link = linkOf(e);
       if (!link || inside(link)) return;
-      if (touch && owner !== link) { e.preventDefault(); show(link); } else hide();
+      var follow = link.dataset.preview === 'doc' && !link.matches('.xref');
+      if (touch && owner !== link && !follow) { e.preventDefault(); show(link); } else hide();
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide(); });
     addEventListener('resize', hide);

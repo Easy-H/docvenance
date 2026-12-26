@@ -105,7 +105,7 @@ def test_search_on_narrow_screen(open_page):
     ('fig-s', '정적결과말'), ('fig-m', '그 문서에서 볼 수 있습니다'), ('sec-c', '비교')])
 def test_preview(open_page, name, text):
     page = open_page()
-    page.locator(f'article.markdown p a.xref[href$="#{name}"]').first.hover()
+    page.locator(f'article.markdown p a[href$="#{name}"]').first.hover()
     expect(page.locator('.preview')).to_contain_text(text)
     if name == 'fig-map':
         page.wait_for_function("document.querySelector('.preview img').naturalWidth > 0")
@@ -114,18 +114,42 @@ def test_preview(open_page, name, text):
         expect(page.locator('.preview .run-dark')).to_be_hidden()
 
 
-def test_preview_on_touch(open_page, url):
+def test_preview_of_document(open_page):
+    page = open_page()
+    page.get_by_role('link', name='문서', exact=True).first.hover()
+    expect(page.locator('.preview')).to_contain_text('건주 여진 & 부')
+    expect(page.locator('.preview')).to_contain_text('돌아간다')  # 첫 문단
+
+
+@pytest.mark.parametrize('name, texts', [
+    ('표', ['이름', '10']), ('옛 표', ['행0', '전체 12행 중 처음 8행']), ('코드', ['x14 = 14', '처음 15줄']), ('그림', [])])
+def test_preview_of_file(open_page, name, texts):
+    page = open_page()
+    page.get_by_role('article').get_by_role('link', name=name, exact=True).hover()
+    preview = page.locator('.preview')
+    expect(preview).to_be_visible()
+    for text in texts:
+        expect(preview).to_contain_text(text)
+    if name == '그림':
+        page.wait_for_function("document.querySelector('.preview img').naturalWidth > 0")
+    if name == '코드':
+        expect(preview).not_to_contain_text('x15')
+
+
+def test_touch_previews_files_and_follows_documents(open_page):
     page = open_page(has_touch=True)
-    page.locator('a.xref-doc').first.tap()
-    page.locator('.preview-go').tap()
+    page.get_by_role('link', name='코드', exact=True).tap()
+    expect(page.locator('.preview')).to_contain_text('x0 = 0')
+    expect(page.locator('.preview-go')).to_have_text('파일 열기')
+    page.locator('a[href$="#fig-map"]').first.tap()
     page.wait_for_url(re.compile('#fig-map'))
 
 
 def test_touch_goes_there_when_preview_fails(open_page):
     page = open_page(has_touch=True)
-    page.route('**/cases/**', lambda r: r.abort() if r.request.resource_type == 'fetch' else r.continue_())
-    page.locator('a.xref-doc').first.tap()
-    page.wait_for_url(re.compile('#fig-map'))
+    page.route('**/*.svg', lambda r: r.abort() if r.request.resource_type == 'image' else r.continue_())
+    page.get_by_role('link', name='그림', exact=True).tap()
+    page.wait_for_url(re.compile(r'\.svg$'))
 
 
 def test_backlink_opens_section_and_is_not_printed(open_page):
@@ -176,14 +200,14 @@ def test_time_machine(open_page):
     page.locator('.tm-list button, .tm-list a').last.click()
     expect(page.locator('body')).to_have_class(re.compile('tm-old'))
     expect(page.locator('article')).not_to_contain_text('둘째 판에서 더한 말')
-    expect(page.locator('article a.xref-doc').first).to_contain_text('그림 1')
+    expect(page.locator('article a[href$="#fig-map"]').first).to_contain_text('그림 1')
 
 
 def test_archived_page_still_works(open_page, site):
     old = next((site.out / 'v').glob('*/index.html')).parent.relative_to(site.out)
     page = open_page(f'{old}/')
     expect(page.locator('.old-version')).to_be_visible()
-    page.locator('a.xref-doc').first.hover()
+    page.locator('a[href$="#fig-map"]').first.hover()
     expect(page.locator('.preview')).to_contain_text('지도')
     search(page, '홍타이지')
     page.press(SEARCH, 'Enter')
@@ -194,3 +218,7 @@ def test_libraries_load_from_cdn(open_page):
     # 주소나 무결성 해시가 틀리면 수식과 다이어그램이 원문 그대로 남는다.
     expect(open_page('cases/건주 여진/', network=True).locator('.math .katex').first).to_be_visible(timeout=20000)
     expect(open_page('cases/', network=True).locator('.mermaid svg').first).to_be_visible(timeout=20000)
+    # 수식이 없는 문서에서 다른 문서의 수식을 미리 보면 KaTeX를 그때 불러온다.
+    page = open_page(network=True)
+    page.locator('a[href$="#eq-e"]').first.hover()
+    expect(page.locator('.preview .katex').first).to_be_visible(timeout=20000)
