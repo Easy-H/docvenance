@@ -198,6 +198,8 @@ window.rsJsRun = (function () {
       button.className = 'sort-button';
       while (th.firstChild) button.appendChild(th.firstChild);
       th.appendChild(button);
+      // 각주 링크는 버튼 밖에 둔다(누르면 정렬되지 않고 각주로 가게).
+      button.querySelectorAll('.footnote-ref').forEach(function (ref) { th.appendChild(ref); });
       th.setAttribute('aria-sort', 'none');
       button.addEventListener('click', function () {
         state.dir = state.col === col ? (state.dir + 1) % 3 : 1;
@@ -207,7 +209,12 @@ window.rsJsRun = (function () {
         });
         var rows = original.slice();
         if (state.dir) {
-          var text = function (row) { return row.cells[col] ? row.cells[col].textContent.trim() : ''; };
+          var text = function (row) {
+            if (!row.cells[col]) return '';
+            var cell = row.cells[col].cloneNode(true);
+            cell.querySelectorAll('.footnote-ref').forEach(function (ref) { ref.remove(); }); // 각주 번호는 값이 아니다
+            return cell.textContent.trim();
+          };
           var numeric = rows.every(function (row) { return text(row) === '' || cellNumber(text(row)) !== null; });
           var sign = state.dir === 1 ? 1 : -1;
           rows.sort(function (a, b) {

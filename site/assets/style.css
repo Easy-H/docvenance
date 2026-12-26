@@ -116,6 +116,12 @@ a:hover { text-decoration: underline; }
 .markdown ul, .markdown ol { margin: .5rem 0; padding-left: 1.5rem; }
 .markdown li { margin: .25rem 0; }
 .markdown li > ul, .markdown li > ol { margin: .2rem 0; }
+/* 각주. 번호가 줄 간격을 벌리지 않게 한다 */
+.markdown sup { font-size: .75em; line-height: 0; }
+.footnote-ref a { padding: 0 .15em; }
+.footnotes { margin-top: 3rem; padding-top: .75rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .875rem; }
+.footnotes p { margin: .25rem 0; }
+.footnotes ::marker { font-variant-numeric: tabular-nums; }
 .markdown li > p { margin: .25rem 0; }
 .markdown blockquote { margin: 1rem 0; padding: .25rem 1rem; color: var(--fg-soft); border-left: .25rem solid var(--line); }
 .markdown code { padding: .15em .35em; border-radius: .25rem; background: var(--bg-soft); font: .875em var(--font-mono); }
@@ -137,6 +143,9 @@ th[aria-sort="ascending"] .sort-button::after { content: "▲"; opacity: 1; colo
 th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; color: var(--accent); }
 .markdown th[style*="center"] .sort-button { justify-content: center; }
 .markdown th[style*="right"] .sort-button { justify-content: flex-end; }
+/* 머리글의 각주 번호는 버튼 옆에 나란히 둔다 */
+.markdown th:has(> .footnote-ref) { padding-right: .6rem; }
+.markdown th:has(> .footnote-ref) .sort-button { display: inline-flex; width: auto; padding-right: .15rem; }
 
 /* ---------------------------------------------------------------- 제안하기 */
 .fab { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: .6rem; }

@@ -37,6 +37,7 @@ from string import Template
 import yaml
 from markdown_it import MarkdownIt
 from mdit_py_plugins.dollarmath import dollarmath_plugin
+from mdit_py_plugins.footnote import footnote_plugin
 
 HERE = Path(__file__).resolve().parent
 
@@ -84,6 +85,8 @@ HOME: PurePosixPath | None = None
 # 빌더는 TeX를 그대로 span/div.math에 담고, 브라우저에서 KaTeX가 그린다(수식이 있는 페이지만 KaTeX를 불러온다).
 # $5 같은 금액이 수식으로 읽히지 않게, 숫자에 붙은 $는 수식으로 보지 않는다.
 MD = MarkdownIt('gfm-like').use(dollarmath_plugin, allow_digits=False, double_inline=True)
+# 각주: GitHub과 같이 [^이름]과 [^이름]: 내용만 받는다(GitHub에 없는 ^[내용]은 받지 않는다).
+MD.use(footnote_plugin, inline=False)
 _fence = MD.renderer.rules['fence']
 
 
@@ -106,6 +109,32 @@ def _math_fence(self, tokens, idx, options, env):
 
 
 MD.add_render_rule('fence', _math_fence)
+
+
+def _footnote_ref(self, tokens, idx, options, env):
+    n, sub = tokens[idx].meta['id'] + 1, tokens[idx].meta.get('subId', 0)
+    return (f'<sup class="footnote-ref"><a href="#fn{n}" id="fnref{n}{f"-{sub + 1}" if sub else ""}" '
+            f'aria-label="각주 {n}">{n}</a></sup>')
+
+
+def _footnote_anchor(self, tokens, idx, options, env):
+    # 같은 각주를 여러 번 달았으면 되돌아가는 링크도 그만큼 나온다. 뒤의 글자는 iOS가 이모지로 바꾸지 않게 한다.
+    n, sub = tokens[idx].meta['id'] + 1, tokens[idx].meta.get('subId', 0)
+    nth = f'<sup>{sub + 1}</sup>' if sub else ''
+    return (f' <a href="#fnref{n}{f"-{sub + 1}" if sub else ""}" class="footnote-backref" '
+            f'aria-label="각주 {n}을 단 곳으로 돌아가기">\u21a9\ufe0e{nth}</a>')
+
+
+MD.add_render_rule('footnote_ref', _footnote_ref)
+MD.add_render_rule('footnote_anchor', _footnote_anchor)
+MD.add_render_rule('footnote_block_open', lambda self, tokens, idx, options, env:
+                   '<section class="footnotes" aria-label="각주">\n<ol>\n')
+
+
+def missing_footnotes(source: str) -> list[str]:
+    """내용([^이름]: …)이 없는 각주 표시. 코드 안의 것은 세지 않는다."""
+    return [m for t in MD.parse(source) if t.type == 'inline'
+            for c in t.children if c.type == 'text' for m in re.findall(r'\[\^[^\]\s]+\]', c.content)]
 
 KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.2/dist'
 MATH_CSS = (f'<link rel="stylesheet" href="{KATEX}/katex.min.css" '
@@ -259,7 +288,7 @@ def theme_style(theme: dict) -> str:
 def h1(text: str) -> str | None:
     for line in text.splitlines():
         if line.startswith('# '):
-            return line[2:].strip()
+            return re.sub(r'\[\^[^\]\s]+\]', '', line[2:]).strip()
     return None
 
 
@@ -270,6 +299,11 @@ def rel_url(dest: PurePosixPath, page: PurePosixPath) -> str:
 
 
 # ---------------------------------------------------------------- 본문 다듬기
+
+def strip_footnote_marks(s: str) -> str:
+    """각주 번호와 되돌아가는 링크를 뺀다(목차, 제목 앵커, 검색에 섞이지 않게)."""
+    return re.sub(r'<sup class="footnote-ref">.*?</sup>| <a [^>]*class="footnote-backref".*?</a>', '', s)
+
 
 def strip_tags(s: str) -> str:
     return html.unescape(re.sub(r'<[^>]+>', '', s))
@@ -288,7 +322,7 @@ def add_heading_ids(body: str) -> tuple[str, list[tuple[int, str, str]]]:
 
     def repl(m: re.Match) -> str:
         level, inner = int(m.group(1)), m.group(2)
-        text = strip_tags(inner).strip()
+        text = strip_tags(strip_footnote_marks(inner)).strip()
         base = github_slug(text)
         n = seen.get(base, 0)
         seen[base] = n + 1
@@ -464,6 +498,8 @@ def main() -> int:
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
         env = {'base': './' if base == '.' else base + '/',
                'py': run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
+        for mark in missing_footnotes(sources[md]):
+            warnings.append(f'{md}: 내용이 없는 각주 {mark}')
         body, toc = add_heading_ids(MD.render(sources[md], env))
         body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
         body = body.replace('data-run-img="', 'src="')
@@ -494,7 +530,7 @@ def main() -> int:
         search.append({
             'u': '' if str(page) == '.' else page.as_posix() + '/',
             't': titles[md],
-            'x': re.sub(r'\s+', ' ', strip_tags(body.replace('aria-hidden="true">#</a>', '></a>'))).strip(),
+            'x': re.sub(r'\s+', ' ', strip_tags(strip_footnote_marks(body).replace('aria-hidden="true">#</a>', '></a>'))).strip(),
         })
 
     (out / 'assets' / 'search.json').write_text(json.dumps(search, ensure_ascii=False), encoding='utf-8')
