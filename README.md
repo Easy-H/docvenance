@@ -20,7 +20,8 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
   → 그 저장소에 「지적」 라벨로 이슈 생성
 ```
 
-- 폼은 페이지가 속한 저장소 이름을 함께 보낸다. relay는 그 저장소가 `ALLOWED_REPOS`에 있고, 페이지 주소가 그 저장소의 사이트(`https://easy-h.github.io/<저장소>/`)일 때만 이슈를 만든다.
+- 폼은 페이지가 속한 저장소 이름을 함께 보낸다. relay는 그 저장소가 `ALLOWED_REPOS`에 있고, 요청 출처가 `ALLOWED_ORIGINS`에 맞고, 페이지 주소가 그 저장소의 사이트(`<출처>/<저장소>/`)일 때만 이슈를 만든다.
+- `ALLOWED_ORIGINS`는 쉼표로 여러 개를 적고, 하위 도메인 자리에 `*`를 쓸 수 있다(`https://*.github.io`). github.io 사이트는 저장소 주인의 사이트(`https://<주인>.github.io`)에서 온 요청만 그 저장소에 접수한다.
 - 연락처는 제출자가 「공개 이슈에 함께 올리는 데 동의」를 체크했을 때만 받고, 이슈 본문에 넣는다. 체크하지 않으면 보내지도 저장하지도 않는다.
 - 접수처 주소는 사이트에 그대로 드러난다. GitHub 토큰은 Cloudflare의 비밀 값에만 있다. 악용은 출처 확인, 저장소 허용 목록, 요청 수 제한(IP별 1분 5건, 전체 1분 30건), 숨김 칸으로 막는다.
 
@@ -50,7 +51,7 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
    ```
 
 2. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
-3. 지적을 받으려면 접수처의 `relay/wrangler.toml`의 `ALLOWED_REPOS`에 저장소를 추가해 push하고, GitHub 토큰의 대상 저장소에도 넣는다.
+3. 지적을 받으려면 접수처의 `relay/wrangler.toml`의 `ALLOWED_REPOS`에 저장소를 추가해 push하고, GitHub 토큰의 대상 저장소에도 넣는다. fine-grained 토큰은 주인(개인 계정 또는 조직) 하나의 저장소만 고를 수 있다.
 
 워크플로 입력값
 
@@ -104,7 +105,7 @@ nav:
    - Worker 이름은 `relay/wrangler.toml`의 `name`과 같은 `research-site-relay`로 한다.
    - 빌드 설정: Root directory `relay`(화면에 바로 보이지 않으면 고급 설정을 펼친다), Deploy command `npx wrangler deploy`. Build watch paths가 있으면 `relay/*`로 둔다.
    - 배포 뒤 Worker의 Settings → Variables and Secrets에서 `GITHUB_TOKEN`을 **Secret** 유형으로 넣는다.
-   - 공개돼도 되는 설정(`ALLOWED_REPOS`, `ALLOWED_ORIGIN`)과 요청 수 제한은 `relay/wrangler.toml`에 있다. 바꾸려면 이 파일을 고쳐 push한다.
+   - 공개돼도 되는 설정(`ALLOWED_REPOS`, `ALLOWED_ORIGINS`)과 요청 수 제한은 `relay/wrangler.toml`에 있다. 바꾸려면 이 파일을 고쳐 push한다.
    - 주소는 `https://research-site-relay.<계정 서브도메인>.workers.dev`다. `/health`가 `{"ok":true}`를 돌려주면 된다.
    - 대시보드 대신 터미널로 하려면 `cd relay && npm install && npx wrangler login && npx wrangler deploy && npx wrangler secret put GITHUB_TOKEN`.
 4. **접수처 주소 넣기**: 연구 저장소의 `site.yml`에 `with: feedback_endpoint: <Worker 주소>`를 넣고 push한다.
@@ -116,7 +117,7 @@ research-site를 포크하면 빌더와 접수처를 자기 것으로 쓸 수 �
 1. research-site를 포크하고 공개 저장소로 둔다.
 2. 연구 저장소의 `site.yml`에서 `uses:`의 저장소를 포크로 바꾸고, `with:`에 `site_repository: <내 계정>/research-site`를 넣는다(빌더 파일도 포크에서 가져오게).
 3. 지적을 받지 않을 거면 `feedback_endpoint`를 넣지 않는다. 그러면 「!」 버튼이 나오지 않고, 접수처를 따로 만들 필요도 없다.
-4. 지적을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `ALLOWED_REPOS`와 `ALLOWED_ORIGIN`(`https://<내 계정>.github.io`)을 자기 것으로 바꾼다.
+4. 지적을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `ALLOWED_REPOS`를 자기 저장소로 바꾼다. 사이트가 github.io에 있으면 `ALLOWED_ORIGINS`는 그대로 둬도 된다.
 
 ## 로컬에서 확인
 
