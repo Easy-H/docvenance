@@ -11,7 +11,7 @@ on:
   workflow_call:
 
 env:
-  # Railway 접수처 주소(공개돼도 되는 값). 비우면 폼이 「준비 중」으로 보인다.
+  # Cloudflare Worker 접수처 주소(공개돼도 되는 값). 비우면 폼이 「준비 중」으로 보인다.
   FEEDBACK_ENDPOINT: ''
 
 jobs:

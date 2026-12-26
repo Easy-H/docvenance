@@ -3,7 +3,7 @@
 연구 저장소에는 문서만 둔다. 설정, 목차, 지적하기 폼은 모두 여기서 만든다.
 
     python site/build.py --docs <연구 저장소 경로> --repo Easy-H/manchurian-expansion \
-        [--endpoint https://….up.railway.app] [--out site] [--serve]
+        [--endpoint https://research-site-relay.<서브도메인>.workers.dev] [--out site] [--serve]
 
 목차
 - 폴더 구조를 그대로 따른다. 각 폴더의 README.md가 그 폴더의 첫 페이지이고, README의 H1이 절 이름이 된다.
