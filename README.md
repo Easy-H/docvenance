@@ -60,4 +60,5 @@ tests/                       빌더 테스트
 | [접수처 붙이기 ↗](https://github.com/apps/research-site-relay) | GitHub 앱 페이지로 이동한다. 「Install」을 눌러 제안을 받을 저장소를 고른다. 나머지 두 단계는 [제안하기](docs/feedback.md#접수처-붙이기)에 있다 |
 | [접수처 직접 만들기](docs/relay-setup.md) | 자기 GitHub App과 Cloudflare Worker로 운영할 때만 |
 | [포크해서 쓰기](docs/fork.md) | 빌더와 접수처를 자기 것으로 쓰기 |
+| [기능 추가 철칙](docs/principles.md) | 새 기능을 넣기 전에 확인할 기준 |
 | [로컬 확인과 빌더 구조](docs/development.md) | 로컬에서 빌드하기, 테스트, 빌더와 디자인 파일 |
