@@ -7,7 +7,7 @@ import io
 import posixpath
 import re
 import urllib.parse
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 LIMIT = 1000  # 페이지가 무거워지지 않게 이만큼만 넣고, 나머지는 내려받게 한다
 NUMBER = re.compile(r'[+\-−]?(\d[\d,]*)?\.?\d+(e[+-]?\d+)?%?', re.I)
@@ -20,21 +20,23 @@ def decode(data: bytes) -> str:
         return data.decode('cp949')  # 한국어 엑셀이 저장한 CSV
 
 
-def render(body: str, opts: dict, md: PurePosixPath, docs: Path, files: set, warn) -> str:
+def render(body: str, opts: dict, md: PurePosixPath, read, warn, link=None) -> str:
+    """read(경로)는 파일의 내용(없으면 None), link(경로)는 내려받을 주소(없으면 문서 기준 상대 경로 그대로)를 돌려준다."""
     path = opts.get('file')
     if path:
         if body.strip():
             warn('file이 있으면 블록 안에는 내용을 적지 않습니다')
         rel = PurePosixPath(posixpath.normpath(posixpath.join(md.parent.as_posix(), path)))
-        if rel not in files:
+        data = read(rel)
+        if data is None:
             warn(f'CSV 파일이 없습니다: {path}')
             return ''
         try:
-            text = decode((docs / rel).read_bytes())
+            text = decode(data)
         except UnicodeDecodeError:
             warn(f'CSV 파일의 글자를 읽을 수 없습니다(UTF-8이나 CP949로 저장하세요): {path}')
             return ''
-        href, name = path, rel.name
+        href, name = link(rel) if link else path, rel.name
     else:
         text, name = body, f'{opts.get("id", "table")}.csv'
         href = 'data:text/csv;charset=utf-8,' + urllib.parse.quote('\ufeff' + body)

@@ -42,6 +42,7 @@ import bib
 import csvtable
 import jssnap
 import paper
+import timemachine
 import yaml
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -85,6 +86,11 @@ CONFIG_KEYS = {
         'folders': {},        # README 없는 폴더의 표시 이름
         'order': [],          # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
     },
+    'time_machine': {
+        'enabled': False,     # true면 문서의 이전 판을 사이트에서 볼 수 있다
+        'hide': [],           # 타임머신을 만들지 않을 문서
+        'hide_commits': [],   # 보이지 않을 판(커밋 해시 앞 7자 이상, 따옴표로 감싼다)
+    },
     'number_sections': False,  # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
     'python_requirements': None,  # ```python run 블록이 쓰는 패키지 목록 파일(예: analysis/requirements.txt). 빌드 워크플로가 설치한다
 }
@@ -111,6 +117,8 @@ def _math_fence(self, tokens, idx, options, env):
     label = token.meta.get('label')
     if run == 'math':
         return equation(token.content, opts.get('id'), label)
+    if run in ('python', 'js', 'static') and 'old' in env:
+        return gone_box(token, run, opts, env, label)
     if run == 'python':
         # 빌드할 때 미리 실행한 결과(run_python)를 넣는다.
         if token.map[0] not in env.get('py', {}):
@@ -122,7 +130,7 @@ def _math_fence(self, tokens, idx, options, env):
         return js_box(token.content, opts, env, run == 'static', token.map[0] + 1, label)
     if run == 'csv':
         where = f'{env.get("md")}: csv table 블록({token.map[0] + 1}행)'
-        inner = csvtable.render(token.content, opts, env['md'], env['docs'], env['files'], lambda w: env['warn'](f'{where}: {w}')) if 'docs' in env else ''
+        inner = csvtable.render(token.content, opts, env['md'], env['read'], lambda w: env['warn'](f'{where}: {w}'), env.get('file_link')) if 'read' in env else ''
         return run_box('csv-table', opts, '', inner, opts.get('caption'), label)
     if run == 'mermaid':
         # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
@@ -369,7 +377,7 @@ MERMAID = 'https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js'
 MERMAID_JS = (f'<script src="{MERMAID}" '
               'integrity="sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F" crossorigin="anonymous"></script>\n'
               '<script>window.rsRenderMermaid && window.rsRenderMermaid();</script>\n'
-              '<style>.markdown pre.mermaid { padding: 0; background: none; text-align: center; }</style>')
+              )
 
 
 # 실행 블록: ```python run은 빌드할 때(pyrun.py), ```js run은 브라우저에서 실행한다.
@@ -597,6 +605,63 @@ def run_python(md: PurePosixPath, source: str, docs: Path, fig_dir: Path, warn) 
     return {'py': out, 'static': static, 'exports': exports}
 
 
+# ---------------------------------------------------------------- 이전 판
+
+def gone(url: str, changed: bool = False, tag: str = 'div', alt: str = '') -> str:
+    """이전 판의 그림 자리. 옛 코드는 실행하지 않고 그림도 싣지 않는다."""
+    name = f' 「{alt}」' if alt else ''
+    return (f'<{tag} class="tm-gone">이 자리에 그림이 있었음{name} · <a href="{html.escape(url)}">이 판을 GitHub에서 보기</a>'
+            + (' · <strong>그림 코드가 바뀜</strong>' if changed else '') + f'</{tag}>')
+
+
+def gone_box(token: Token, run: str, opts: dict, env: dict, label: str | None) -> str:
+    old = env['old']
+    if run == 'python' and opts.get('id') in env['static']:
+        return ''  # 대체 그림의 자리는 js run 쪽에 있다
+    caption = opts.get('caption') or env['static'].get(opts.get('fallback'), {}).get('caption')
+    changed = old['before'] is not None and token.content not in old['before']
+    return run_box('tm-fig', opts, '', gone(old['url'], changed), caption, label)
+
+
+def old_versions(md: PurePosixPath, docs: Path, cfg: dict, repo: str, md_set: set, files: set, dirs: set, seen: set[str]) -> list[dict]:
+    """문서의 판을 최신부터 렌더링한다. 판이 하나뿐이면 비어 있다. seen에는 본 커밋을 모은다."""
+    versions = timemachine.history(docs, unicodedata.normalize('NFC', md.as_posix()))
+    seen |= {v['sha'] for v in versions}
+    hidden = tuple(str(c).lower() for c in cfg['time_machine']['hide_commits'])
+    versions = versions[:1] + [v for v in versions[1:] if not (hidden and v['sha'].startswith(hidden))]
+    if len(versions) < 2:
+        return []
+    before = None
+    for v in reversed(versions):
+        sha, path = v['sha'], PurePosixPath(v['path'])
+        blob = lambda p, kind='blob': f'https://github.com/{repo}/{kind}/{sha}/{urllib.parse.quote(str(p))}'
+        text = paper.front_matter(v['source'])[1]
+        refs = {}
+        for f in [cfg['bibliography']] if isinstance(cfg['bibliography'], str) else cfg['bibliography']:
+            refs = bib.parse((timemachine.show(docs, sha, f) or b'').decode('utf-8-sig', 'replace'))[0] | refs
+        runs = [(t, *run_info(t.info)[:2]) for t in MD.parse(text) if t.type == 'fence' and run_info(t.info)[0] in ('python', 'js', 'static')]
+        used = {o['fallback'] for _, _, o in runs if 'fallback' in o}
+        codes = [t.content for t, _, _ in runs]
+        env = {'xref': {}, 'number_sections': cfg['number_sections'], 'warn': lambda w: None, 'bib': refs, 'md': path,
+               'static': {o['id']: o for _, lang, o in runs if lang == 'python' and o.get('id') in used},
+               'read': lambda rel: timemachine.show(docs, sha, rel.as_posix()), 'file_link': lambda rel: blob(rel, 'raw'),
+               'old': {'url': blob(path), 'before': before}}
+        body = add_heading_ids(MD.render(text, env))[0]
+
+        def image(m: re.Match) -> str:
+            alt = re.search(r'\balt="([^"]*)"', m[0])
+            return gone(blob(path), tag='span', alt=html.unescape(alt[1]).strip() if alt else '')
+        body = re.sub(r'<img\b[^>]*>', image, body)
+        v['html'] = rewrite_links(body, path, md_set, files, dirs, repo, lambda w: None, out_dir(md), blob)
+        v['codes'] = before = codes
+    return versions
+
+
+def tag_urls(tags: str) -> dict[str, str]:
+    """<link>, <script> 태그의 주소 → 무결성 해시."""
+    return dict(re.findall(r'(?:href|src)="([^"]+)"\s+integrity="([^"]+)"', tags))
+
+
 # ---------------------------------------------------------------- 문서 모으기
 
 def visible(rel: PurePosixPath) -> bool:
@@ -677,7 +742,7 @@ def site_url(cfg: dict, repo: str) -> str:
 
 def readable_url(url: str) -> str:
     """사람이 읽을 인용문에 쓰는 주소. 한글은 그대로 두고 공백, 괄호처럼 주소를 끊는 글자만 바꾼다."""
-    return ''.join(c if ord(c) > 127 else urllib.parse.quote(c, safe=":/-._~") for c in url)
+    return ''.join(c if ord(c) > 127 else urllib.parse.quote(c, safe=":/?=-._~") for c in url)
 
 
 def description(source: str, env: dict, limit: int = 150) -> str:
@@ -730,7 +795,7 @@ def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], 
     text = '. '.join(parts) + (f'. https://doi.org/{doi}' if doi else '') + f'. {readable_url(url)}' + (f' (인용한 판: {readable_url(version)})' if version else '')
 
     # LaTeX에서 한글 주소가 깨지지 않게 BibTeX에는 %로 바꾼 주소를 넣는다.
-    quoted = lambda u: urllib.parse.quote(u, safe=':/')
+    quoted = lambda u: urllib.parse.quote(u, safe=':/?=')
     fields = [('author', '{' + ' and '.join(authors) + '}')] if authors else []
     fields.append(('title', '{{' + tex_escape(title) + '}}'))
     if site_name != title:
@@ -748,7 +813,8 @@ def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], 
     return text, '@misc{' + key + ',\n' + ',\n'.join(f'  {k} = {v}' for k, v in fields) + '\n}'
 
 
-def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str], info: dict) -> str:
+def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite: tuple[str, str], info: dict,
+              history: str = '') -> str:
     """제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보."""
     link = lambda kind, text: (f'<a href="{html.escape(f"https://github.com/{repo}/{kind}/main/{urllib.parse.quote(md.as_posix())}")}" '
                                f'target="_blank" rel="noopener">{text}</a>')
@@ -756,6 +822,8 @@ def page_meta(md: PurePosixPath, repo: str, commit: tuple[str, str] | None, cite
     if commit:
         date = commit[1]
         items = [f'<span>최종 수정 <time datetime="{date}">{date}</time></span>', link('commits', '변경 이력')] + items
+    if history:
+        items.insert(2 if commit else 0, f'<button type="button" aria-haspopup="dialog" data-tm="{history}">타임머신</button>')
     items += paper.items(info)
     items.append('<button type="button" aria-expanded="false" aria-controls="cite" data-cite>인용</button>')
     copy = '<button type="button" data-copy>복사</button>'
@@ -779,6 +847,8 @@ def load_config(docs: Path, warn) -> dict:
     path = docs / 'configure.yaml'
     raw = yaml.safe_load(path.read_text(encoding='utf-8')) if path.exists() else {}
     raw = raw or {}
+    if isinstance(raw.get('time_machine'), bool):
+        raw['time_machine'] = {'enabled': raw['time_machine']}
 
     def merge(defaults: dict, given: dict, where: str) -> dict:
         out = {}
@@ -870,8 +940,10 @@ def add_heading_ids(body: str) -> tuple[str, list[tuple[int, str, str]]]:
     return re.sub(r'<h([1-6])((?: data-(?:id|n)="[^"]*")*)>(.*?)</h\1>', repl, body, flags=re.S), toc
 
 
-def rewrite_links(body: str, src: PurePosixPath, md_set: set, files: set, dirs: set, repo: str, warn) -> str:
-    page = out_dir(src)
+def rewrite_links(body: str, src: PurePosixPath, md_set: set, files: set, dirs: set, repo: str, warn,
+                  page: PurePosixPath | None = None, missing=None) -> str:
+    """상대 링크를 사이트 주소로 바꾼다. missing(경로)이 있으면 찾을 수 없는 링크를 그 주소로 잇고 경고하지 않는다."""
+    page = page or out_dir(src)
 
     def target(path: str, frag: str) -> str | None:
         rel = PurePosixPath(posixpath.normpath(posixpath.join(src.parent.as_posix(), urllib.parse.unquote(path))))
@@ -891,6 +963,9 @@ def rewrite_links(body: str, src: PurePosixPath, md_set: set, files: set, dirs: 
             return m.group(0)
         path, _, frag = url.partition('#')
         new = target(path, '#' + frag if frag else '')
+        if new is None and missing:
+            rel = posixpath.normpath(posixpath.join(src.parent.as_posix(), urllib.parse.unquote(path)))
+            new = missing(rel) if not rel.startswith('..') else '#'
         if new is None:
             warn(f'{src}: 찾을 수 없는 링크 {url}')
             return m.group(0)
@@ -1006,6 +1081,13 @@ def main() -> int:
     for h in cfg['nav']['hide']:
         if PurePosixPath(h) not in md_set:
             warnings.append(f'configure.yaml: nav.hide의 {h}가 없습니다')
+    tm = cfg['time_machine']
+    for h in tm['hide']:
+        if PurePosixPath(h) not in md_set:
+            warnings.append(f'configure.yaml: time_machine.hide의 {h}가 없습니다')
+    for c in tm['hide_commits']:
+        if not isinstance(c, str) or not re.fullmatch(r'[0-9a-fA-F]{7,40}', c):
+            warnings.append(f'configure.yaml: time_machine.hide_commits에는 커밋 해시를 7자 이상, 따옴표로 감싸 적습니다: {c}')
     site_name = cfg['title'] or titles.get(PurePosixPath('README.md'), name)
     tree = nav_tree(md_set, titles, cfg['nav'])
     theme = cfg['theme']
@@ -1048,7 +1130,7 @@ def main() -> int:
         page = out_dir(md)
         base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
         env = {'xref': {}, 'number_sections': cfg['number_sections'], 'warn': warnings.append,
-               'bib': refs, 'docs': docs, 'files': files,
+               'bib': refs, 'read': lambda rel: (docs / rel).read_bytes() if rel in files else None,
                'base': './' if base == '.' else base + '/', 'page': page.as_posix(), 'md': md, 'snaps': snaps,
                **run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
         for mark in missing_footnotes(sources[md]):
@@ -1100,8 +1182,18 @@ def main() -> int:
 
     fill_snaps(out, a.repo, snaps, search, warnings.append, notices.append)
     # 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.
+    seen: set[str] = set()
+    libs = {'math': tag_urls(MATH_CSS + MATH_JS), 'mermaid': tag_urls(MERMAID_JS)}
     for p in pages:
         dest = out / p['page'] / 'index.html'
+        history = ''
+        # 기록이 일부만 있으면(commits가 비면) 만들지 않는다.
+        if tm['enabled'] and commits and p['md'].as_posix() not in tm['hide']:
+            versions = old_versions(p['md'], docs, cfg, a.repo, md_set, files, dirs, seen)
+            if versions:
+                history = timemachine.write(out / p['page'] / '_history', versions, libs)
+            # 판이 하나뿐이어도 나중에 바뀌면 이 주소로 지금 판이 열린다.
+            p['v'] = versions[0]['sha'] if versions else p['commit'][0] if p['commit'] else ''
         text = dest.read_text(encoding='utf-8')
         version, new = '', False
         if vault:
@@ -1109,11 +1201,15 @@ def main() -> int:
             version, new = vault.version(p['page'], article, p['extra'])
         names = [x['name'] for x in p['info']['authors']]
         cite = citation(p['md'], p['title'], site_name, names, base_url, a.repo, p['commit'], p['info']['doi'],
-                        vault.url(p['page'], version) if vault else '')
-        text = text.replace(META_MARK, page_meta(p['md'], a.repo, p['commit'], cite, p['info']), 1)
+                        vault.url(p['page'], version) if vault else
+                        f'{page_url(p["md"], base_url)}?v={p["v"][:10]}' if p.get('v') else '')
+        text = text.replace(META_MARK, page_meta(p['md'], a.repo, p['commit'], cite, p['info'], history), 1)
         dest.write_text(text, encoding='utf-8')
         if new:
             vault.save(p['page'], version, text, p['extra'])
+    for c in tm['hide_commits'] if tm['enabled'] and commits else []:
+        if isinstance(c, str) and not any(s.startswith(c.lower()) for s in seen):
+            warnings.append(f'configure.yaml: time_machine.hide_commits의 {c}는 문서의 판이 아닙니다')
     if vault and (size := vault.publish()) > 700_000_000:
         notices.append(f'보관한 판이 {size // 1_000_000}MB입니다. GitHub Pages 사이트는 1GB까지입니다')
     (out / 'assets' / 'search.json').write_text(json.dumps(search, ensure_ascii=False), encoding='utf-8')

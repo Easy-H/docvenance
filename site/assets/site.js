@@ -1,7 +1,7 @@
 // 수식: 빌더가 span/div.math에 담아 둔 TeX를 KaTeX로 그린다. KaTeX는 수식이 있는 페이지에서만 불러온다.
 window.rsRenderMath = function () {
   if (!window.katex) return;
-  document.querySelectorAll('.math').forEach(function (el) {
+  document.querySelectorAll('.math:not(.rendered)').forEach(function (el) {
     // $$...$$는 문단 안에 붙어 있어도(div.math.inline) 따로 한 줄 수식으로 그린다.
     var display = el.tagName === 'DIV';
     try {
@@ -290,7 +290,9 @@ window.rsJsRun = (function () {
 
   // ------------------------------------------------------------ CSV 표 필터
   // 빈칸으로 나눈 낱말이 모두 든 행만 보인다. 정렬은 본문 표와 같은 코드가 한다.
-  document.querySelectorAll('.csv-table').forEach(function (box) {
+  function setupFilters() { document.querySelectorAll('.csv-table').forEach(function (box) {
+    if (box.dataset.ready) return;
+    box.dataset.ready = '1';
     var tools = $('.csv-tools', box), table = $('.csv-data', box);
     if (!tools || !table) return;
     var rows = Array.prototype.slice.call(table.tBodies[0].rows);
@@ -310,7 +312,8 @@ window.rsJsRun = (function () {
     input.addEventListener('input', apply);
     tools.prepend(input, count);
     apply();
-  });
+  }); }
+  setupFilters();
 
   // ------------------------------------------------------------ 미리보기
   // 각주 번호나 [@이름] 참조에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
@@ -458,7 +461,9 @@ window.rsJsRun = (function () {
     var m = text.trim().match(NUM);
     return m ? parseFloat(m[0].replace('−', '-').replace(/,/g, '')) : null;
   };
-  document.querySelectorAll('.markdown table').forEach(function (table) {
+  function setupSort() { document.querySelectorAll('.markdown table').forEach(function (table) {
+    if (table.dataset.ready) return;
+    table.dataset.ready = '1';
     if (table.closest('.run-fallback')) return; // 곧 js run 결과로 바뀔 그림
     var tbody = table.tBodies[0];
     var heads = table.tHead ? table.tHead.rows[0].cells : [];
@@ -501,7 +506,8 @@ window.rsJsRun = (function () {
         rows.forEach(function (row) { tbody.appendChild(row); });
       });
     });
-  });
+  }); }
+  setupSort();
 
   // ------------------------------------------------------------ 오른쪽 목차: 지금 읽는 절 표시
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
@@ -651,6 +657,220 @@ window.rsJsRun = (function () {
   addEventListener('scroll', updateScrollButtons, { passive: true });
   addEventListener('resize', updateScrollButtons);
   updateScrollButtons();
+
+  // ------------------------------------------------------------ 타임머신
+  // 판 목록과 판 데이터(_history/)는 버튼을 누르거나 ?v=<커밋> 주소로 들어왔을 때만 불러온다.
+  // 이전 판을 볼 때 지금 본문은 떼어 두었다가 그대로 되돌린다(독자가 바꾼 js run 값도 남는다).
+  (function () {
+    var opener = $('[data-tm]');
+    var wanted = new URLSearchParams(location.search).get('v');
+    if (!opener) return;
+    var article = $('article.markdown');
+    var KEEP = '.byline, .page-meta, .cite, .tm-bar, .old-version';
+    var RECENT = 30; // 목록에는 최근 판과 첫 판만 보인다. 나머지도 주소로는 열린다
+    var LABEL = { major: '크게 재구성됨', minor: '작은 수정', first: '첫 판' };
+    var index = null, panel = null, bar = null, live = null, current = null, diff = false, turn = 0, liveTheme = null;
+    var pageUrl = location.pathname;
+    var make = function (tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
+    var themeNow = function () { return document.documentElement.dataset.theme || ''; };
+    var getJson = function (name) {
+      return fetch(new URL('_history/' + name, location.href)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    };
+    var getIndex = function () { return index ? Promise.resolve(index) : getJson('index.json?h=' + opener.dataset.tm).then(function (d) { return (index = d); }); };
+    var find = function (v) { return index.versions.filter(function (x) { return v.length >= 7 && (x.v.indexOf(v) === 0 || v.indexOf(x.v) === 0); })[0]; };
+
+    // 지금 문서에 수식이나 다이어그램이 없어도 이전 판에 있으면 그때 불러온다.
+    var loading = {};
+    function library(name) {
+      return loading[name] = loading[name] || Promise.all(Object.keys(index.libs[name]).map(function (url) {
+        return new Promise(function (done) {
+          var css = /\.css$/.test(url), el = document.createElement(css ? 'link' : 'script');
+          if (css) { el.rel = 'stylesheet'; el.href = url; } else el.src = url;
+          el.integrity = index.libs[name][url]; el.crossOrigin = 'anonymous';
+          el.onload = el.onerror = done;
+          document.head.appendChild(el);
+        });
+      }));
+    }
+    function decorate() {
+      setupFilters();
+      setupSort();
+      if ($('.math:not(.rendered)', article)) (window.katex ? Promise.resolve() : library('math')).then(window.rsRenderMath);
+      if ($('pre.mermaid', article)) (window.mermaid ? Promise.resolve() : library('mermaid')).then(window.rsRenderMermaid);
+    }
+
+    function clear(into) {
+      var top = true;
+      Array.prototype.slice.call(article.childNodes).forEach(function (n) {
+        if (n.nodeType === 1 && n.matches(KEEP)) { top = false; return; }
+        if (into) (top ? into.head : into.tail).appendChild(n); else n.remove();
+      });
+    }
+    function toc() {
+      var html = live.toc;
+      if (current) {
+        var ul = make('ul');
+        article.querySelectorAll('h2[id], h3[id]').forEach(function (h) {
+          if (h.closest('del')) return;
+          var copy = h.cloneNode(true);
+          copy.querySelectorAll('.anchor, .footnote-ref, del').forEach(function (x) { x.remove(); });
+          var li = make('li', 'l' + h.tagName[1]), a = make('a', '', copy.textContent.trim());
+          a.href = '#' + h.id; li.append(a); ul.append(li);
+        });
+        html = ul.children.length ? '<p class="toc-title">이 문서의 목차</p>' + ul.outerHTML : '';
+      }
+      [$('.toc'), $('[data-fab-toc]')].forEach(function (el) { if (el) el.innerHTML = html; });
+    }
+    function checks() {
+      document.querySelectorAll('[data-tm-diff]').forEach(function (c) { c.checked = diff; });
+      if (panel) panel.querySelectorAll('[data-v]').forEach(function (b) {
+        if (b.dataset.v === (current || index.versions[0]).v) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      });
+    }
+    function diffBox() {
+      var label = make('label'), box = make('input');
+      box.type = 'checkbox'; box.dataset.tmDiff = ''; box.checked = diff;
+      box.addEventListener('change', function () { diff = box.checked; view(current || index.versions[0], false); });
+      label.append(box, '변경 내용 표시');
+      return label;
+    }
+
+    function address(v, push) {
+      var url = new URL(location.href);
+      if (v) url.searchParams.set('v', v); else url.searchParams.delete('v');
+      if (push && url.href !== location.href) history.pushState(null, '', url);
+    }
+    function restore(push) {
+      turn++;
+      address(null, push);
+      if (live) {
+        clear();
+        article.prepend(live.head);
+        article.append(live.tail);
+        current = null;
+        toc();
+        // 이전 판을 보는 동안 테마가 바뀌었으면 테마 색으로 그리는 것을 다시 그린다.
+        if (liveTheme !== themeNow()) { window.rsRenderMermaid(); if ($('.js-run')) window.rsJsRun(); }
+        live = null;
+      }
+      if (bar) { bar.remove(); bar = null; }
+      body.classList.remove('tm-old');
+      checks();
+    }
+
+    // 최신 판은 살아 있는 본문을 그대로 보인다. 변경 내용을 표시할 때만 비교한 글로 바꾼다.
+    function view(x, push) {
+      var newest = x === index.versions[0];
+      if (newest && !diff) return restore(push);
+      var mine = ++turn;
+      return getJson(x.v + '.json?h=' + x.h).then(function (d) {
+        if (mine !== turn) return;
+        if (!live) {
+          live = { head: document.createDocumentFragment(), tail: document.createDocumentFragment(), toc: ($('.toc') || {}).innerHTML || '' };
+          liveTheme = themeNow();
+          clear(live);
+        } else clear();
+        var t = document.createElement('template');
+        t.innerHTML = diff && d.diff ? d.diff : d.html;
+        // 제목은 정보 줄 위에 둔다. 비교할 때는 지워진 옛 제목도 새 제목 바로 아래에 붙인다.
+        var titles = document.createDocumentFragment();
+        for (var h1 = t.content.firstElementChild; h1 && h1.tagName === 'H1' && (!titles.children.length || h1.querySelector(':scope > del:only-child')); h1 = t.content.firstElementChild) titles.append(h1);
+        article.prepend(titles);
+        current = x;
+        if (!bar) {
+          bar = make('div', 'tm-bar');
+          var text = make('span'); text.setAttribute('role', 'status');
+          var back = make('button', '', '최신 판으로'); back.type = 'button';
+          back.addEventListener('click', function () { diff = false; restore(true); opener.focus({ preventScroll: true }); });
+          bar.append(text, diffBox(), back);
+          $('.page-meta', article).after(bar);
+        }
+        article.append(t.content);
+        var note = !diff ? '' : x.label === 'major' ? ' · 크게 재구성되어 변경 내용을 색칠하지 않음' : x.label === 'first' ? ' · 첫 판이라 비교할 앞 판이 없음' : ' · 바로 앞 판과 비교';
+        bar.firstChild.textContent = (newest ? '최신 판' : '이전 판을 보는 중') + ' · ' + x.date.slice(0, 10) + ' ' + x.date.slice(11, 16) + ' · ' + x.title + note;
+        body.classList.toggle('tm-old', !newest);
+        address(newest ? null : x.v, push);
+        toc();
+        checks();
+        decorate();
+      }).catch(function () { if (mine === turn) message('이 판을 불러오지 못했습니다.'); });
+    }
+    function message(text) {
+      var p = make('p', 'tm-bar', text);
+      p.setAttribute('role', 'alert');
+      $('.page-meta', article).after(p);
+      setTimeout(function () { p.remove(); }, 6000);
+    }
+
+    function build() {
+      panel = make('aside', 'tm');
+      panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '타임머신: 문서의 이전 판');
+      var head = make('div', 'tm-head'), shut = make('button', 'icon-btn', '✕');
+      shut.type = 'button'; shut.setAttribute('aria-label', '타임머신 닫기'); shut.addEventListener('click', close);
+      head.append(make('strong', '', '타임머신'), shut);
+      var list = make('div', 'tm-list'), all = index.versions, day = '', ul = null;
+      var skipped = all.length - RECENT - 1;
+      all.forEach(function (x, i) {
+        if (skipped > 0 && i >= RECENT && i < all.length - 1) {
+          if (i === RECENT) {
+            var more = make('p', 'tm-more'), a = make('a', '', '그 사이의 판 ' + skipped + '개는 GitHub 변경 이력에서 보기');
+            a.href = 'https://github.com/' + REPO + '/commits/main/' + DOC.split('/').map(encodeURIComponent).join('/');
+            a.target = '_blank'; a.rel = 'noopener'; more.append(a); list.append(more); day = '';
+          }
+          return;
+        }
+        if (x.date.slice(0, 10) !== day) {
+          day = x.date.slice(0, 10);
+          ul = make('ul'); list.append(make('h3', '', day), ul);
+        }
+        var li = make('li'), b = make('button', x.label === 'minor' ? 'minor' : '');
+        b.type = 'button'; b.dataset.v = x.v;
+        b.append(make('time', '', x.date.slice(11, 16)), x.title);
+        if (i === 0) b.append(make('span', 'tm-tag', '최신'));
+        if (LABEL[x.label]) b.append(make('span', 'tm-tag', LABEL[x.label]));
+        b.addEventListener('click', function () { view(x, true); });
+        li.append(b); ul.append(li);
+      });
+      list.addEventListener('keydown', function (e) {
+        var step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+        var items = Array.prototype.slice.call(list.querySelectorAll('[data-v]')), at = items.indexOf(document.activeElement);
+        if (!step || at < 0) return;
+        e.preventDefault();
+        (items[at + step] || items[at]).focus();
+      });
+      panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+      panel.append(head, diffBox(), list);
+      panel.hidden = true;
+      body.append(panel);
+    }
+    function close() { panel.hidden = true; body.classList.remove('tm-open'); opener.setAttribute('aria-expanded', 'false'); opener.focus({ preventScroll: true }); }
+    opener.addEventListener('click', function () {
+      if (panel && !panel.hidden) return close();
+      getIndex().then(function () {
+        if (!panel) build();
+        checks();
+        panel.hidden = false;
+        body.classList.add('tm-open');
+        opener.setAttribute('aria-expanded', 'true');
+        $('[aria-current]', panel).focus({ preventScroll: true });
+      }).catch(function () { message('판 목록을 불러오지 못했습니다.'); });
+    });
+
+    function open(v) {
+      getIndex().then(function () {
+        var x = find(v.toLowerCase());
+        if (x) return view(x, false);
+        restore(false);
+        message('주소에 적힌 판(' + v.slice(0, 10) + ')이 없어 최신 판을 보입니다.');
+      }).catch(function () { message('판 목록을 불러오지 못했습니다.'); });
+    }
+    addEventListener('popstate', function () {
+      if (location.pathname !== pageUrl) return;
+      var v = new URLSearchParams(location.search).get('v');
+      if (v && !(current && current.v === v)) open(v); else if (!v && current && body.classList.contains('tm-old')) { diff = false; restore(false); }
+    });
+    if (wanted) open(wanted);
+  })();
 
   // ------------------------------------------------------------ 제안하기
   var dialog = $('[data-fb]');
