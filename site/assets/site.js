@@ -22,15 +22,35 @@ window.rsRenderMermaid = function () {
     if (el.dataset.src === undefined) el.dataset.src = el.textContent;
     else { el.removeAttribute('data-processed'); el.textContent = el.dataset.src; }
   });
+  document.querySelectorAll('.mermaid-print').forEach(function (el) { el.remove(); });
   // 차트 계열 색: 색각 이상에서도 이웃한 계열이 구분되도록 고른 순서의 8색(어두운 테마는 같은 색상을 어두운 배경에 맞춘 값)
-  var palette = dark
-    ? '#338ced, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #eb6263'
-    : '#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647';
-  window.mermaid.initialize({
-    startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict',
-    themeVariables: { xyChart: { plotColorPalette: palette, backgroundColor: 'transparent' } },
+  var setTheme = function (dark) {
+    var palette = dark
+      ? '#338ced, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #eb6263'
+      : '#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647';
+    window.mermaid.initialize({
+      startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict',
+      themeVariables: { xyChart: { plotColorPalette: palette, backgroundColor: 'transparent' } },
+    });
+  };
+  var turn = window.rsRenderMermaid.turn = (window.rsRenderMermaid.turn || 0) + 1;
+  setTheme(dark);
+  window.mermaid.run({ nodes: nodes }).catch(function () { /* 그리지 못한 블록은 원문을 그대로 둔다 */ }).then(function () {
+    // 어두운 테마면 인쇄용으로 밝은 그림도 그려 둔다. 인쇄가 시작된 뒤에는 새로 그릴 틈이 없다.
+    if (!dark || turn !== window.rsRenderMermaid.turn) return;
+    setTheme(false);
+    nodes.forEach(function (el, i) {
+      if (!el.querySelector('svg')) return;
+      window.mermaid.render('mermaid-print-' + turn + '-' + i, el.dataset.src).then(function (r) {
+        if (turn !== window.rsRenderMermaid.turn) return;
+        var copy = document.createElement('div');
+        copy.className = 'mermaid-print';
+        copy.setAttribute('aria-hidden', 'true');
+        copy.innerHTML = r.svg;
+        el.after(copy);
+      }).catch(function () { /* 없으면 화면의 그림을 찍는다 */ });
+    });
   });
-  window.mermaid.run({ nodes: nodes }).catch(function () { /* 그리지 못한 블록은 원문을 그대로 둔다 */ });
 };
 
 // js run: 빌더가 div.js-run의 data-code에 담아 둔 코드를 모듈로 실행한다. 테마를 바꾸면 다시 실행한다.
@@ -168,6 +188,67 @@ window.rsJsRun = (function () {
     if (window.rsRenderMermaid) window.rsRenderMermaid();
     if (document.querySelector('.js-run')) window.rsJsRun();
   });
+
+  // ------------------------------------------------------------ 인쇄
+  // 인쇄는 늘 밝은 색으로 한다. 어두운 테마면 print-dark로 표시하고, CSS가 다이어그램을 미리 그려 둔 밝은 그림으로 바꾼다.
+  // js run 결과는 읽는 사람이 바꾼 값을 지키려고 다시 그리지 않는다. 글자, 축, 바탕 같은 무채색만 밝은 테마에 맞게 바꾸고
+  // 데이터 색은 그대로 둔다. 인쇄가 끝나면 되돌린다.
+  var PRINT_COLORS = { '--bg': '#ffffff', '--bg-soft': '#f6f7f9', '--fg': '#000000', '--fg-soft': '#444444', '--line': '#bbbbbb' };
+  var recolored = [];
+
+  function parseColor(text) {
+    var hex = /^#([0-9a-f]{6})$/i.exec(text.trim());
+    if (hex) return [0, 2, 4].map(function (i) { return parseInt(hex[1].substr(i, 2), 16); }).concat(1);
+    var m = /^(rgba?|color)\((srgb )?([^)]+)\)$/.exec(text);
+    if (!m || (m[1] === 'color' && !m[2])) return null;
+    var n = m[3].split(/[\s,\/]+/).map(Number);
+    var scale = m[1] === 'color' ? 255 : 1;
+    return [n[0] * scale, n[1] * scale, n[2] * scale, n.length > 3 ? n[3] : 1];
+  }
+
+  function restoreColors() {
+    recolored.forEach(function (r) { if (r.style === null) r.el.removeAttribute('style'); else r.el.setAttribute('style', r.style); });
+    recolored = [];
+    document.querySelectorAll('.print-as-is').forEach(function (el) { el.classList.remove('print-as-is'); });
+    document.documentElement.classList.remove('print-dark');
+  }
+
+  addEventListener('beforeprint', function () {
+    restoreColors();
+    var root = document.documentElement;
+    var css = getComputedStyle(root);
+    // 인쇄 스타일이 강조색을 검게 바꾸기 전에, js run 결과에 쓸 화면의 강조색을 적어 둔다.
+    ['accent', 'accent-soft'].forEach(function (name) { root.style.setProperty('--screen-' + name, css.getPropertyValue('--' + name)); });
+    if (!(root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)) return;
+    root.classList.add('print-dark');
+
+    var theme = Object.keys(PRINT_COLORS).map(function (name) { return { from: parseColor(css.getPropertyValue(name)), to: parseColor(PRINT_COLORS[name]) }; });
+    var toPrint = function (text) {
+      var c = parseColor(text);
+      if (!c || !c[3] || Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) > 30) return null; // 투명하거나 데이터 색
+      var known = theme.filter(function (t) { return t.from && [0, 1, 2].every(function (i) { return Math.abs(t.from[i] - c[i]) < 1.5; }); })[0];
+      var gray = 255 - (c[0] + c[1] + c[2]) / 3;
+      return 'rgba(' + (known ? known.to.slice(0, 3) : [gray, gray, gray]).map(Math.round).concat(c[3]).join(', ') + ')';
+    };
+    var changes = [];
+    document.querySelectorAll('.run-out').forEach(function (out) {
+      // 캔버스는 안의 색을 가려 바꿀 수 없으므로 어두운 바탕째 찍는다.
+      if (out.querySelector('canvas, iframe')) { out.classList.add('print-as-is'); return; }
+      out.querySelectorAll('*').forEach(function (el) {
+        if (el.matches('input, select, button, textarea, option, style, script')) return;
+        var style = getComputedStyle(el);
+        var names = el instanceof SVGElement
+          ? ['fill', 'stroke', 'stop-color', 'color']
+          : ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'];
+        var set = names.map(function (name) { return [name, toPrint(style.getPropertyValue(name))]; }).filter(function (x) { return x[1]; });
+        if (set.length) changes.push({ el: el, style: el.getAttribute('style'), set: set });
+      });
+    });
+    // 모두 읽은 뒤에 바꾼다. 바꾸면서 읽으면 부모에게서 물려받은 색을 두 번 바꾸게 된다.
+    changes.forEach(function (c) { c.set.forEach(function (x) { c.el.style.setProperty(x[0], x[1], 'important'); }); });
+    recolored = changes;
+  });
+  addEventListener('afterprint', restoreColors);
 
   // ------------------------------------------------------------ 좁은 화면의 목차
   $('[data-nav-toggle]').addEventListener('click', function (e) {

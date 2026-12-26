@@ -288,3 +288,44 @@ html { scroll-behavior: smooth; }
 .markdown div.math { margin: 1rem 0; overflow-x: auto; overflow-y: hidden; }
 .markdown div.math:not(.rendered) { white-space: pre-wrap; padding: .75rem 1rem; border-radius: .5rem; background: var(--bg-soft); }
 .markdown .katex { font-size: 1.08em; }
+
+/* ---------------------------------------------------------------- 인쇄, PDF로 저장 */
+.mermaid-print { display: none; }
+.print-dark .run-out * { transition: none !important; }
+@media print {
+  @page { margin: 18mm 16mm; }
+  /* 어두운 테마에서도 흰 종이에 검은 글씨로 찍는다. 테마별 색보다 우선하도록 :root를 겹쳐 쓴다 */
+  :root:root:root { --bg: #fff; --bg-soft: #f6f7f9; --fg: #000; --fg-soft: #444; --line: #bbb; --accent: #000; --accent-soft: transparent; }
+  html { font-size: 14px; scroll-behavior: auto; }
+  body { font-size: 10.5pt; line-height: 1.6; }
+  .topbar, .sidebar, .toc, .fab, .fb, .page-meta a, .page-meta button, .cite [data-copy], .markdown .anchor, .footnote-backref, .sort-button::after, .run-code:not([open]) { display: none !important; }
+  .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
+  .markdown { max-width: none; animation: none; }
+  .markdown :target { animation: none; }
+  .markdown a { text-decoration: underline; text-decoration-color: var(--line); }
+  .markdown .footnote-ref a { text-decoration: none; }
+  /* 옆으로 넘겨 보던 표와 코드는 종이 폭 안에서 줄을 바꾼다 */
+  .markdown table { display: table; width: auto; max-width: 100%; overflow: visible; }
+  .markdown th, .markdown th:has(.sort-button) { padding: .5rem .75rem; white-space: normal; }
+  /* 좁은 칸에서 연도 같은 낱말이 중간에 끊기지 않게 한다 */
+  .markdown th, .markdown td { overflow-wrap: break-word; }
+  .markdown td a, .markdown td code { overflow-wrap: anywhere; }
+  /* 버튼으로 두면 쪽마다 반복되는 머리글이 빈 칸으로 찍힌다 */
+  .markdown th .sort-button { display: contents; }
+  .markdown pre { overflow: visible; white-space: pre-wrap; border: 1px solid var(--line); }
+  .markdown pre.mermaid { border: 0; }
+  /* 쪽이 나뉘는 자리 */
+  .markdown h1, .markdown h2, .markdown h3, .markdown h4 { break-after: avoid; }
+  .markdown tr, .markdown img, .markdown svg, .markdown pre.mermaid, .markdown div.math, .run-out { break-inside: avoid; }
+  .markdown p, .markdown li { orphans: 2; widows: 2; }
+  .site-footer { padding-right: 0; }
+  /* 그림은 밝은 테마용을 쓴다. 어두운 테마(print-dark, site.js)의 다이어그램은 따로 그려 둔 밝은 그림으로 바꾼다.
+     js run 결과는 site.js가 무채색만 밝게 바꾼다. 바꿀 수 없는 캔버스(print-as-is)는 어두운 바탕째 찍는다 */
+  .run-fig.run-light { display: block !important; }
+  .run-fig.run-dark { display: none !important; }
+  .run-out { --accent: var(--screen-accent); --accent-soft: var(--screen-accent-soft); }
+  .print-dark .run-out.print-as-is { --bg: #0f1117; --bg-soft: #171a22; --fg: #e6e8ee; --fg-soft: #9aa3b2; --line: #2b313c;
+    padding: .75rem 1rem; border-radius: .5rem; background: var(--bg); color: var(--fg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-dark pre.mermaid:has(+ .mermaid-print) { display: none; }
+  .print-dark .mermaid-print { display: block; margin: 1rem 0; text-align: center; break-inside: avoid; }
+}
