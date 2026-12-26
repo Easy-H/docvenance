@@ -786,7 +786,7 @@ window.rsJsRun = (function () {
           $('.page-meta', article).after(bar);
         }
         article.append(t.content);
-        var note = !diff ? '' : x.label === 'major' ? ' · 크게 재구성되어 변경 내용을 색칠하지 않음' : x.label === 'first' ? ' · 첫 판이라 비교할 앞 판이 없음' : ' · 바로 앞 판과 비교';
+        var note = !diff ? '' : x.label === 'major' ? ' · 크게 재구성되어 변경 내용을 색칠하지 않음' : x.label === 'first' ? ' · 첫 판이라 비교할 앞 판이 없음' : d.same ? ' · 화면에 보이는 글은 앞 판과 같음' : ' · 바로 앞 판과 비교';
         bar.firstChild.textContent = (newest ? '최신 판' : '이전 판을 보는 중') + ' · ' + x.date.slice(0, 10) + ' ' + x.date.slice(11, 16) + ' · ' + x.title + note;
         body.classList.toggle('tm-old', !newest);
         address(newest ? null : x.v, push);

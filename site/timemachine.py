@@ -137,10 +137,16 @@ def read(text: str) -> Node:
     return r.root
 
 
+def gone_text(text: str) -> list[str]:
+    """그림과 코드 자리에 보이는 글. key()는 이 자리를 견주지 않는다."""
+    return [re.sub(r'<[^>]+>', '', m[0]) for m in re.finditer(r'<(div|span) class="tm-gone".*?</\1>', text, flags=re.S)]
+
+
 class Diff:
     def __init__(self, old: str, new: str):
         self.count = {'ins': [0, 0], 'del': [0, 0]}  # [낱말, 글자]
         a, b = read(old), read(new)
+        self.same = a.key() == b.key() and gone_text(old) == gone_text(new)  # 화면에 보이는 글이 같다
         self.html = self.kids(a, b)
         total = sum(a.words().values()) + sum(b.words().values())
         self.ratio = (self.count['ins'][0] + self.count['del'][0]) / total if total else 0
@@ -254,6 +260,8 @@ def write(folder: Path, versions: list[dict], libs: dict) -> str:
             label = 'major' if d.ratio > MAJOR else 'minor' if d.chars <= MINOR and before['codes'] == v['codes'] else ''
             if label != 'major':
                 data['diff'] = d.html
+            if d.same and before['codes'] == v['codes']:
+                data['same'] = True
         text = json.dumps(data, ensure_ascii=False)
         (folder / f'{v["sha"][:10]}.json').write_text(text, encoding='utf-8')
         index.append({'v': v['sha'][:10], 'date': v['date'], 'title': v['title'], 'label': label,
