@@ -127,9 +127,9 @@ a:hover { text-decoration: underline; }
 .markdown th { background: var(--bg-soft); text-align: left; white-space: nowrap; }
 .markdown tr:nth-child(2n) td { background: color-mix(in srgb, var(--bg-soft) 50%, transparent); }
 
-/* ---------------------------------------------------------------- 지적하기 */
+/* ---------------------------------------------------------------- 제안하기 */
 .fab { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
-/* 목차·맨 위·맨 아래·지적하기 버튼은 아이콘만 다르고 모양이 같다. */
+/* 목차·맨 위·맨 아래·제안하기 버튼은 아이콘만 다르고 모양이 같다. */
 .fab-btn, .fb-open { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #fff; font: 700 1.5rem/1 var(--font-body); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: .82; transition: transform var(--mid) var(--ease), box-shadow var(--mid), opacity var(--mid), background-color var(--mid); }
 :root[data-theme="dark"] .fab-btn, :root[data-theme="dark"] .fb-open { color: #0f1117; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fab-btn, :root:not([data-theme="light"]) .fb-open { color: #0f1117; } }

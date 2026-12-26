@@ -2,7 +2,7 @@
   "name": "research-site-relay",
   "private": true,
   "type": "module",
-  "description": "문서 사이트의 지적하기 폼을 GitHub 이슈로 등록하는 접수처(Cloudflare Worker)",
+  "description": "문서 사이트의 제안하기 폼을 GitHub 이슈로 등록하는 접수처(Cloudflare Worker)",
   "scripts": {
     "dev": "wrangler dev --var DRY_RUN:1",
     "deploy": "wrangler deploy"

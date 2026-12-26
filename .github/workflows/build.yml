@@ -7,7 +7,7 @@
 #     site:
 #       uses: Easy-H/research-site-kit/.github/workflows/build.yml@main
 #       with:
-#         feedback_endpoint: https://….workers.dev   # 없으면 지적하기 버튼이 나오지 않는다
+#         feedback_endpoint: https://….workers.dev   # 없으면 제안하기 버튼이 나오지 않는다
 
 name: 문서 사이트
 
@@ -15,7 +15,7 @@ on:
   workflow_call:
     inputs:
       feedback_endpoint:
-        description: 지적 접수처(Cloudflare Worker) 주소. 비우면 지적하기 버튼을 넣지 않는다
+        description: 제안 접수처(Cloudflare Worker) 주소. 비우면 제안하기 버튼을 넣지 않는다
         type: string
         default: ''
       site_repository:

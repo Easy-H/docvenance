@@ -1,4 +1,4 @@
-// 문서 사이트의 지적하기 폼에서 받은 내용을 GitHub 이슈로 등록하는 접수처(Cloudflare Worker).
+// 문서 사이트의 제안하기 폼에서 받은 내용을 GitHub 이슈로 등록하는 접수처(Cloudflare Worker).
 //
 // 설정(wrangler.toml의 [vars]와 비밀 값)
 //   GITHUB_APP_ID   이슈를 만들 GitHub App의 App ID(또는 Client ID)
@@ -12,9 +12,9 @@
 //   DRY_RUN         "1"이면 이슈를 만들지 않고 만들 내용을 응답으로 돌려준다(토큰 불필요)
 // 요청 수 제한: wrangler.toml의 PER_IP(IP별), GLOBAL(전체) 바인딩
 
-const LABEL = '지적';
+const LABEL = '제안';
 const LIMITS = { title: 200, body: 10000, evidence: 5000, contact: 200, url: 500, doc: 300, request: 64 * 1024 };
-// 사이트가 이 문서의 지적만 골라 보여 줄 수 있도록 이슈 본문에 원본 문서 경로를 숨겨 둔다.
+// 사이트가 이 문서의 제안만 골라 보여 줄 수 있도록 이슈 본문에 원본 문서 경로를 숨겨 둔다.
 const DOC_PATH = /^[^<>\n]+\.md$/;
 
 const repos = (env) => String(env.ALLOWED_REPOS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -59,7 +59,7 @@ export function buildIssue(input) {
   const parts = [
     `**대상 문서**: [${title.replace(/[[\]]/g, '')}](${pageUrl})`,
     '',
-    '### 지적 내용',
+    '### 제안 내용',
     '',
     noMention(String(input.body).trim()),
   ];
@@ -69,10 +69,10 @@ export function buildIssue(input) {
   if (input.consent === true && contact) {
     parts.push('', '### 연락처', '', `\`${contact}\` (제출자가 공개에 동의함)`);
   }
-  parts.push('', '---', '', '_문서 사이트의 지적하기 폼으로 접수됨_');
+  parts.push('', '---', '', '_문서 사이트의 제안하기 폼으로 접수됨_');
   const doc = String(input.doc_path || '');
   if (doc && doc.length <= LIMITS.doc && DOC_PATH.test(doc) && !doc.includes('--')) parts.push('', `<!-- doc: ${doc} -->`);
-  return { title: `[지적] ${title}`, body: parts.join('\n'), labels: [LABEL] };
+  return { title: `[제안] ${title}`, body: parts.join('\n'), labels: [LABEL] };
 }
 
 export function validate(env, input, reqOrigin) {
@@ -82,8 +82,8 @@ export function validate(env, input, reqOrigin) {
   if (!repo) return '접수하지 않는 저장소입니다.';
   if (!pageBelongsTo(reqOrigin, input.page_url || '', repo)) return '이 사이트의 페이지가 아닙니다.';
   const body = String(input.body || '').trim();
-  if (!body) return '지적 내용을 적어 주세요.';
-  if (body.length > LIMITS.body) return `지적 내용은 ${LIMITS.body}자까지입니다.`;
+  if (!body) return '제안 내용을 적어 주세요.';
+  if (body.length > LIMITS.body) return `제안 내용은 ${LIMITS.body}자까지입니다.`;
   if (String(input.evidence || '').length > LIMITS.evidence) return `근거 자료는 ${LIMITS.evidence}자까지입니다.`;
   if (String(input.contact || '').length > LIMITS.contact) return `연락처는 ${LIMITS.contact}자까지입니다.`;
   return null;

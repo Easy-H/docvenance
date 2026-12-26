@@ -2,7 +2,7 @@
 
 Markdown 변환은 markdown-it-py(CommonMark + GFM 표·취소선·자동 링크)로 한다. GitHub과 같은 표준이라
 2칸 들여쓴 하위 목록, 표, 이스케이프한 물결표가 저장소 화면과 같게 나온다. 템플릿, 목차, 검색,
-지적하기 모달은 이 폴더의 template.html과 assets/에 있다.
+제안하기 모달은 이 폴더의 template.html과 assets/에 있다.
 
     pip install -r site/requirements.txt
     python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion \
@@ -315,7 +315,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--docs', required=True, type=Path)
     ap.add_argument('--repo', required=True, help='owner/name')
-    ap.add_argument('--endpoint', default='', help='지적 접수처 주소. 비우면 지적하기 버튼을 넣지 않는다')
+    ap.add_argument('--endpoint', default='', help='제안 접수처 주소. 비우면 제안하기 버튼을 넣지 않는다')
     ap.add_argument('--out', default='_build/site', type=Path)
     a = ap.parse_args()
 
@@ -351,7 +351,7 @@ def main() -> int:
     ver = digest.hexdigest()[:10]
     template_text = (HERE / 'template.html').read_text(encoding='utf-8')
     if not a.endpoint:
-        # 접수처가 없으면 지적하기 버튼과 모달을 넣지 않는다.
+        # 접수처가 없으면 제안하기 버튼과 모달을 넣지 않는다.
         template_text = re.sub(r'[ \t]*<!-- feedback:start -->.*?<!-- feedback:end -->\n?', '', template_text, flags=re.S)
     template = Template(template_text)
 

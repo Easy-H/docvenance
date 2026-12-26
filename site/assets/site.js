@@ -11,7 +11,7 @@ window.rsRenderMath = function () {
   });
 };
 
-// 문서 사이트의 화면 동작: 테마, 목차 열기, 검색, 지적하기 모달과 이 문서에 들어온 지적 목록.
+// 문서 사이트의 화면 동작: 테마, 목차 열기, 검색, 제안하기 모달과 이 문서에 들어온 제안 목록.
 (function () {
   var body = document.body;
   var ROOT = body.dataset.root;
@@ -146,7 +146,7 @@ window.rsRenderMath = function () {
   addEventListener('resize', updateScrollButtons);
   updateScrollButtons();
 
-  // ------------------------------------------------------------ 지적하기
+  // ------------------------------------------------------------ 제안하기
   var dialog = $('[data-fb]');
   if (!dialog) return; // 접수처가 없는 사이트
   var form = $('[data-fb-form]');
@@ -180,7 +180,7 @@ window.rsRenderMath = function () {
   dialog.addEventListener('click', function (e) { if (e.target === dialog) closeDialog(); });
   dialog.addEventListener('cancel', function (e) { e.preventDefault(); closeDialog(); });
 
-  // 이 문서에 들어온 지적: 공개 저장소의 「지적」 이슈를 읽어 이 문서 것만 고른다.
+  // 이 문서에 들어온 제안: 공개 저장소의 「제안」 이슈를 읽어 이 문서 것만 고른다.
   function pageUrls() {
     var here = location.origin + location.pathname;
     var decoded = here;
@@ -203,7 +203,7 @@ window.rsRenderMath = function () {
       var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
       if (c && Date.now() - c.at < CACHE_MS) return Promise.resolve(c.issues);
     } catch (e) { /* 캐시 무시 */ }
-    var url = 'https://api.github.com/repos/' + REPO + '/issues?labels=' + encodeURIComponent('지적') + '&state=open&per_page=100';
+    var url = 'https://api.github.com/repos/' + REPO + '/issues?labels=' + encodeURIComponent('제안') + '&state=open&per_page=100';
     return fetch(url, { headers: { Accept: 'application/vnd.github+json' } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (all) {
@@ -227,7 +227,7 @@ window.rsRenderMath = function () {
         var li = document.createElement('li');
         var a = document.createElement('a');
         a.href = i.u; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = i.t.replace(/^\[지적\]\s*/, '') + ' #' + i.n;
+        a.textContent = i.t.replace(/^\[(?:제안|지적)\]\s*/, '') + ' #' + i.n;
         var date = document.createElement('time');
         date.textContent = i.d.slice(0, 10);
         li.append(a, date);

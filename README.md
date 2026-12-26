@@ -1,10 +1,10 @@
 # research-site-kit
 
-연구 저장소의 Markdown 문서를 웹 사이트로 만들고, 사이트에서 받은 지적을 해당 저장소의 GitHub 이슈로 등록한다. 연구 저장소에는 문서와 짧은 호출 워크플로 하나만 둔다.
+연구 저장소의 Markdown 문서를 웹 사이트로 만들고, 사이트에서 받은 제안을 해당 저장소의 GitHub 이슈로 등록한다. 연구 저장소에는 문서와 짧은 호출 워크플로 하나만 둔다.
 
 ```
 .github/workflows/build.yml  재사용 워크플로. 연구 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
-site/                        사이트 빌더(build.py, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 지적하기
+site/                        사이트 빌더(build.py, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 ```
 
@@ -15,9 +15,9 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
   → 연구 저장소의 site.yml이 build.yml 호출
   → 사이트 빌드, https://easy-h.github.io/<저장소>/ 에 배포
 
-사이트의 지적하기 폼
+사이트의 제안하기 폼
   → relay(/submit): 저장소 허용 목록, 페이지 주소, 출처, 요청 수 확인
-  → 그 저장소에 「지적」 라벨로 이슈 생성
+  → 그 저장소에 「제안」 라벨로 이슈 생성
 ```
 
 - 폼은 페이지가 속한 저장소 이름을 함께 보낸다. relay는 그 저장소가 `ALLOWED_REPOS`에 있고, 요청 출처가 `ALLOWED_ORIGINS`에 맞고, 페이지 주소가 그 저장소의 사이트(`<출처>/<저장소>/`)일 때만 이슈를 만든다.
@@ -46,18 +46,18 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
      site:
        uses: Easy-H/research-site-kit/.github/workflows/build.yml@main
        with:
-         # 지적 접수처 주소. 이 줄이 없으면 지적하기(「!」) 버튼이 나오지 않는다.
+         # 제안 접수처 주소. 이 줄이 없으면 제안하기(「!」) 버튼이 나오지 않는다.
          feedback_endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
 2. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
-3. 지적을 받으려면 접수처의 `relay/wrangler.toml`의 `ALLOWED_REPOS`에 저장소를 추가해 push하고, 접수용 GitHub App을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「지적」 라벨도 만들어 둔다.
+3. 제안을 받으려면 접수처의 `relay/wrangler.toml`의 `ALLOWED_REPOS`에 저장소를 추가해 push하고, 접수용 GitHub App을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다.
 
 워크플로 입력값
 
 | 입력 | 기본값 | 뜻 |
 | --- | --- | --- |
-| `feedback_endpoint` | 비어 있음 | 지적 접수처 주소. 비우면 지적하기 버튼과 모달을 넣지 않는다 |
+| `feedback_endpoint` | 비어 있음 | 제안 접수처 주소. 비우면 제안하기 버튼과 모달을 넣지 않는다 |
 | `site_repository` | `Easy-H/research-site-kit` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
 | `site_ref` | `main` | 빌더의 브랜치나 태그 |
 
@@ -93,9 +93,9 @@ nav:
 - 사이트 생성기(MkDocs 등)를 쓰지 않고 `site/build.py`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it-py`, 수식 문법용 `mdit-py-plugins`, 설정 파일용 `pyyaml`이다(`site/requirements.txt`).
 - `markdown-it-py`는 GitHub과 같은 CommonMark 기준이라 2칸 들여쓴 하위 목록, 표, `\~`가 저장소 화면과 같게 나온다.
 - 수식(LaTeX)은 GitHub과 같은 문법을 받는다. 문장 안은 `$...$`, 따로 한 줄은 `$$...$$`, 코드 블록은 ```` ```math ````다. 브라우저에서 [KaTeX](https://katex.org)가 그리며, KaTeX(jsDelivr CDN, 버전과 무결성 해시 고정)는 수식이 있는 페이지에서만 불러온다. `$5`처럼 숫자에 붙은 `$`는 수식으로 보지 않는다. 문장에 `$`를 그대로 쓰려면 `\$`로 쓴다.
-- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 지적하기)은 `site/assets/site.js`에 있다.
+- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.
-- 지적하기 모달은 저장소의 「지적」 이슈를 GitHub API로 읽어, 이 문서에 들어온 지적을 보여 주고 버튼에 건수를 표시한다. 이슈 본문의 `<!-- doc: 경로 -->`(접수처가 넣는다)나 페이지 주소로 문서를 구분한다. 방문자마다 GitHub API를 시간당 60번까지 부를 수 있어 목록은 5분 동안 브라우저에 저장해 둔다.
+- 제안하기 모달은 저장소의 「제안」 이슈를 GitHub API로 읽어, 이 문서에 들어온 제안을 보여 주고 버튼에 건수를 표시한다. 이슈 본문의 `<!-- doc: 경로 -->`(접수처가 넣는다)나 페이지 주소로 문서를 구분한다. 방문자마다 GitHub API를 시간당 60번까지 부를 수 있어 목록은 5분 동안 브라우저에 저장해 둔다.
 
 ## 처음 설정
 
@@ -129,13 +129,13 @@ research-site-kit을 포크하면 빌더와 접수처를 자기 것으로 쓸 �
 
 1. research-site-kit을 포크하고 공개 저장소로 둔다.
 2. 연구 저장소의 `site.yml`에서 `uses:`의 저장소를 포크로 바꾸고, `with:`에 `site_repository: <내 계정>/research-site-kit`를 넣는다(빌더 파일도 포크에서 가져오게).
-3. 지적을 받지 않을 거면 `feedback_endpoint`를 넣지 않는다. 그러면 「!」 버튼이 나오지 않고, 접수처를 따로 만들 필요도 없다.
-4. 지적을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `GITHUB_APP_ID`와 `ALLOWED_REPOS`를 자기 앱과 저장소로 바꾼다. 사이트가 github.io에 있으면 `ALLOWED_ORIGINS`는 그대로 둬도 된다.
+3. 제안을 받지 않을 거면 `feedback_endpoint`를 넣지 않는다. 그러면 「!」 버튼이 나오지 않고, 접수처를 따로 만들 필요도 없다.
+4. 제안을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `GITHUB_APP_ID`와 `ALLOWED_REPOS`를 자기 앱과 저장소로 바꾼다. 사이트가 github.io에 있으면 `ALLOWED_ORIGINS`는 그대로 둬도 된다.
 
 ## 로컬에서 확인
 
 ```sh
-# 사이트(--endpoint를 빼면 지적하기 버튼 없이 만든다)
+# 사이트(--endpoint를 빼면 제안하기 버튼 없이 만든다)
 pip install -r site/requirements.txt
 python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
 python3 -m http.server -d _build/site   # http://localhost:8000
