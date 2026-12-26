@@ -84,6 +84,7 @@ nav:
   folders:                        # README 없는 폴더의 표시 이름
     cases: 사례
   order: [cases, sources]         # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
+python_requirements: analysis/requirements.txt  # ```python run 블록이 쓰는 추가 패키지
 ```
 
 - 모르는 설정이나 없는 문서를 적으면 빌드가 경고를 내고 실패한다.
@@ -111,6 +112,46 @@ xychart
   - `bar` 계열이 여럿이면 나란히 놓이지 않고 겹쳐 그려진다. 막대는 한 계열만 쓰고, 여러 계열은 `line`이나 표로 보인다.
   - 한글이나 기호가 든 항목은 `"삼성"`처럼 따옴표로 감싼다.
   - 값은 블록 안에 직접 적는다(CSV를 읽지 않는다). GitHub에서도 Mermaid를 그리지만 GitHub의 Mermaid 판에 따라 `xychart`의 계열 이름 같은 새 문법은 안 될 수 있다.
+- 코드 블록에 ```` ```python run ````이라고 적으면 빌드할 때 실행해 결과를 그 자리에 넣는다. 그냥 ```` ```python ````은 실행하지 않는다.
+
+````markdown
+```python run
+import pandas as pd
+import matplotlib.pyplot as plt
+
+d = pd.read_csv('../data/bunt-by-ops.csv')
+for env, g in d.groupby('env'):
+    plt.plot(g['ops'], g['actual_d_re'], marker='o', label=env)
+plt.axhline(0, linewidth=1)
+plt.legend()
+display(d.head())
+```
+````
+
+  - 작업 폴더는 그 문서가 있는 폴더라서 저장소 안의 CSV를 상대 경로로 읽는다.
+  - 한 문서의 블록은 차례로 같은 이름 공간에서 돈다. 앞 블록에서 만든 변수를 뒤 블록에서 쓸 수 있다.
+  - `print`는 글로, `display(값)`은 표(DataFrame·Series)나 글로 넣는다. matplotlib 그림은 `plt.show()` 자리나 블록 끝에서 SVG로 저장한다. 글자는 SVG의 글자로 남아 본문 글꼴로 보인다.
+  - 같은 코드를 밝은·어두운 테마로 두 번 그려(색, 글자색, 격자) 테마를 바꾸면 그림도 바뀐다. 계열 색은 Mermaid와 같은 8색 순서다.
+  - 결과 아래 「코드 보기」를 누르면 코드가 보인다.
+  - 오류가 나면 빌드가 실패하고 어느 문서 몇 행의 블록인지와 오류 내용을 보여 준다.
+  - 워크플로는 문서에 이 블록이 있을 때만 matplotlib·pandas·numpy와 한글 글꼴(Noto Sans CJK)을 설치한다. 다른 패키지가 필요하면 `configure.yaml`의 `python_requirements`에 requirements 파일 경로를 적는다. 로컬에서는 같은 패키지를 직접 설치한다.
+  - 코드는 GitHub Actions에서 push할 때마다 저장소 권한으로 실행된다. 저장소에 쓸 수 있는 사람만 넣을 수 있지만, 남이 보낸 PR의 코드를 합치기 전에 읽어 본다.
+- 코드 블록에 ```` ```js run ````이라고 적으면 방문자의 브라우저에서 실행한다. 슬라이더처럼 읽는 사람이 값을 바꿔 보는 그림에 쓴다.
+
+````markdown
+```js run
+import * as Plot from 'https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6.19/+esm'
+
+const rows = await csv('../data/bunt-by-ops.csv')
+display(Plot.lineY(rows, { x: 'ops', y: 'actual_d_re', stroke: 'env' })
+  .plot({ color: { range: theme.palette, legend: true } }))
+```
+````
+
+  - 코드는 모듈로 돌아 `import`(CDN 주소)와 `await`를 쓸 수 있다.
+  - 쓸 수 있는 값: `el`(결과가 들어갈 요소), `display(값)`(DOM 요소는 그대로, 객체 배열은 표, 문자열은 문단, 나머지는 JSON), `csv(경로)`·`json(경로)`·`text(경로)`(문서 기준 상대 경로, CSV는 숫자를 숫자로 바꾼다), `theme`(`dark`, `palette`, `fg`, `soft`, `bg`, `line`, `accent`).
+  - 테마를 바꾸면 다시 실행한다. 오류는 그 자리에 「실행 오류」로 보인다. 빌드는 이 코드를 실행하지 않는다.
+  - 코드는 사이트를 여는 사람의 브라우저에서 사이트 권한으로 돈다. 믿을 수 있는 주소의 라이브러리만 불러온다.
 - 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.
 - 제안하기 모달은 저장소의 「제안」 이슈를 GitHub API로 읽어, 이 문서에 들어온 제안을 보여 주고 버튼에 건수를 표시한다. 이슈 본문의 `<!-- doc: 경로 -->`(접수처가 넣는다)나 페이지 주소로 문서를 구분한다. 방문자마다 GitHub API를 시간당 60번까지 부를 수 있어 목록은 5분 동안 브라우저에 저장해 둔다.
@@ -155,6 +196,7 @@ research-site-kit을 포크하면 빌더와 접수처를 자기 것으로 쓸 �
 ```sh
 # 사이트(--endpoint를 빼면 제안하기 버튼 없이 만든다)
 pip install -r site/requirements.txt
+pip install matplotlib pandas numpy   # ```python run 블록이 있을 때
 python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
 python3 -m http.server -d _build/site   # http://localhost:8000
 

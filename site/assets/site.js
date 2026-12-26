@@ -33,6 +33,121 @@ window.rsRenderMermaid = function () {
   window.mermaid.run({ nodes: nodes }).catch(function () { /* 그리지 못한 블록은 원문을 그대로 둔다 */ });
 };
 
+// js run: 빌더가 div.js-run의 data-code에 담아 둔 코드를 모듈로 실행한다. 테마를 바꾸면 다시 실행한다.
+// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), theme({dark, palette, fg, soft, bg, line}).
+// import 문은 모듈 맨 위로 옮기고 나머지는 async 함수 안에서 실행하므로 await를 바로 쓸 수 있다.
+window.rsJsRun = (function () {
+  var modules = new Map();
+  var IMPORT = /^[ \t]*import\s+(?:[\s\S]*?\sfrom\s*)?['"][^'"]+['"][ \t]*;?[ \t]*$/gm;
+
+  function currentTheme() {
+    var root = document.documentElement;
+    var dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var css = getComputedStyle(document.body);
+    var v = function (name) { return css.getPropertyValue(name).trim(); };
+    return {
+      dark: dark,
+      palette: dark
+        ? ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
+        : ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+      fg: v('--fg'), soft: v('--fg-soft'), bg: v('--bg'), line: v('--line'), accent: v('--accent'),
+    };
+  }
+
+  function parseCsv(text) {
+    var rows = [], row = [], cell = '', quoted = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (quoted) {
+        if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') quoted = false;
+        else cell += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); rows.push(row); row = []; cell = '';
+      } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    var head = rows.shift() || [];
+    return rows.filter(function (r) { return r.length > 1 || r[0] !== ''; }).map(function (r) {
+      var o = {};
+      head.forEach(function (h, k) {
+        var s = r[k] === undefined ? '' : r[k];
+        o[h] = s !== '' && !isNaN(s) ? Number(s) : s;
+      });
+      return o;
+    });
+  }
+
+  function table(rows) {
+    var cols = Object.keys(rows[0] || {});
+    var t = document.createElement('table');
+    t.innerHTML = '<thead><tr>' + cols.map(function (c) { return '<th></th>'; }).join('') + '</tr></thead><tbody></tbody>';
+    cols.forEach(function (c, i) { t.tHead.rows[0].cells[i].textContent = c; });
+    rows.forEach(function (r) {
+      var tr = t.tBodies[0].insertRow();
+      cols.forEach(function (c) { tr.insertCell().textContent = r[c] === undefined ? '' : r[c]; });
+    });
+    return t;
+  }
+
+  function helpers(box, out) {
+    var base = new URL(box.dataset.base || './', location.href);
+    var get = function (path) {
+      return fetch(new URL(path, base)).then(function (r) {
+        if (!r.ok) throw new Error(path + '을(를) 읽지 못했습니다(' + r.status + ')');
+        return r;
+      });
+    };
+    return {
+      el: out,
+      theme: currentTheme(),
+      display: function () {
+        Array.prototype.forEach.call(arguments, function (v) {
+          if (v instanceof Node) out.appendChild(v);
+          else if (Array.isArray(v) && v.length && typeof v[0] === 'object') out.appendChild(table(v));
+          else {
+            var p = document.createElement(typeof v === 'string' ? 'p' : 'pre');
+            p.textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2);
+            out.appendChild(p);
+          }
+        });
+      },
+      text: function (path) { return get(path).then(function (r) { return r.text(); }); },
+      json: function (path) { return get(path).then(function (r) { return r.json(); }); },
+      csv: function (path) { return get(path).then(function (r) { return r.text(); }).then(parseCsv); },
+    };
+  }
+
+  function load(src) {
+    if (!modules.has(src)) {
+      var imports = (src.match(IMPORT) || []).join('\n');
+      var body = src.replace(IMPORT, '');
+      var code = imports + '\nexport default async function ({ el, display, csv, json, text, theme }) {\n' + body + '\n}\n';
+      var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      modules.set(src, import(url));
+    }
+    return modules.get(src);
+  }
+
+  return function () {
+    document.querySelectorAll('.js-run').forEach(function (box) {
+      var out = box.querySelector('.run-out');
+      out.replaceChildren();
+      load(box.dataset.code)
+        .then(function (m) { return m.default(helpers(box, out)); })
+        .catch(function (e) {
+          var pre = document.createElement('pre');
+          pre.className = 'run-error';
+          pre.textContent = '실행 오류: ' + (e && e.message ? e.message : e);
+          out.appendChild(pre);
+        });
+    });
+  };
+})();
+
 // 문서 사이트의 화면 동작: 테마, 목차 열기, 검색, 제안하기 모달과 이 문서에 들어온 제안 목록.
 (function () {
   var body = document.body;
@@ -51,6 +166,7 @@ window.rsRenderMermaid = function () {
     root.dataset.theme = dark ? 'light' : 'dark';
     localStorage.setItem('rs-theme', root.dataset.theme);
     if (window.rsRenderMermaid) window.rsRenderMermaid();
+    if (document.querySelector('.js-run')) window.rsJsRun();
   });
 
   // ------------------------------------------------------------ 좁은 화면의 목차

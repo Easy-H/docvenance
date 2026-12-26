@@ -27,7 +27,9 @@ import json
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 from pathlib import Path, PurePosixPath
 from string import Template
@@ -68,6 +70,7 @@ CONFIG_KEYS = {
         'folders': {},        # README 없는 폴더의 표시 이름
         'order': [],          # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
     },
+    'python_requirements': None,  # ```python run 블록이 쓰는 패키지 목록 파일(예: analysis/requirements.txt). 빌드 워크플로가 설치한다
 }
 
 FONTS = {
@@ -89,6 +92,13 @@ def _math_fence(self, tokens, idx, options, env):
     lang = token.info.strip().lower()
     if lang == 'math':
         return f'<div class="math block">\n{html.escape(token.content)}</div>\n'
+    if lang == 'python run':
+        # 빌드할 때 미리 실행한 결과(run_python)를 넣는다.
+        return env.get('py', {}).get(token.map[0], '')
+    if lang == 'js run':
+        # 브라우저에서 실행한다(site.js의 rsJsRun). base는 이 문서가 있는 폴더의 주소로, csv() 같은 상대 경로의 기준이다.
+        return (f'<div class="js-run" data-base="{html.escape(env.get("base", "./"))}" data-code="{html.escape(token.content)}">'
+                '<div class="run-out"></div></div>\n' + run_code(token.content, 'js'))
     if lang == 'mermaid':
         # Mermaid(순서도, xychart 등): 원문을 pre.mermaid에 담고 브라우저에서 Mermaid가 그린다.
         return f'<pre class="mermaid">{html.escape(token.content)}</pre>\n'
@@ -108,6 +118,77 @@ MERMAID_JS = (f'<script src="{MERMAID}" '
               'integrity="sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F" crossorigin="anonymous"></script>\n'
               '<script>window.rsRenderMermaid && window.rsRenderMermaid();</script>\n'
               '<style>.markdown pre.mermaid { padding: 0; background: none; text-align: center; }</style>')
+
+
+# 실행 블록: ```python run은 빌드할 때(pyrun.py), ```js run은 브라우저에서 실행한다. 결과 아래에 코드를 접어 둔다.
+RUN_STYLE = '''<style>
+.py-run, .js-run { margin: 1rem 0 .25rem; }
+.run-fig { display: block; max-width: 100%; height: auto; }
+.run-dark { display: none; }
+:root[data-theme="dark"] .run-light { display: none; }
+:root[data-theme="dark"] .run-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .run-light { display: none; }
+  :root:not([data-theme="light"]) .run-dark { display: block; }
+}
+.run-text { margin: .5rem 0; font-size: .85rem; }
+.run-error { margin: .5rem 0; padding: .75rem 1rem; border: 1px solid #dc3c3d; border-radius: .5rem; font-size: .85rem; white-space: pre-wrap; }
+.run-code { margin: 0 0 1rem; font-size: .85rem; }
+.run-code summary { color: var(--fg-soft); cursor: pointer; }
+</style>'''
+
+
+def run_code(code: str, lang: str) -> str:
+    return (f'<details class="run-code"><summary>코드 보기</summary><pre><code class="language-{lang}">'
+            f'{html.escape(code)}</code></pre></details>\n')
+
+
+def run_python(md: PurePosixPath, source: str, docs: Path, fig_dir: Path, warn) -> dict:
+    """문서의 ```python run 블록을 light, dark 테마로 한 번씩 실행해 블록 시작 줄 → 결과 HTML을 돌려준다."""
+    blocks = [t for t in MD.parse(source) if t.type == 'fence' and t.info.strip().lower() == 'python run']
+    if not blocks:
+        return {}
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    passes = {}
+    for theme in ('light', 'dark'):
+        with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf-8') as f:
+            json.dump({'blocks': [t.content for t in blocks], 'cwd': str((docs / md).parent), 'theme': theme,
+                       'out': str(fig_dir), 'prefix': ''}, f, ensure_ascii=False)
+        try:
+            proc = subprocess.run([sys.executable, str(HERE / 'pyrun.py'), f.name], capture_output=True, text=True, timeout=600)
+        except subprocess.TimeoutExpired:
+            warn(f'{md}: python run 블록이 10분 안에 끝나지 않았습니다')
+            return {}
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+        if proc.returncode != 0:
+            warn(f'{md}: python run 실행기가 멈췄습니다: {proc.stderr.strip().splitlines()[-1:]}')
+            return {}
+        passes[theme] = json.loads(proc.stdout)
+    light, dark = passes['light'], passes['dark']
+    if light['error']:
+        i = light['error']['block']
+        last = light['error']['traceback'].strip().splitlines()[-1]
+        warn(f'{md}: python run 블록({blocks[i].map[0] + 1}행)에서 오류: {last}')
+    out = {}
+    for i, t in enumerate(blocks):
+        parts = []
+        items_l = light['results'][i] if i < len(light['results']) else []
+        items_d = dark['results'][i] if i < len(dark['results']) else []
+        for j, item in enumerate(items_l):
+            if item['type'] == 'img':
+                d = items_d[j] if j < len(items_d) and items_d[j]['type'] == 'img' else item
+                alt = f'그림 {item["n"]}'
+                parts.append(f'<img class="run-fig run-light" data-run-img="_run/{item["file"]}" alt="{alt}">'
+                             f'<img class="run-fig run-dark" data-run-img="_run/{d["file"]}" alt="{alt}">')
+            elif item['type'] == 'html':
+                parts.append(item['html'])
+            elif item['type'] == 'error':
+                parts.append(f'<pre class="run-error">{html.escape(item["text"])}</pre>')
+            else:
+                parts.append(f'<pre class="run-text"><code>{html.escape(item["text"])}</code></pre>')
+        out[t.map[0]] = f'<div class="py-run">{"".join(parts)}</div>\n' + run_code(t.content, 'python')
+    return out
 
 
 # ---------------------------------------------------------------- 문서 모으기
@@ -379,9 +460,13 @@ def main() -> int:
 
     search = []
     for md in md_list:
-        body, toc = add_heading_ids(MD.render(sources[md]))
-        body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
         page = out_dir(md)
+        base = posixpath.relpath(md.parent.as_posix(), page.as_posix())
+        env = {'base': './' if base == '.' else base + '/',
+               'py': run_python(md, sources[md], docs, out / page / '_run', warnings.append)}
+        body, toc = add_heading_ids(MD.render(sources[md], env))
+        body = rewrite_links(body, md, md_set, files, dirs, a.repo, warnings.append)
+        body = body.replace('data-run-img="', 'src="')
         root = '../' * (0 if str(page) == '.' else len(page.parts)) or './'
         dest = out / page / 'index.html'
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -403,7 +488,8 @@ def main() -> int:
             html_class='' if theme['animation'] else ' no-motion',
             footer=f'<footer class="site-footer">{footer}</footer>',
             math_css=MATH_CSS if 'class="math ' in body else '',
-            math_js=(MATH_JS if 'class="math ' in body else '') + (MERMAID_JS if '<pre class="mermaid">' in body else ''),
+            math_js=(MATH_JS if 'class="math ' in body else '') + (MERMAID_JS if '<pre class="mermaid">' in body else '')
+            + (RUN_STYLE if 'class="run-code"' in body else '') + ('<script>window.rsJsRun && window.rsJsRun();</script>' if 'class="js-run"' in body else ''),
         ), encoding='utf-8')
         search.append({
             'u': '' if str(page) == '.' else page.as_posix() + '/',
