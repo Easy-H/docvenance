@@ -6,8 +6,10 @@
 - 그림을 꺼내도 페이지에는 같은 id가 생기지 않게 이름을 바꾼다. 스크립트와 이벤트 속성은 빼고, 입력 칸은 누를 수 없게 한다."""
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
+import importlib.util
 import os
 import re
 import signal
@@ -19,6 +21,7 @@ import urllib.parse
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+MAC = sys.platform == 'darwin'
 TIMEOUT = 60  # 한 페이지를 여는 데서 그림이 모두 나올 때까지(초)
 
 # HTML로 옮길 수 없는 요소에 번호를 붙이고 개수를 돌려준다.
@@ -108,75 +111,58 @@ def launch(p):
 
 
 def give_up() -> None:
-    """Mac의 Chrome은 켜고 20초쯤 지나면 업데이터를 띄우고, Playwright는 업데이터까지 끝나야 Chrome이 닫혔다고 본다. 몇 분씩 걸리므로
-    그림을 다 꺼내고 5초가 지나면 Playwright의 도우미 프로세스를 끝낸다."""
-    found = subprocess.run(['pgrep', '-P', str(os.getpid()), '-f', 'run-driver'], capture_output=True, text=True).stdout
-    for pid in found.split():
-        os.kill(int(pid), signal.SIGKILL)
+    """Playwright의 도우미 프로세스와 그것이 띄운 Chrome을 끝낸다. 페이지가 멈추면 Playwright의 함수가 돌아오지 않으므로 바깥에서 끊어야 한다."""
+    children = lambda *args: subprocess.run(['pgrep', '-P', *args], capture_output=True, text=True).stdout.split()
+    for driver in children(str(os.getpid()), '-f', 'run-driver'):
+        for pid in [*children(driver), driver]:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(int(pid), signal.SIGKILL)
+
+
+@contextlib.contextmanager
+def at_most(seconds: float):
+    """안의 일이 이 시간을 넘기면 Playwright를 끊는다. 돌려주는 목록은 끊었을 때만 차 있다."""
+    late: list[bool] = []
+    timer = threading.Timer(seconds, lambda: (late.append(True), give_up()))
+    timer.daemon = True
+    timer.start()
+    try:
+        yield late
+    finally:
+        timer.cancel()
 
 
 def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
     """pages: 페이지 폴더(맨 위는 '.') → 블록 번호들. 돌려주는 값: 블록 번호 → {'light': HTML, 'dark': HTML} 또는 {'error': 까닭}"""
     everything = [n for ns in pages.values() for n in ns]
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
+    if not importlib.util.find_spec('playwright'):
         return {n: {'error': 'playwright가 없습니다(pip install playwright)'} for n in everything}
 
     server = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(out)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     origin = f'http://127.0.0.1:{server.server_port}/'
     result: dict[int, dict] = {n: {'page': page} for page, ns in pages.items() for n in ns}
-    done, timer = False, threading.Timer(5, give_up)
-    timer.daemon = True
+    todo, again = list(pages.items()), set()
     try:
-        with sync_playwright() as p:
-            try:
-                browser = launch(p)
-            except Exception as e:
-                why = str(e).strip().splitlines()[0]
-                return {n: {'error': f'Chrome을 열지 못했습니다: {why}'} for n in everything}
-            contexts = {}
-            for theme in ('light', 'dark'):
-                c = contexts[theme] = browser.new_context(viewport={'width': 1280, 'height': 900}, device_scale_factor=2,
-                                                          color_scheme=theme, locale='ko-KR')
-                c.add_init_script(f"try {{ localStorage.setItem('rs-theme', '{theme}') }} catch (e) {{}}")
-                # 제안 목록은 그림과 상관없다. 빌드가 GitHub API 횟수를 쓰지 않게 막는다.
-                c.route(re.compile(r'^https://api\.github\.com/repos/' + re.escape(repo) + r'/issues\?labels='), lambda r: r.abort())
-            for page, numbers in pages.items():
-                url = origin + ('' if page == '.' else urllib.parse.quote(page) + '/')
-                deadline = time.monotonic() + TIMEOUT
-                tabs, errors = {}, []
-                try:
-                    # 두 테마를 함께 열어 기다리는 시간을 줄인다.
-                    for theme, c in contexts.items():
-                        tabs[theme] = c.new_page()
-                        tabs[theme].on('pageerror', lambda e: errors.append(e))
-                        tabs[theme].goto(url, wait_until='commit')
-                    for theme, tab in tabs.items():
-                        snap(tab, theme, numbers, deadline, out / page / '_run', result)
-                except Exception as e:
-                    why = str(e).strip().splitlines()[0]
-                    for n in numbers:
-                        result[n].setdefault('error', why)
-                finally:
-                    for tab in tabs.values():
-                        tab.close()
-                # 틀에 넣은 웹 페이지 안에서 난 오류는 그 파일의 주소로 가린다.
+        while todo:
+            why = session(out, todo, repo, origin, result)
+            if not why:
+                continue  # 다 했거나, Chrome을 새로 열 때가 되었다
+            page, numbers = todo[0]
+            if why == 'closed' and page not in again:
+                again.add(page)  # Chrome이 꺼졌으면 새로 열어 한 번 더 한다
                 for n in numbers:
-                    src = result[n].pop('src', None)
-                    hit = next((e for e in errors if src and src in (e.stack or '')), None)
-                    if hit:
-                        result[n]['note'] = hit.message
-            done = True
-            if sys.platform == 'darwin':
-                timer.start()
-            browser.close()
-    except Exception:
-        if not done:
-            raise
+                    result[n] = {'page': page}
+                continue
+            todo.pop(0)
+            for n in numbers:
+                result[n] = {'page': page, 'error': 'Chrome이 꺼졌습니다' if why == 'closed' else f'{TIMEOUT}초 안에 끝나지 않았습니다' if why == 'late' else why}
+            if why not in ('closed', 'late'):  # Chrome을 열 수 없다
+                for page, numbers in todo:
+                    for n in numbers:
+                        result[n]['error'] = why
+                break
     finally:
-        timer.cancel()
         server.shutdown()
         server.server_close()
     # 저자가 만든 절대 주소에 임시 서버 주소가 남지 않게 한다.
@@ -186,6 +172,78 @@ def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
             if theme in r:
                 r[theme] = r[theme].replace(origin, roots[r['page']])
     return result
+
+
+def session(out: Path, todo: list, repo: str, origin: str, result: dict) -> str | None:
+    """Chrome을 한 번 열어 todo를 앞에서부터 처리하고 뺀다. 맨 앞의 페이지를 마치지 못했으면 'late'(멈춤), 'closed'(Chrome이 꺼짐), 또는 오류 문구를 돌려준다."""
+    from playwright.sync_api import sync_playwright
+    why, done, closing = None, False, contextlib.ExitStack()
+    try:
+        with closing, sync_playwright() as p:
+            try:
+                browser = launch(p)
+            except Exception as e:
+                return f'Chrome을 열지 못했습니다: {str(e).strip().splitlines()[0]}'
+            born = time.monotonic()
+            contexts = {}
+            for theme in ('light', 'dark'):
+                c = contexts[theme] = browser.new_context(viewport={'width': 1280, 'height': 900}, device_scale_factor=2,
+                                                          color_scheme=theme, locale='ko-KR')
+                c.add_init_script(f"try {{ localStorage.setItem('rs-theme', '{theme}') }} catch (e) {{}}")
+                # 제안 목록은 그림과 상관없다. 빌드가 GitHub API 횟수를 쓰지 않게 막는다.
+                c.route(re.compile(r'^https://api\.github\.com/repos/' + re.escape(repo) + r'/issues\?labels='), lambda r: r.abort())
+            # Mac의 Chrome은 켜고 20초쯤 지나면 업데이터를 띄우고, 더 지나면 스스로 꺼진다. 그 전에 새로 연다.
+            while todo and not (MAC and time.monotonic() - born > 12):
+                with at_most(TIMEOUT * 1.5) as late:
+                    try:
+                        visit(contexts, *todo[0], out, origin, result, late)
+                    except Exception:
+                        why = 'closed'
+                if late:
+                    why = 'late'
+                elif not why and not browser.is_connected():
+                    why = 'closed'
+                if why:
+                    break
+                todo.pop(0)
+            # 업데이터가 이미 떴으면 Playwright는 그것까지 끝나야 Chrome이 닫혔다고 본다. 그림은 다 꺼냈으므로 기다리지 않는다.
+            done = True
+            closing.enter_context(at_most(5))
+            if why != 'late':  # 끊은 뒤에는 Playwright의 함수가 돌아오지 않는다
+                browser.close()
+    except Exception:
+        if not done:
+            raise
+    return why
+
+
+def visit(contexts: dict, page: str, numbers: list[int], out: Path, origin: str, result: dict, late: list) -> None:
+    """한 페이지를 두 테마로 열어 그림을 꺼낸다."""
+    url = origin + ('' if page == '.' else urllib.parse.quote(page) + '/')
+    deadline = time.monotonic() + TIMEOUT
+    tabs, errors = {}, []
+    try:
+        # 두 테마를 함께 열어 기다리는 시간을 줄인다.
+        for theme, c in contexts.items():
+            tabs[theme] = c.new_page()
+            tabs[theme].on('pageerror', lambda e: errors.append(e))
+            tabs[theme].goto(url, wait_until='commit')
+        for theme, tab in tabs.items():
+            snap(tab, theme, numbers, deadline, out / page / '_run', result)
+    except Exception as e:
+        why = str(e).strip().splitlines()[0]
+        if late or 'has been closed' in why:
+            raise  # 이 페이지의 오류가 아니라 Playwright를 끊었거나 Chrome이 꺼진 것이다
+        for n in numbers:
+            result[n].setdefault('error', why)
+    for tab in tabs.values():
+        tab.close()
+    # 틀에 넣은 웹 페이지 안에서 난 오류는 그 파일의 주소로 가린다.
+    for n in numbers:
+        src = result[n].pop('src', None)
+        hit = next((e for e in errors if src and src in (e.stack or '')), None)
+        if hit:
+            result[n]['note'] = hit.message
 
 
 def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, result: dict) -> None:

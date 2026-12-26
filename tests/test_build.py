@@ -106,10 +106,26 @@ def test_big_models_wait_for_the_reader(make, tmp_path):
     import struct
     (tmp_path / 'docs').mkdir()
     n = 110_000
-    (tmp_path / 'docs/a.stl').write_bytes(bytes(80) + struct.pack('<I', n) + struct.pack('<12fH', 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0) * n)
+    # 겹치지 않게 흩어 놓는다. 겹치면 그래픽 카드가 없는 컴퓨터(GitHub Actions)에서 그리는 데 몇 분이 걸린다.
+    corner = lambda i: (i % 400, i // 400)
+    (tmp_path / 'docs/a.stl').write_bytes(bytes(80) + struct.pack('<I', n) + b''.join(
+        struct.pack('<12fH', 0, 0, 1, x, y, 0, x + .5, y, 0, x, y + .5, 0, 0) for x, y in map(corner, range(n))))
     r = make({'README.md': '# 가\n\n[큰 것](a.stl)\n'})
     page = (r.out / 'index.html').read_text(encoding='utf-8')
     assert r.code == 0 and 'data-wait="6"' in page and page.count('class="js-snap') == 2, r.stdout + r.stderr
+
+
+def test_stuck_page_does_not_stop_the_build(tmp_path):
+    # 끝나지 않는 페이지는 포기하고 나머지 페이지의 그림을 만든다.
+    for name, script in (('stuck', 'for (;;);'), ('fine', "const b = document.querySelector('.js-run'); b.querySelector('.run-out').textContent = '됨'; b.classList.add('ready')")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / 'index.html').write_text(f'<!doctype html><meta charset="utf-8"><div class="js-run" data-snap="{int(name == "fine")}"><div class="run-out"></div></div>'
+                                                    f'<script>addEventListener("load", () => {{ {script} }})</script>', encoding='utf-8')
+    code = ("import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import jssnap; jssnap.TIMEOUT = 6; "
+            "print(json.dumps(jssnap.take(Path(sys.argv[2]), {'stuck': [0], 'fine': [1]}, 'a/b')))")
+    done = subprocess.run([sys.executable, '-c', code, str(ROOT / 'site'), str(tmp_path)], capture_output=True, text=True, timeout=60)
+    stuck, fine = json.loads(done.stdout).values()
+    assert stuck['error'] == '6초 안에 끝나지 않았습니다' and fine['light'] == fine['dark'] == '됨', done.stderr
 
 
 def test_wrong_media_diagrams_maps_and_models(make):
