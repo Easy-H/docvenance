@@ -34,6 +34,7 @@ from string import Template
 
 import yaml
 from markdown_it import MarkdownIt
+from mdit_py_plugins.dollarmath import dollarmath_plugin
 
 HERE = Path(__file__).resolve().parent
 
@@ -76,7 +77,28 @@ FONTS = {
 
 HOME: PurePosixPath | None = None
 
-MD = MarkdownIt('gfm-like')
+# 수식: GitHub과 같이 $...$(문장 안), $$...$$(따로 한 줄), ```math 블록을 받는다.
+# 빌더는 TeX를 그대로 span/div.math에 담고, 브라우저에서 KaTeX가 그린다(수식이 있는 페이지만 KaTeX를 불러온다).
+# $5 같은 금액이 수식으로 읽히지 않게, 숫자에 붙은 $는 수식으로 보지 않는다.
+MD = MarkdownIt('gfm-like').use(dollarmath_plugin, allow_digits=False, double_inline=True)
+_fence = MD.renderer.rules['fence']
+
+
+def _math_fence(self, tokens, idx, options, env):
+    token = tokens[idx]
+    if token.info.strip().lower() == 'math':
+        return f'<div class="math block">\n{html.escape(token.content)}</div>\n'
+    return _fence(tokens, idx, options, env)
+
+
+MD.add_render_rule('fence', _math_fence)
+
+KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.2/dist'
+MATH_CSS = (f'<link rel="stylesheet" href="{KATEX}/katex.min.css" '
+            'integrity="sha384-pHXqrv3W6LFGpC4ffQEL90CJmTBI3rdcCWFOTfFiHrD3lMEY5zC3v4hYBhS2YGIi" crossorigin="anonymous">')
+MATH_JS = (f'<script src="{KATEX}/katex.min.js" '
+           'integrity="sha384-e3vlPAvhDRdkx+oYeJja1PD+npQ2/+zdMck4nH0/fqHOCK2iDt9S3/RYjeuZwKFJ" crossorigin="anonymous"></script>\n'
+           '<script>window.rsRenderMath && window.rsRenderMath();</script>')
 
 
 # ---------------------------------------------------------------- 문서 모으기
@@ -366,6 +388,8 @@ def main() -> int:
             default_theme=theme['default'] if theme['default'] in ('light', 'dark') else '',
             html_class='' if theme['animation'] else ' no-motion',
             footer=f'<footer class="site-footer">{footer}</footer>' if footer else '',
+            math_css=MATH_CSS if 'class="math ' in body else '',
+            math_js=MATH_JS if 'class="math ' in body else '',
         ), encoding='utf-8')
         search.append({
             'u': '' if str(page) == '.' else page.as_posix() + '/',

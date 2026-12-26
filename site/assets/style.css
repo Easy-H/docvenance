@@ -225,3 +225,9 @@ html { scroll-behavior: smooth; }
 /* 푸터(configure.yaml의 footer) */
 .site-footer { max-width: var(--content-width); margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .875rem; line-height: 1.6; }
 .site-footer p { margin: .25rem 0; }
+
+/* 수식(KaTeX). 그리기 전에는 TeX 원문을 고정폭으로 보여 준다 */
+.markdown .math:not(.rendered) { font-family: var(--font-mono); font-size: .9em; }
+.markdown div.math { margin: 1rem 0; overflow-x: auto; overflow-y: hidden; }
+.markdown div.math:not(.rendered) { white-space: pre-wrap; padding: .75rem 1rem; border-radius: .5rem; background: var(--bg-soft); }
+.markdown .katex { font-size: 1.08em; }

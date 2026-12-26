@@ -1,3 +1,16 @@
+// 수식: 빌더가 span/div.math에 담아 둔 TeX를 KaTeX로 그린다. KaTeX는 수식이 있는 페이지에서만 불러온다.
+window.rsRenderMath = function () {
+  if (!window.katex) return;
+  document.querySelectorAll('.math').forEach(function (el) {
+    // $$...$$는 문단 안에 붙어 있어도(div.math.inline) 따로 한 줄 수식으로 그린다.
+    var display = el.tagName === 'DIV';
+    try {
+      window.katex.render(el.textContent.trim(), el, { displayMode: display, throwOnError: false, output: 'htmlAndMathml' });
+      el.classList.add('rendered');
+    } catch (e) { /* 그리지 못하면 TeX 원문을 그대로 둔다 */ }
+  });
+};
+
 // 문서 사이트의 화면 동작: 테마, 목차 열기, 검색, 지적하기 모달과 이 문서에 들어온 지적 목록.
 (function () {
   var body = document.body;

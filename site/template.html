@@ -6,6 +6,7 @@
 <title>$title · $site_name</title>
 <link rel="stylesheet" href="${root}assets/style.css?v=$ver">
 $theme_style
+$math_css
 <script>
   // 깜빡임 없이 저장된 테마를 먼저 적용한다.
   (function () { var r = document.documentElement, t = localStorage.getItem('rs-theme') || '$default_theme'; r.classList.remove('no-js'); if (t) r.dataset.theme = t; })();
@@ -76,5 +77,6 @@ $content
 <!-- feedback:end -->
 
 <script src="${root}assets/site.js?v=$ver"></script>
+$math_js
 </body>
 </html>
