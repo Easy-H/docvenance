@@ -33,7 +33,13 @@ $content
   <aside class="toc" aria-label="이 문서의 목차">$toc</aside>
 </div>
 
-<button class="fb-open" type="button" title="이 문서에 지적하기" aria-label="이 문서에 지적하기" data-fb-open>!<span class="fb-count" hidden data-fb-count></span></button>
+<div class="fab">
+  <div class="fab-toc" hidden data-fab-toc></div>
+  <button class="fab-btn" type="button" title="이 문서의 목차" aria-label="이 문서의 목차" aria-expanded="false" data-fab-toc-btn><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5" fill="currentColor"/><circle cx="4.5" cy="12" r="1.5" fill="currentColor"/><circle cx="4.5" cy="18" r="1.5" fill="currentColor"/></svg></button>
+  <button class="fab-btn" type="button" title="맨 위로" aria-label="맨 위로" data-fab-top><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg></button>
+  <button class="fab-btn" type="button" title="맨 아래로" aria-label="맨 아래로" data-fab-bottom><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+  <button class="fb-open" type="button" title="이 문서에 지적하기" aria-label="이 문서에 지적하기" data-fb-open>!<span class="fb-count" hidden data-fb-count></span></button>
+</div>
 
 <dialog class="fb" data-fb>
   <div class="fb-head">

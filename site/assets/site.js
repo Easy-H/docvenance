@@ -32,7 +32,7 @@
     var heads = tocLinks.map(function (a) { return document.getElementById(decodeURIComponent(a.hash.slice(1))); }).filter(Boolean);
     var spy = new IntersectionObserver(function (entries) {
       var current = heads.filter(function (h) { return h.getBoundingClientRect().top < innerHeight * 0.35; }).pop() || heads[0];
-      tocLinks.forEach(function (a) { a.classList.toggle('active', decodeURIComponent(a.hash.slice(1)) === current.id); });
+      document.querySelectorAll('.toc a, .fab-toc a').forEach(function (a) { a.classList.toggle('active', decodeURIComponent(a.hash.slice(1)) === current.id); });
     }, { rootMargin: '0px 0px -60% 0px' });
     heads.forEach(function (h) { spy.observe(h); });
   }
@@ -98,6 +98,40 @@
       e.preventDefault(); input.focus();
     }
   });
+
+  // ------------------------------------------------------------ 오른쪽 아래 버튼: 목차, 맨 위, 맨 아래
+  var tocBtn = $('[data-fab-toc-btn]');
+  var tocPanel = $('[data-fab-toc]');
+  var pageToc = $('.toc');
+  if (pageToc && pageToc.innerHTML.trim()) {
+    tocPanel.innerHTML = pageToc.innerHTML;
+    tocBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      tocPanel.hidden = !tocPanel.hidden;
+      tocBtn.setAttribute('aria-expanded', String(!tocPanel.hidden));
+    });
+    tocPanel.addEventListener('click', function (e) {
+      if (e.target.closest('a')) { tocPanel.hidden = true; tocBtn.setAttribute('aria-expanded', 'false'); }
+    });
+    document.addEventListener('click', function (e) {
+      if (!tocPanel.hidden && !e.target.closest('.fab')) { tocPanel.hidden = true; tocBtn.setAttribute('aria-expanded', 'false'); }
+    });
+  } else {
+    tocBtn.hidden = true;
+  }
+
+  var topBtn = $('[data-fab-top]');
+  var bottomBtn = $('[data-fab-bottom]');
+  topBtn.addEventListener('click', function () { scrollTo({ top: 0 }); });
+  bottomBtn.addEventListener('click', function () { scrollTo({ top: document.documentElement.scrollHeight }); });
+  function updateScrollButtons() {
+    var y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+    topBtn.classList.toggle('dim', y < 40);
+    bottomBtn.classList.toggle('dim', y > max - 40);
+  }
+  addEventListener('scroll', updateScrollButtons, { passive: true });
+  addEventListener('resize', updateScrollButtons);
+  updateScrollButtons();
 
   // ------------------------------------------------------------ 지적하기
   var dialog = $('[data-fb]');
