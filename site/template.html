@@ -36,7 +36,9 @@ $content
   <aside class="toc" aria-label="이 문서의 목차">$toc</aside>
 </div>
 
-<div class="fab">
+<div class="fab" data-fab>
+  <!-- 본문과 버튼이 겹치는 폭에서만 보인다. 누르면 나머지 버튼이 위로 펼쳐진다 -->
+  <button class="fab-btn fab-menu" type="button" title="버튼 열기" aria-label="버튼 열기" aria-expanded="false" data-fab-menu><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14"/><path d="M5 12h14"/><path d="M5 17h14"/></g></svg><span class="fb-count" hidden data-fb-count></span></button>
   <div class="fab-toc" hidden data-fab-toc></div>
   <button class="fab-btn" type="button" title="이 문서의 목차" aria-label="이 문서의 목차" aria-expanded="false" data-fab-toc-btn><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5" fill="currentColor"/><circle cx="4.5" cy="12" r="1.5" fill="currentColor"/><circle cx="4.5" cy="18" r="1.5" fill="currentColor"/></svg></button>
   <button class="fab-btn" type="button" title="맨 위로" aria-label="맨 위로" data-fab-top><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg></button>

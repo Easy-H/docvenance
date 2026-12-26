@@ -71,7 +71,8 @@ a:hover { text-decoration: underline; }
 /* ---------------------------------------------------------------- 배치 */
 .layout { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--toc-width); max-width: calc(var(--sidebar-width) + var(--content-width) + var(--toc-width) + 6rem); margin: 0 auto; }
 .sidebar, .toc { position: sticky; top: var(--topbar-height); align-self: start; max-height: calc(100vh - var(--topbar-height)); overflow: auto; padding: 1.5rem 1rem; font-size: .875rem; line-height: 1.5; }
-.content { min-width: 0; padding: 1.5rem 2rem 2rem; }
+/* 문서가 짧아도 푸터가 화면 맨 아래에 오게 한다 */
+.content { display: flex; flex-direction: column; min-width: 0; min-height: calc(100vh - var(--topbar-height)); min-height: calc(100dvh - var(--topbar-height)); padding: 1.5rem 2rem 1.5rem; }
 .markdown { max-width: var(--content-width); animation: rise .35s var(--ease); }
 .markdown :target { animation: flash 1.2s var(--ease); }
 
@@ -137,6 +138,8 @@ a:hover { text-decoration: underline; }
 .fab-btn:hover, .fb-open:hover, .fab-btn[aria-expanded="true"] { opacity: 1; transform: translateY(-2px) scale(1.05); box-shadow: 0 10px 24px rgba(0,0,0,.3); }
 .fab-btn:active, .fb-open:active { transform: scale(.94); }
 .fab-btn.dim { opacity: .3; pointer-events: none; }
+.fab-menu { display: none; order: 1; }
+.fab-menu path { transform-origin: 12px 12px; transition: transform var(--mid) var(--ease), opacity var(--fast); }
 .fab-toc { position: absolute; right: calc(100% + .75rem); bottom: 0; width: min(20rem, calc(100vw - 6rem)); max-height: 60vh; overflow: auto; padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--bg); box-shadow: 0 12px 32px rgba(0,0,0,.18); font-size: .875rem; line-height: 1.5; transform-origin: bottom right; }
 .fab-toc:not([hidden]) { animation: pop-up var(--mid) var(--ease); }
 .fab-toc ul { margin: 0; padding: 0; list-style: none; }
@@ -180,18 +183,39 @@ a:hover { text-decoration: underline; }
 .fb button.primary:active { transform: scale(.97); }
 .fb button.primary:disabled { opacity: .6; cursor: wait; }
 
+/* 푸터(configure.yaml의 footer + Powered by) */
+.markdown { margin-bottom: 2rem; }
+.markdown > :last-child { margin-bottom: 0; }
+.site-footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; width: 100%; max-width: var(--content-width); margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .875rem; line-height: 1.6; }
+.site-footer p { margin: .25rem 0; }
+
 /* ---------------------------------------------------------------- 좁은 화면 */
 @media (max-width: 1200px) {
   .layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
   .toc { display: none; }
+  /* 본문 오른쪽에 빈자리가 없으므로 푸터 글자가 맨 아래 버튼에 가리지 않게 한다 */
+  .site-footer { padding-right: 3.5rem; }
+  /* 버튼이 본문을 가리지 않게 하나로 접고, 누르면 아래에서부터 차례로 펼친다 */
+  html:not(.no-js) .fab { pointer-events: none; }
+  .fab-menu, .fab.open > *, .fab-toc { pointer-events: auto; }
+  html:not(.no-js) .fab-menu { display: inline-flex; }
+  html:not(.no-js) .fab > button:not(.fab-menu) { transition: opacity var(--mid), transform var(--mid) var(--ease), visibility 0s, box-shadow var(--mid); }
+  html:not(.no-js) .fab:not(.open) > button:not(.fab-menu) { opacity: 0; visibility: hidden; transform: translateY(1.5rem) scale(.6); transition: opacity var(--fast), transform var(--fast), visibility 0s linear var(--fast); }
+  .fab.open > button:nth-last-child(2) { transition-delay: .04s; }
+  .fab.open > button:nth-last-child(3) { transition-delay: .08s; }
+  .fab.open > button:nth-last-child(4) { transition-delay: .12s; }
+  .fab.open .fab-btn.dim { pointer-events: none; }
+  .fab.open .fab-menu path:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+  .fab.open .fab-menu path:nth-child(2) { opacity: 0; }
+  .fab.open .fab-menu path:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+  .fab.open .fab-menu .fb-count { display: none; }
 }
 @media (max-width: 860px) {
   .layout { display: block; }
   .nav-toggle { display: inline-flex; }
   .sidebar { position: fixed; inset: var(--topbar-height) auto 0 0; width: min(20rem, 85vw); z-index: 15; max-height: none; background: var(--bg); border-right: 1px solid var(--line); box-shadow: 8px 0 24px rgba(0,0,0,.15); transform: translateX(-105%); visibility: hidden; transition: transform var(--mid) var(--ease), visibility 0s linear var(--mid); }
   body.nav-open .sidebar { transform: none; visibility: visible; transition: transform var(--mid) var(--ease), visibility 0s; }
-  /* 좁은 화면에서는 버튼 묶음이 본문 위에 놓이므로, 맨 아래 내용이 가리지 않게 버튼 높이(최대 4개 + 아래 간격)만큼 비운다 */
-  .content { padding: 1.25rem 1rem calc(4 * 2.9rem + 3 * .5rem + 1.5rem); }
+  .content { padding: 1.25rem 1rem; }
   .search { width: 9rem; }
   .fab { right: 1rem; bottom: 1rem; gap: .5rem; }
   .fab-btn, .fb-open { width: 2.9rem; height: 2.9rem; }
@@ -221,10 +245,6 @@ html { scroll-behavior: smooth; }
 
 /* configure.yaml의 theme.animation: false */
 .no-motion *, .no-motion *::before, .no-motion *::after, .no-motion ::backdrop { animation: none !important; transition: none !important; }
-
-/* 푸터(configure.yaml의 footer) */
-.site-footer { max-width: var(--content-width); margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .875rem; line-height: 1.6; }
-.site-footer p { margin: .25rem 0; }
 
 /* 수식(KaTeX). 그리기 전에는 TeX 원문을 고정폭으로 보여 준다 */
 .markdown .math:not(.rendered) { font-family: var(--font-mono); font-size: .9em; }

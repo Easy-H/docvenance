@@ -70,7 +70,7 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 ```yaml
 title: 만주계 정치체의 확장        # 사이트 이름. 없으면 README.md의 H1
 home: 만주계-정치체의-확장.md      # 첫 화면으로 쓸 문서. 없으면 README.md(지정하면 README는 /readme/로)
-footer: |                         # 모든 페이지 아래에 붙는 Markdown
+footer: |                         # 모든 페이지 아래에 붙는 Markdown. 옆에 「Powered by research-site-kit」이 붙는다
   ○○대학교 △△연구실 · [홈페이지](https://example.com) · 문의 lab@example.com
 theme:
   accent: "#3949ab"               # 강조색(링크, 버튼, 현재 위치)

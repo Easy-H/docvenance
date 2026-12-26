@@ -133,6 +133,27 @@ window.rsRenderMath = function () {
     tocBtn.hidden = true;
   }
 
+  // 좁은 화면: 버튼을 하나로 접어 두고 누르면 펼친다(넓은 화면에서는 CSS가 늘 펼쳐 둔다).
+  var fab = $('[data-fab]');
+  var menuBtn = $('[data-fab-menu]');
+  function setFabOpen(open) {
+    fab.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.title = open ? '버튼 닫기' : '버튼 열기';
+    menuBtn.setAttribute('aria-label', menuBtn.title);
+    if (!open) { tocPanel.hidden = true; tocBtn.setAttribute('aria-expanded', 'false'); }
+  }
+  menuBtn.addEventListener('click', function () { setFabOpen(!fab.classList.contains('open')); });
+  document.addEventListener('click', function (e) {
+    // 목차에서 고르거나 제안하기를 열거나 바깥을 누르면 접는다. 맨 위·맨 아래는 이어서 누를 수 있게 둔다.
+    if (fab.classList.contains('open') && (!e.target.closest('.fab') || e.target.closest('.fab-toc a, .fb-open'))) setFabOpen(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !fab.classList.contains('open')) return;
+    if (fab.contains(document.activeElement)) menuBtn.focus();
+    setFabOpen(false);
+  });
+
   var topBtn = $('[data-fab-top]');
   var bottomBtn = $('[data-fab-bottom]');
   topBtn.addEventListener('click', function () { scrollTo({ top: 0 }); });
@@ -150,7 +171,7 @@ window.rsRenderMath = function () {
   var dialog = $('[data-fb]');
   if (!dialog) return; // 접수처가 없는 사이트
   var form = $('[data-fb-form]');
-  var countBadge = $('[data-fb-count]');
+  var countBadges = document.querySelectorAll('[data-fb-count]'); // 제안하기 버튼과 접힌 버튼
   var issuesBox = $('[data-fb-issues]');
   var list = $('[data-fb-list]');
   var CACHE_KEY = 'rs-open-issues:' + REPO;
@@ -219,9 +240,8 @@ window.rsRenderMath = function () {
     fetchIssues().then(function (issues) {
       var mine = issues.filter(function (i) { return belongsHere({ body: i.b }); });
       list.innerHTML = '';
-      countBadge.hidden = mine.length === 0;
+      countBadges.forEach(function (b) { b.hidden = mine.length === 0; b.textContent = mine.length; });
       $('[data-fb-open]').classList.toggle('has-issues', mine.length > 0);
-      countBadge.textContent = mine.length;
       issuesBox.hidden = mine.length === 0;
       mine.forEach(function (i) {
         var li = document.createElement('li');

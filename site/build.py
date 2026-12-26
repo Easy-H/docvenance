@@ -311,6 +311,11 @@ def toc_html(toc: list) -> str:
 
 # ---------------------------------------------------------------- 빌드
 
+# 모든 페이지의 푸터에 붙는다. configure.yaml의 footer가 있으면 그 옆에 놓인다.
+POWERED_BY = ('<p class="powered-by">Powered by <a href="https://github.com/Easy-H/research-site-kit" '
+              'target="_blank" rel="noopener">research-site-kit</a></p>')
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--docs', required=True, type=Path)
@@ -341,7 +346,7 @@ def main() -> int:
     site_name = cfg['title'] or titles.get(PurePosixPath('README.md'), name)
     tree = nav_tree(md_set, titles, cfg['nav'])
     theme = cfg['theme']
-    footer = MD.render(cfg['footer']) if cfg['footer'] else ''
+    footer = (f'<div>{MD.render(cfg["footer"])}</div>' if cfg['footer'] else '') + POWERED_BY
     # 배포마다 바뀌는 자산 주소(브라우저가 예전 CSS·JS를 쓰지 않게)
     digest = hashlib.sha256()
     for f in sorted((HERE / 'assets').rglob('*')):
@@ -387,7 +392,7 @@ def main() -> int:
             theme_style=theme_style(theme),
             default_theme=theme['default'] if theme['default'] in ('light', 'dark') else '',
             html_class='' if theme['animation'] else ' no-motion',
-            footer=f'<footer class="site-footer">{footer}</footer>' if footer else '',
+            footer=f'<footer class="site-footer">{footer}</footer>',
             math_css=MATH_CSS if 'class="math ' in body else '',
             math_js=MATH_JS if 'class="math ' in body else '',
         ), encoding='utf-8')
