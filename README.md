@@ -23,7 +23,7 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 - 폼은 페이지가 속한 저장소 이름을 함께 보낸다. relay는 그 저장소가 `ALLOWED_REPOS`에 있고, 요청 출처가 `ALLOWED_ORIGINS`에 맞고, 페이지 주소가 그 저장소의 사이트(`<출처>/<저장소>/`)일 때만 이슈를 만든다.
 - `ALLOWED_ORIGINS`는 쉼표로 여러 개를 적고, 하위 도메인 자리에 `*`를 쓸 수 있다(`https://*.github.io`). github.io 사이트는 저장소 주인의 사이트(`https://<주인>.github.io`)에서 온 요청만 그 저장소에 접수한다.
 - 연락처는 제출자가 「공개 이슈에 함께 올리는 데 동의」를 체크했을 때만 받고, 이슈 본문에 넣는다. 체크하지 않으면 보내지도 저장하지도 않는다.
-- 접수처 주소는 사이트에 그대로 드러난다. GitHub App의 개인 키(또는 토큰)는 Cloudflare의 비밀 값에만 있다. 악용은 출처 확인, 저장소 허용 목록, 요청 수 제한(IP별 1분 5건, 전체 1분 30건), 숨김 칸으로 막는다.
+- 접수처 주소는 사이트에 그대로 드러난다. GitHub App의 개인 키(또는 토큰)는 Cloudflare의 비밀 값에만 있다. 악용은 출처 확인, 앱 설치 여부, 요청 수 제한(1분에 IP별 5건, 저장소별 30건, 전체 120건), 숨김 칸으로 막는다.
 
 ## 연구 저장소에 사이트 붙이기
 
@@ -51,7 +51,7 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
    ```
 
 2. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
-3. 제안을 받으려면 접수처의 `relay/wrangler.toml`의 `ALLOWED_REPOS`에 저장소를 추가해 push하고, 접수용 GitHub App을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다.
+3. 제안을 받으려면 [접수용 GitHub App](https://github.com/apps/research-site-relay)을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다. 누구나 자기 저장소에 설치해 쓸 수 있고, 사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다.
 
 워크플로 입력값
 
@@ -103,7 +103,7 @@ nav:
 2. **GitHub App**: Settings → Developer settings → GitHub Apps → New GitHub App.
    - Homepage URL은 이 저장소 주소면 된다. Webhook의 Active는 끈다.
    - 권한은 Repository permissions의 Issues: Read and write만 준다.
-   - 여러 계정이나 조직의 저장소에서 받으려면 설치 범위를 「Any account」로 한다. 「Only on this account」는 앱 주인의 저장소에만 설치된다. 남이 앱을 설치해도 `ALLOWED_REPOS`에 없는 저장소에는 접수하지 않는다.
+   - 여러 계정이나 조직의 저장소에서 받으려면 설치 범위를 「Any account」로 한다. 「Only on this account」는 앱 주인의 저장소에만 설치된다. 이때 남도 앱을 설치해 이 접수처를 쓸 수 있다. 막으려면 `ALLOWED_REPOS`에 받을 저장소만 적는다.
    - 만든 뒤 App ID를 `relay/wrangler.toml`의 `GITHUB_APP_ID`에 적는다. 공개돼도 되는 값이다.
    - Private keys에서 키를 만들어 내려받고 PKCS#8로 변환한다. 키 파일은 저장소에 넣지 않는다.
 
@@ -112,7 +112,7 @@ nav:
      ```
 
    - Install App에서 대상 저장소가 있는 계정과 조직마다 설치하고, Only select repositories로 대상 저장소만 고른다.
-   - 앱 대신 토큰을 쓰려면 `GITHUB_APP_ID`를 비워 두고 fine-grained 토큰(Issues: Read and write)을 `GITHUB_TOKEN`으로 넣는다. 토큰 하나로는 한 계정(또는 조직)의 저장소만 받을 수 있다. 둘 다 있으면 앱을 쓰고, 앱 인증이 실패할 때만 토큰을 쓴다.
+   - 앱 대신 토큰을 쓰려면 `GITHUB_APP_ID`를 비워 두고 fine-grained 토큰(Issues: Read and write)을 `GITHUB_TOKEN`으로 넣는다. 토큰 하나로는 한 계정(또는 조직)의 저장소만 받을 수 있다. 토큰은 `ALLOWED_REPOS`에 적은 저장소에만 쓴다. 둘 다 있으면 앱을 쓰고, 앱 인증이 실패할 때만 토큰을 쓴다.
 3. **Cloudflare Worker 배포**(무료 등급으로 충분하다)
    - Cloudflare 대시보드 → Workers & Pages → Create → Import a repository에서 research-site-kit을 고른다.
    - Worker 이름은 `relay/wrangler.toml`의 `name`과 같은 `research-site-relay`로 한다.
@@ -130,7 +130,7 @@ research-site-kit을 포크하면 빌더와 접수처를 자기 것으로 쓸 �
 1. research-site-kit을 포크하고 공개 저장소로 둔다.
 2. 연구 저장소의 `site.yml`에서 `uses:`의 저장소를 포크로 바꾸고, `with:`에 `site_repository: <내 계정>/research-site-kit`를 넣는다(빌더 파일도 포크에서 가져오게).
 3. 제안을 받지 않을 거면 `feedback_endpoint`를 넣지 않는다. 그러면 「!」 버튼이 나오지 않고, 접수처를 따로 만들 필요도 없다.
-4. 제안을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `GITHUB_APP_ID`와 `ALLOWED_REPOS`를 자기 앱과 저장소로 바꾼다. 사이트가 github.io에 있으면 `ALLOWED_ORIGINS`는 그대로 둬도 된다.
+4. 제안을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `GITHUB_APP_ID`를 자기 앱으로 바꾼다. 사이트가 github.io에 있으면 `ALLOWED_ORIGINS`는 그대로 둬도 된다.
 
 ## 로컬에서 확인
 

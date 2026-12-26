@@ -5,12 +5,13 @@
 //   GITHUB_APP_PRIVATE_KEY  비밀 값. 그 앱의 개인 키(PKCS#8 PEM)
 //   GITHUB_TOKEN    비밀 값. 앱을 쓰지 않거나 앱 인증이 실패했을 때 쓰는 토큰
 //                   (fine-grained, 대상 저장소의 Issues: Read and write). 앱만 쓰면 없어도 된다
-//   ALLOWED_REPOS   이슈를 만들어도 되는 저장소, 쉼표로 구분
+//   ALLOWED_REPOS   이슈를 만들어도 되는 저장소, 쉼표로 구분. 비우면 앱을 설치한 저장소를 모두 받는다.
+//                   GITHUB_TOKEN은 여기에 적은 저장소에만 쓴다
 //   ALLOWED_ORIGINS 폼을 띄우는 사이트의 출처, 쉼표로 구분. 하위 도메인 자리에 *를 쓸 수 있다
 //                   (예: https://*.github.io). 예전 이름 ALLOWED_ORIGIN도 읽는다.
 //                   *.github.io 사이트는 저장소 주인의 사이트(<주인>.github.io)일 때만 그 저장소에 접수한다.
 //   DRY_RUN         "1"이면 이슈를 만들지 않고 만들 내용을 응답으로 돌려준다(토큰 불필요)
-// 요청 수 제한: wrangler.toml의 PER_IP(IP별), GLOBAL(전체) 바인딩
+// 요청 수 제한: wrangler.toml의 PER_IP(IP별), PER_REPO(저장소별), GLOBAL(전체) 바인딩
 
 const LABEL = '제안';
 const LIMITS = { title: 200, body: 10000, evidence: 5000, contact: 200, url: 500, doc: 300, request: 64 * 1024 };
@@ -34,8 +35,14 @@ function allowedOrigin(env, reqOrigin) {
   return origins(env).some((p) => originMatches(p, value)) ? reqOrigin : null;
 }
 
+const REPO_NAME = /^[a-z0-9-]{1,39}\/(?!\.{1,2}$)[a-z0-9._-]{1,100}$/i;
+
 function findRepo(env, name) {
-  return repos(env).find((r) => r.toLowerCase() === String(name || '').toLowerCase());
+  const value = String(name || '');
+  const list = repos(env);
+  if (list.length) return list.find((r) => r.toLowerCase() === value.toLowerCase());
+  // 목록이 없으면 앱 설치 여부로 가린다. 이름은 API 주소에 들어가므로 형식을 확인한다.
+  return hasApp(env) && REPO_NAME.test(value) ? value : undefined;
 }
 
 // 요청이 그 저장소의 사이트 페이지에서 왔는지: <출처>/<저장소 이름>/...
@@ -100,7 +107,11 @@ async function github(credential, method, path, body) {
     },
     body: body && JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`GitHub ${method} ${path} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    const error = new Error(`GitHub ${method} ${path} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    error.status = res.status;
+    throw error;
+  }
   return res.json();
 }
 
@@ -133,7 +144,10 @@ async function appToken(env, repo) {
   const cached = appTokens.get(repo);
   if (cached && cached.expires - Date.now() > 5 * 60 * 1000) return cached.token;
   const jwt = await appJwt(env);
-  const { id } = await github(jwt, 'GET', `/repos/${repo}/installation`);
+  const { id } = await github(jwt, 'GET', `/repos/${repo}/installation`).catch((e) => {
+    e.notInstalled = e.status === 404;
+    throw e;
+  });
   const { token, expires_at: expiresAt } = await github(jwt, 'POST', `/app/installations/${id}/access_tokens`, {
     repositories: [repo.split('/')[1]],
     permissions: { issues: 'write' },
@@ -147,7 +161,7 @@ async function credentialFor(env, repo) {
   try {
     return await appToken(env, repo);
   } catch (e) {
-    if (!env.GITHUB_TOKEN) throw e;
+    if (!env.GITHUB_TOKEN || !repos(env).length) throw e;
     console.error(`앱 인증 실패, GITHUB_TOKEN으로 접수: ${e.message}`);
     return env.GITHUB_TOKEN;
   }
@@ -211,6 +225,8 @@ export default {
     if (problem) return json(400, { error: problem }, allowed);
 
     const repo = findRepo(env, input.repo);
+    const perRepo = env.PER_REPO ? await env.PER_REPO.limit({ key: repo.toLowerCase() }) : { success: true };
+    if (!perRepo.success) return json(429, { error: '잠시 뒤에 다시 보내 주세요.' }, allowed);
     const issue = buildIssue(input);
     if (env.DRY_RUN === '1') return json(200, { ok: true, dry_run: true, repo, issue }, allowed);
     if (!hasApp(env) && !env.GITHUB_TOKEN) {
@@ -223,6 +239,7 @@ export default {
       return json(200, { ok: true, url: issueUrl }, allowed);
     } catch (e) {
       console.error(e.message);
+      if (e.notInstalled) return json(403, { error: '이 저장소에는 접수용 GitHub App이 설치되어 있지 않습니다.' }, allowed);
       return json(502, { error: '접수하지 못했습니다. 잠시 뒤에 다시 보내 주세요.' }, allowed);
     }
   },

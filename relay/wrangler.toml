@@ -6,8 +6,8 @@ compatibility_date = "2026-12-01"
 [vars]
 # 이슈를 만들 GitHub App의 App ID. 비우면 GITHUB_TOKEN을 쓴다
 GITHUB_APP_ID = "6401915"
-# 이슈를 만들어도 되는 저장소
-ALLOWED_REPOS = "Easy-H/manchurian-expansion,underhand-lab/old-and-new-school,underhand-lab/markov-run-expectancy"
+# 이슈를 만들어도 되는 저장소(쉼표로 구분). 비우면 앱을 설치한 저장소를 모두 받는다
+ALLOWED_REPOS = ""
 # 폼을 띄우는 사이트. *.github.io는 저장소 주인의 사이트에서 온 요청만 받는다
 ALLOWED_ORIGINS = "https://*.github.io"
 
@@ -19,10 +19,18 @@ namespace_id = "1001"
   limit = 5
   period = 60
 
-# 전체 1분에 30건
+# 저장소별 1분에 30건. 한 사이트에 몰려도 다른 사이트의 접수가 막히지 않게 한다
+[[ratelimits]]
+name = "PER_REPO"
+namespace_id = "1003"
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+# 전체 1분에 120건
 [[ratelimits]]
 name = "GLOBAL"
 namespace_id = "1002"
   [ratelimits.simple]
-  limit = 30
+  limit = 120
   period = 60
