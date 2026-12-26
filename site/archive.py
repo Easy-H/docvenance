@@ -15,6 +15,7 @@ import urllib.parse
 from pathlib import Path
 
 ASSETS = ('assets/site.js', 'assets/style.css')
+MAP = {'assets/map.js', 'assets/land.json'}  # drawMap을 쓰는 페이지만
 ATTR = re.compile(r'\b(href|src)="([^"]*)"')
 
 
@@ -41,6 +42,7 @@ class Archive:
         found = {p for _, u in ATTR.findall(text) if (p := self.resolve(page, u)) and self.kept(page, p)}
         run = self.out / page / '_run'
         found |= {f.relative_to(self.out).as_posix() for f in run.rglob('*') if f.is_file()} if run.exists() else set()
+        found |= MAP if 'drawMap' in text else set()
         return sorted(p for p in found | (extra & self.files) if (self.out / p).is_file())
 
     def version(self, page: str, article: str, extra: set[str]) -> tuple[str, bool]:

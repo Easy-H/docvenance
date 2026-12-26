@@ -54,12 +54,24 @@ window.rsRenderMermaid = function () {
 };
 
 // js run: 빌더가 div.js-run의 data-code에 담아 둔 코드를 모듈로 실행한다. 테마를 바꾸면 다시 실행한다.
-// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), load(이름), theme({dark, palette, fg, soft, bg, line}).
+// 코드 안에서 쓸 수 있는 것: el(결과 칸), display(값), csv(경로), json(경로), text(경로), load(이름), drawMap(데이터, 옵션), theme({dark, palette, fg, soft, bg, line}).
 // load(이름)은 같은 문서의 python run 블록이 export(이름, 값)으로 내보낸 데이터다.
 // 대체 그림(.run-fallback)은 처음부터 보이고, 실행이 끝나 ready가 붙으면 CSS가 숨긴다. 실패하면 그대로 남는다.
 // import 문은 모듈 맨 위로 옮기고 나머지는 async 함수 안에서 실행하므로 await를 바로 쓸 수 있다.
 window.rsJsRun = (function () {
   var modules = new Map();
+  var here = document.currentScript.src;
+  var mapCode = null; // 지도(map.js)는 drawMap을 처음 부를 때 불러온다
+  function mapReady() {
+    mapCode = mapCode || new Promise(function (done, fail) {
+      var s = document.createElement('script');
+      s.src = new URL('map.js' + new URL(here).search, here).href;
+      s.onload = done;
+      s.onerror = function () { s.remove(); mapCode = null; fail(new Error('지도 코드를 불러오지 못했습니다')); };
+      document.head.appendChild(s);
+    });
+    return mapCode;
+  }
   var IMPORT = /^[ \t]*import\s+(?:[\s\S]*?\sfrom\s*)?['"][^'"]+['"][ \t]*;?[ \t]*$/gm;
 
   function currentTheme() {
@@ -115,7 +127,8 @@ window.rsJsRun = (function () {
     return t;
   }
 
-  function helpers(box, out) {
+  function helpers(box, out, waits) {
+    var theme = currentTheme();
     var base = new URL(box.dataset.base || './', location.href);
     var get = function (path) {
       return fetch(new URL(path, base)).then(function (r) {
@@ -125,7 +138,7 @@ window.rsJsRun = (function () {
     };
     return {
       el: out,
-      theme: currentTheme(),
+      theme: theme,
       display: function () {
         Array.prototype.forEach.call(arguments, function (v) {
           if (v instanceof Node) out.appendChild(v);
@@ -148,6 +161,16 @@ window.rsJsRun = (function () {
           return r.json();
         });
       },
+      // 자리는 부른 순서대로 바로 잡는다. await 없이 불러도 다 그릴 때까지 기다린다(waits).
+      drawMap: function (data, options) {
+        var div = document.createElement('div');
+        div.className = 'rs-map';
+        out.appendChild(div);
+        var map = mapReady().then(function () { return window.rsDrawMap(data, options, theme, div); });
+        map.then(function (m) { if (m) box.rsMaps.push(m); }, function () { /* 오류는 waits에서 알린다 */ });
+        waits.push(map);
+        return map;
+      },
     };
   }
 
@@ -156,7 +179,7 @@ window.rsJsRun = (function () {
       var imports = (src.match(IMPORT) || []).join('\n');
       var body = src.replace(IMPORT, '');
       // 안쪽 중괄호: 저자가 load 같은 이름의 변수를 따로 만들어도 충돌하지 않는다.
-      var code = imports + '\nexport default async function ({ el, display, csv, json, text, load, theme }) {{\n' + body + '\n}}\n';
+      var code = imports + '\nexport default async function ({ el, display, csv, json, text, load, drawMap, theme }) {{\n' + body + '\n}}\n';
       var url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       modules.set(src, import(url));
     }
@@ -168,12 +191,14 @@ window.rsJsRun = (function () {
       var out = box.querySelector('.run-out');
       var fallback = box.querySelector('.run-fallback');
       var turn = box.rsTurn = (box.rsTurn || 0) + 1; // 테마를 바꿔 다시 실행했으면 앞 실행의 결과는 무시한다
+      (box.rsMaps || []).forEach(function (m) { m.remove(); });
+      box.rsMaps = [];
       out.replaceChildren();
       box.classList.remove('ready');
       delete box.dataset.error; // 빌드(jssnap.py)가 ready와 이 값으로 실행이 끝났는지 안다
       box.querySelectorAll('.run-note').forEach(function (n) { n.remove(); });
       load(box.dataset.code)
-        .then(function (m) { return m.default(helpers(box, out)); })
+        .then(function (m) { var waits = []; return m.default(helpers(box, out, waits)).then(function () { return Promise.all(waits); }); })
         .then(function () { if (turn === box.rsTurn) box.classList.add('ready'); })
         .catch(function (e) {
           if (turn !== box.rsTurn) return;
@@ -261,6 +286,7 @@ window.rsJsRun = (function () {
     var changes = [];
     document.querySelectorAll('.run-out').forEach(function (out) {
       if (out.parentNode.querySelector('.run-fallback:not(.run-auto)')) return; // 저자가 정한 대체 그림을 찍는다
+      if (out.querySelector('.rs-map') && out.parentNode.querySelector('.run-fallback')) return; // 지도는 대기 그림을 찍는다
       // 캔버스는 안의 색을 가려 바꿀 수 없으므로 어두운 바탕째 찍는다.
       if (out.querySelector('canvas, iframe')) { out.classList.add('print-as-is'); return; }
       out.querySelectorAll('*').forEach(function (el) {
@@ -356,7 +382,9 @@ window.rsJsRun = (function () {
       } else if (target.matches('.js-run')) {
         var caption = target.querySelector(':scope > figcaption');
         if (caption && caption === target.firstElementChild) add(caption);
-        add(target.querySelector(target.classList.contains('ready') ? ':scope > .run-out' : ':scope > .run-fallback'));
+        // 지도는 복사하면 크기가 어긋나므로 정적 그림을 보인다.
+        var still = target.querySelector('.rs-map') && target.querySelector(':scope > .run-fallback');
+        add(still || target.querySelector(target.classList.contains('ready') ? ':scope > .run-out' : ':scope > .run-fallback'));
         if (caption && caption !== target.firstElementChild) add(caption);
       } else if (target.tagName === 'LI') {
         div.append.apply(div, copyOf(target).childNodes);

@@ -20,6 +20,7 @@ display(d.head())
 - 한 문서의 블록은 차례로 같은 이름 공간에서 돈다. 앞 블록에서 만든 변수를 뒤 블록에서 쓸 수 있다.
 - `print`는 글로, `display(값)`은 표(DataFrame·Series)나 글로 넣는다. matplotlib 그림은 `plt.show()` 자리나 블록 끝에서 SVG로 저장한다. 글자는 SVG의 글자로 남아 본문 글꼴로 보인다.
 - 같은 코드를 밝은·어두운 테마로 두 번 그려(색, 글자색, 격자) 테마를 바꾸면 그림도 바뀐다. 계열 색은 Mermaid와 같은 8색 순서다.
+- 지도는 `draw_map(데이터)`로 그린다([지도](map.md)).
 - 결과 아래 「코드 보기」를 누르면 코드가 보인다.
 - 오류가 나면 빌드가 실패하고 어느 문서 몇 행의 블록인지와 오류 내용을 보여 준다.
 - 워크플로는 문서에 이 블록이 있을 때만 matplotlib·pandas·numpy와 한글 글꼴(Noto Sans CJK)을 설치한다. 다른 패키지가 필요하면 `configure.yaml`의 `python_requirements`에 requirements 파일 경로를 적는다. 로컬에서는 같은 패키지를 직접 설치한다.

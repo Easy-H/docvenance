@@ -286,6 +286,26 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
 .fb button.primary:active { transform: scale(.97); }
 .fb button.primary:disabled { opacity: .6; cursor: wait; }
 
+/* ---------------------------------------------------------------- 지도(drawMap). 색은 pyrun.py의 THEMES와 같다 */
+.rs-map { --sea: #e8eff6; --land: #fbfbf8; --coast: #b9c4cf; position: relative; z-index: 0; isolation: isolate; max-width: 100%; border: 1px solid var(--coast); background: var(--sea); }
+:root[data-theme="dark"] .rs-map { --sea: #141b26; --land: #272d38; --coast: #465062; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rs-map { --sea: #141b26; --land: #272d38; --coast: #465062; } }
+.rs-map.leaflet-container { background: var(--sea); font: .8rem/1.5 var(--font-body); }
+.rs-map .rs-land { fill: var(--land); stroke: var(--coast); }
+.rs-map path[role="button"]:focus { outline: none; }
+.rs-map path[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rs-map .rs-map-label { padding: 0 .15rem; border: 0; background: none; box-shadow: none; color: var(--fg); font-size: .8rem; text-shadow: 0 0 2px var(--land), 0 0 2px var(--land), 0 0 3px var(--land); }
+.rs-map .rs-map-label::before { display: none; }
+.rs-map .leaflet-popup-content-wrapper, .rs-map .leaflet-popup-tip { background: var(--bg); color: var(--fg); }
+.rs-map .leaflet-popup-content { margin: .6rem .9rem; }
+.markdown .rs-map .leaflet-popup-content table { display: table; margin: 0; font-size: .8rem; }
+.markdown .rs-map .leaflet-popup-content :is(th, td) { padding: .1rem .5rem .1rem 0; border: 0; background: none; text-align: left; vertical-align: top; }
+.markdown .rs-map .leaflet-bar a { border-color: var(--line); background: var(--bg); color: var(--fg); text-decoration: none; }
+.markdown .rs-map .leaflet-control-attribution { background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--fg-soft); }
+.markdown .rs-map .leaflet-control-attribution a { color: inherit; }
+.markdown .rs-map-legend { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin: .4rem 0 0; font-size: .875rem; }
+.rs-map-legend i { display: inline-block; width: .65em; height: .65em; margin-right: .35em; border-radius: 50%; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+
 /* 푸터(configure.yaml의 footer + Powered by) */
 .markdown { margin-bottom: 2rem; }
 .markdown > :last-child { margin-bottom: 0; }
@@ -407,6 +427,9 @@ html { scroll-behavior: smooth; }
   /* 저자가 fallback으로 정한 그림은 js run 결과 대신 찍는다. 빌드가 만든 대기 그림(run-auto)은 결과가 없을 때만 찍힌다 */
   .js-run > .run-fallback:not(.run-auto) { display: block !important; }
   .js-run:has(> .run-fallback:not(.run-auto)) > .run-out, .run-note { display: none !important; }
+  /* 지도는 화면 폭에 맞춰 그려져 종이에서 잘리므로, 빌드가 만든 대기 그림이라도 있으면 그것을 찍는다 */
+  .js-run:has(.rs-map) > .run-fallback { display: block !important; }
+  .js-run:has(> .run-fallback):has(.rs-map) > .run-out { display: none !important; }
   .run-out { --accent: var(--screen-accent); --accent-soft: var(--screen-accent-soft); }
   .print-dark .run-out.print-as-is { --bg: #0f1117; --bg-soft: #171a22; --fg: #e6e8ee; --fg-soft: #9aa3b2; --line: #2b313c;
     padding: .75rem 1rem; border-radius: .5rem; background: var(--bg); color: var(--fg); -webkit-print-color-adjust: exact; print-color-adjust: exact; }

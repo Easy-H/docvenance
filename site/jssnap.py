@@ -2,7 +2,7 @@
 
 - 만든 사이트를 이 컴퓨터 안에서만 열리는 임시 서버로 띄우고 실제 페이지를 연다. csv(), load() 같은 상대 경로가 배포본과 똑같이 통한다.
 - 페이지마다 밝은·어두운 테마로 한 번씩 연다.
-- SVG와 표는 그대로 꺼내고, 캔버스처럼 HTML로 옮길 수 없는 것은 PNG로 찍어 _run/에 둔다.
+- SVG와 표는 그대로 꺼내고, 캔버스와 지도처럼 HTML로 옮길 수 없는 것은 PNG로 찍어 _run/에 둔다.
 - 그림을 꺼내도 페이지에는 같은 id가 생기지 않게 이름을 바꾼다. 스크립트와 이벤트 속성은 빼고, 입력 칸은 누를 수 없게 한다."""
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ MARK = '''n => {
   const out = document.querySelector(`.js-run[data-snap="${n}"] > .run-out`);
   let k = 0;
   out.querySelectorAll('*').forEach(el => {
-    if (!(el.matches('canvas, iframe, video, object, embed, img[src^="blob:"]') || el.shadowRoot)) return;
+    if (!(el.matches('canvas, .rs-map, iframe, video, object, embed, img[src^="blob:"]') || el.shadowRoot)) return;
     if (el.parentElement.closest('[data-snap-shot]')) return;
     el.setAttribute('data-snap-shot', k++);
   });
@@ -89,6 +89,10 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128  # 기본값 5로는 파일이 많은 페이지에서 접속이 끊길 수 있다
+
+
 def launch(p):
     """설치된 Chrome을 쓰고, 없으면 playwright가 내려받은 Chromium을 쓴다."""
     try:
@@ -105,7 +109,7 @@ def take(out: Path, pages: dict[str, list[int]], repo: str) -> dict[int, dict]:
     except ImportError:
         return {n: {'error': 'playwright가 없습니다(pip install playwright)'} for n in everything}
 
-    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(out)))
+    server = Server(('127.0.0.1', 0), functools.partial(Quiet, directory=str(out)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     origin = f'http://127.0.0.1:{server.server_port}/'
     result: dict[int, dict] = {n: {'page': page} for page, ns in pages.items() for n in ns}
@@ -175,7 +179,7 @@ def snap(tab, theme: str, numbers: list[int], deadline: float, folder: Path, res
             if not box or not box['width'] or not box['height']:
                 shots.append(None)
                 continue
-            png = el.screenshot(animations='disabled', timeout=10000, style='.topbar, .fab { display: none !important; }')
+            png = el.screenshot(animations='disabled', timeout=10000, style='.topbar, .fab, .leaflet-control-zoom { display: none !important; }')
             folder.mkdir(parents=True, exist_ok=True)
             name = f'js{at}-{k + 1}-{theme}.png'
             (folder / name).write_bytes(png)

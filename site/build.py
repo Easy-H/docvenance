@@ -1181,6 +1181,9 @@ def main() -> int:
         })
 
     fill_snaps(out, a.repo, snaps, search, warnings.append, notices.append)
+    if not any('drawMap' in s for s in sources.values()):
+        for name in ('map.js', 'land.json'):  # 지도가 없는 사이트에는 넣지 않는다
+            (out / 'assets' / name).unlink()
     # 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.
     seen: set[str] = set()
     libs = {'math': tag_urls(MATH_CSS + MATH_JS), 'mermaid': tag_urls(MERMAID_JS)}

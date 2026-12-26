@@ -37,6 +37,7 @@ docs/                        기능별 문서
 | [python run](docs/python-run.md) | Python으로 계산하고 그린 정적 그림과 표 | 빌드 |
 | [js run과 js static](docs/js.md) | JavaScript로 그린 움직이는 그림과 정적 그림 | `js run`은 브라우저(대기 그림은 빌드), `js static`은 빌드 |
 | [Python 결과를 JavaScript로 넘기기](docs/python-to-js.md) | `export`, `load`, 대체 그림(`fallback`) | 빌드와 브라우저 |
+| [지도](docs/map.md) | `draw_map`, `drawMap`, GeoJSON과 경도·위도 표 | 정적 지도는 빌드, 동적 지도는 브라우저 |
 
 ### 인용과 이전 판
 
