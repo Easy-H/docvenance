@@ -276,6 +276,37 @@ def readable_url(url: str) -> str:
     return ''.join(c if ord(c) > 127 else urllib.parse.quote(c, safe=":/-._~") for c in url)
 
 
+def description(source: str, limit: int = 150) -> str:
+    """문서 앞부분의 문단과 목록 글. 제목, 표, 코드, 각주는 뺀다."""
+    text, skip = '', 0
+    tokens = MD.parse(source)
+    for prev, t in zip(tokens, tokens[1:]):
+        if t.type in ('table_open', 'footnote_block_open'):
+            skip += 1
+        elif t.type in ('table_close', 'footnote_block_close'):
+            skip -= 1
+        elif t.type == 'inline' and prev.type == 'paragraph_open' and not skip:
+            part = strip_tags(strip_footnote_marks(MD.renderer.renderInline(t.children, MD.options, {})))
+            text = f'{text} {" ".join(part.split())}'.strip()
+            if len(text) > limit:
+                return text[:limit].rstrip() + '…'
+    return text
+
+
+def link_preview(title: str, site_name: str, desc: str, url: str) -> str:
+    """메신저와 SNS에 주소를 붙였을 때 나오는 제목과 설명."""
+    tags = [('property', 'og:type', 'article'), ('property', 'og:locale', 'ko_KR'), ('property', 'og:site_name', site_name),
+            ('property', 'og:title', title), ('property', 'og:url', url), ('name', 'twitter:card', 'summary')]
+    if desc:
+        tags += [('name', 'description', desc), ('property', 'og:description', desc)]
+    return '\n'.join(f'<meta {kind}="{key}" content="{html.escape(value)}">' for kind, key, value in tags)
+
+
+def page_url(md: PurePosixPath, base: str) -> str:
+    page = out_dir(md).as_posix()
+    return base + ('' if page == '.' else page + '/')
+
+
 def tex_escape(s: str) -> str:
     special = {'\\': r'\textbackslash{}', '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}
     return ''.join(special.get(c, '\\' + c if c in '&%$#_{}' else c) for c in s)
@@ -284,8 +315,7 @@ def tex_escape(s: str) -> str:
 def citation(md: PurePosixPath, title: str, site_name: str, authors: list[str], base: str, repo: str,
              commit: tuple[str, str] | None) -> tuple[str, str]:
     """(인용문, BibTeX). 문서는 계속 바뀌므로 지금 판을 가리키는 GitHub 주소도 넣는다."""
-    page = out_dir(md).as_posix()
-    url = base + ('' if page == '.' else page + '/')
+    url = page_url(md, base)
     version = f'https://github.com/{repo}/blob/{commit[0]}/{md.as_posix()}' if commit else ''
     parts = [', '.join(a.strip('{}') for a in authors)] if authors else []
     parts.append(f'「{title}」')
@@ -609,6 +639,8 @@ def main() -> int:
         dest.write_text(template.substitute(
             title=html.escape(titles[md]),
             site_name=html.escape(site_name),
+            link_preview=link_preview(plain_title, site_name, description(sources[md]),
+                                      urllib.parse.quote(page_url(md, base_url), safe=':/')),
             root=root,
             nav=nav_html(tree, md),
             toc=toc_html(toc),
