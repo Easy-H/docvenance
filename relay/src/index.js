@@ -1,7 +1,10 @@
 // 문서 사이트의 지적하기 폼에서 받은 내용을 GitHub 이슈로 등록하는 접수처(Cloudflare Worker).
 //
 // 설정(wrangler.toml의 [vars]와 비밀 값)
-//   GITHUB_TOKEN    비밀 값. 이슈를 만들 토큰(fine-grained, 대상 저장소의 Issues: Read and write)
+//   GITHUB_APP_ID   이슈를 만들 GitHub App의 App ID(또는 Client ID)
+//   GITHUB_APP_PRIVATE_KEY  비밀 값. 그 앱의 개인 키(PKCS#8 PEM)
+//   GITHUB_TOKEN    비밀 값. 앱을 쓰지 않거나 앱 인증이 실패했을 때 쓰는 토큰
+//                   (fine-grained, 대상 저장소의 Issues: Read and write). 앱만 쓰면 없어도 된다
 //   ALLOWED_REPOS   이슈를 만들어도 되는 저장소, 쉼표로 구분
 //   ALLOWED_ORIGINS 폼을 띄우는 사이트의 출처, 쉼표로 구분. 하위 도메인 자리에 *를 쓸 수 있다
 //                   (예: https://*.github.io). 예전 이름 ALLOWED_ORIGIN도 읽는다.
@@ -86,19 +89,78 @@ export function validate(env, input, reqOrigin) {
   return null;
 }
 
-async function createIssue(env, repo, issue) {
-  const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
-    method: 'POST',
+async function github(credential, method, path, body) {
+  const res = await fetch(`https://api.github.com${path}`, {
+    method,
     headers: {
-      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Authorization: `Bearer ${credential}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
       'User-Agent': 'research-site-relay',
     },
-    body: JSON.stringify(issue),
+    body: body && JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`GitHub ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  return (await res.json()).html_url;
+  if (!res.ok) throw new Error(`GitHub ${method} ${path} ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return res.json();
+}
+
+const hasApp = (env) => Boolean(env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY);
+
+const base64url = (bytes) => btoa(String.fromCharCode(...bytes))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+// 앱 자신을 증명하는 JWT. 설치 토큰을 받을 때만 쓴다.
+async function appJwt(env) {
+  const pem = env.GITHUB_APP_PRIVATE_KEY;
+  if (!pem.includes('BEGIN PRIVATE KEY')) {
+    throw new Error('GITHUB_APP_PRIVATE_KEY가 PKCS#8 형식이 아닙니다(README의 openssl 명령으로 변환).');
+  }
+  const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\\n|\s/g, '')), (c) => c.charCodeAt(0));
+  const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey('pkcs8', der, algorithm, false, ['sign']);
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value) => base64url(new TextEncoder().encode(JSON.stringify(value)));
+  // iat은 시계 오차를 감안해 1분 앞당긴다. exp는 GitHub 한도(10분) 안이어야 한다.
+  const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({ iat: now - 60, exp: now + 540, iss: String(env.GITHUB_APP_ID) })}`;
+  const signature = await crypto.subtle.sign(algorithm.name, key, new TextEncoder().encode(unsigned));
+  return `${unsigned}.${base64url(new Uint8Array(signature))}`;
+}
+
+// 저장소별 설치 토큰(1시간짜리). Worker 인스턴스가 살아 있는 동안 다시 쓴다.
+const appTokens = new Map();
+
+async function appToken(env, repo) {
+  const cached = appTokens.get(repo);
+  if (cached && cached.expires - Date.now() > 5 * 60 * 1000) return cached.token;
+  const jwt = await appJwt(env);
+  const { id } = await github(jwt, 'GET', `/repos/${repo}/installation`);
+  const { token, expires_at: expiresAt } = await github(jwt, 'POST', `/app/installations/${id}/access_tokens`, {
+    repositories: [repo.split('/')[1]],
+    permissions: { issues: 'write' },
+  });
+  appTokens.set(repo, { token, expires: Date.parse(expiresAt) });
+  return token;
+}
+
+async function credentialFor(env, repo) {
+  if (!hasApp(env)) return env.GITHUB_TOKEN;
+  try {
+    return await appToken(env, repo);
+  } catch (e) {
+    if (!env.GITHUB_TOKEN) throw e;
+    console.error(`앱 인증 실패, GITHUB_TOKEN으로 접수: ${e.message}`);
+    return env.GITHUB_TOKEN;
+  }
+}
+
+async function createIssue(env, repo, issue) {
+  const credential = await credentialFor(env, repo);
+  try {
+    return (await github(credential, 'POST', `/repos/${repo}/issues`, issue)).html_url;
+  } catch (e) {
+    appTokens.delete(repo); // 앱을 다시 설치하는 등으로 토큰이 무효가 됐을 수 있으니 다음에 새로 받는다
+    throw e;
+  }
 }
 
 function json(status, data, allowOrigin) {
@@ -151,8 +213,8 @@ export default {
     const repo = findRepo(env, input.repo);
     const issue = buildIssue(input);
     if (env.DRY_RUN === '1') return json(200, { ok: true, dry_run: true, repo, issue }, allowed);
-    if (!env.GITHUB_TOKEN) {
-      console.error('GITHUB_TOKEN이 없습니다.');
+    if (!hasApp(env) && !env.GITHUB_TOKEN) {
+      console.error('GitHub App 설정도 GITHUB_TOKEN도 없습니다.');
       return json(503, { error: '접수처를 준비하고 있습니다.' }, allowed);
     }
     try {

@@ -2,8 +2,10 @@ name = "research-site-relay"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# 공개돼도 되는 설정. GITHUB_TOKEN은 비밀 값으로 따로 넣는다(README 참고).
+# 공개돼도 되는 설정. GITHUB_APP_PRIVATE_KEY와 GITHUB_TOKEN은 비밀 값으로 따로 넣는다(README 참고).
 [vars]
+# 이슈를 만들 GitHub App의 App ID. 비우면 GITHUB_TOKEN을 쓴다
+GITHUB_APP_ID = "6401915"
 # 이슈를 만들어도 되는 저장소
 ALLOWED_REPOS = "Easy-H/manchurian-expansion,underhand-lab/old-and-new-school,underhand-lab/markov-run-expectancy"
 # 폼을 띄우는 사이트. *.github.io는 저장소 주인의 사이트에서 온 요청만 받는다
