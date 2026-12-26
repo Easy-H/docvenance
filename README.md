@@ -44,10 +44,21 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
    jobs:
      site:
        uses: Easy-H/research-site/.github/workflows/build.yml@main
+       with:
+         # 지적 접수처 주소. 이 줄이 없으면 지적하기(「!」) 버튼이 나오지 않는다.
+         feedback_endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
 2. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
-3. 지적을 받으려면 `relay/wrangler.toml`의 `ALLOWED_REPOS`에 저장소를 추가해 push하고, GitHub 토큰의 대상 저장소에도 넣는다.
+3. 지적을 받으려면 접수처의 `relay/wrangler.toml`의 `ALLOWED_REPOS`에 저장소를 추가해 push하고, GitHub 토큰의 대상 저장소에도 넣는다.
+
+워크플로 입력값
+
+| 입력 | 기본값 | 뜻 |
+| --- | --- | --- |
+| `feedback_endpoint` | 비어 있음 | 지적 접수처 주소. 비우면 지적하기 버튼과 모달을 넣지 않는다 |
+| `site_repository` | `Easy-H/research-site` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
+| `site_ref` | `main` | 빌더의 브랜치나 태그 |
 
 목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.py`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
 
@@ -55,7 +66,7 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
 
 - 사이트 생성기(MkDocs 등)를 쓰지 않고 `site/build.py`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it-py` 하나다(`site/requirements.txt`).
 - `markdown-it-py`는 GitHub과 같은 CommonMark 기준이라 2칸 들여쓴 하위 목록, 표, `\~`가 저장소 화면과 같게 나온다.
-- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 지적하기)은 `site/assets/site.js`에 있다.
+- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 지적하기)은 `site/assets/site.js`에 있다.
 - 지적하기 모달은 저장소의 「지적」 이슈를 GitHub API로 읽어, 이 문서에 들어온 지적을 보여 주고 버튼에 건수를 표시한다. 이슈 본문의 `<!-- doc: 경로 -->`(접수처가 넣는다)나 페이지 주소로 문서를 구분한다. 방문자마다 GitHub API를 시간당 60번까지 부를 수 있어 목록은 5분 동안 브라우저에 저장해 둔다.
 
 ## 처음 설정
@@ -70,15 +81,23 @@ relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 
    - 공개돼도 되는 설정(`ALLOWED_REPOS`, `ALLOWED_ORIGIN`)과 요청 수 제한은 `relay/wrangler.toml`에 있다. 바꾸려면 이 파일을 고쳐 push한다.
    - 주소는 `https://research-site-relay.<계정 서브도메인>.workers.dev`다. `/health`가 `{"ok":true}`를 돌려주면 된다.
    - 대시보드 대신 터미널로 하려면 `cd relay && npm install && npx wrangler login && npx wrangler deploy && npx wrangler secret put GITHUB_TOKEN`.
-4. **접수처 주소 넣기**: `.github/workflows/build.yml`의 `FEEDBACK_ENDPOINT`에 Worker 주소를 넣고 push한다. 비어 있으면 폼은 「준비 중」으로 보인다.
-5. 연구 저장소의 Actions에서 「문서 사이트」를 다시 실행한다.
+4. **접수처 주소 넣기**: 연구 저장소의 `site.yml`에 `with: feedback_endpoint: <Worker 주소>`를 넣고 push한다.
+
+## 포크해서 쓰기
+
+research-site를 포크하면 빌더와 접수처를 자기 것으로 쓸 수 있다. 접수처 주소는 research-site가 아니라 각 연구 저장소의 `site.yml`에 있으므로, 포크에는 원래 저장소의 접수처가 따라가지 않는다.
+
+1. research-site를 포크하고 공개 저장소로 둔다.
+2. 연구 저장소의 `site.yml`에서 `uses:`의 저장소를 포크로 바꾸고, `with:`에 `site_repository: <내 계정>/research-site`를 넣는다(빌더 파일도 포크에서 가져오게).
+3. 지적을 받지 않을 거면 `feedback_endpoint`를 넣지 않는다. 그러면 「!」 버튼이 나오지 않고, 접수처를 따로 만들 필요도 없다.
+4. 지적을 받으려면 위 「처음 설정」의 2\~3을 자기 계정으로 하고, `relay/wrangler.toml`의 `ALLOWED_REPOS`와 `ALLOWED_ORIGIN`(`https://<내 계정>.github.io`)을 자기 것으로 바꾼다.
 
 ## 로컬에서 확인
 
 ```sh
-# 사이트
+# 사이트(--endpoint를 빼면 지적하기 버튼 없이 만든다)
 pip install -r site/requirements.txt
-python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion
+python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
 python3 -m http.server -d _build/site   # http://localhost:8000
 
 # 접수처(이슈를 만들지 않고 만들 내용을 응답으로 돌려준다)

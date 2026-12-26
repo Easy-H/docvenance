@@ -212,7 +212,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--docs', required=True, type=Path)
     ap.add_argument('--repo', required=True, help='owner/name')
-    ap.add_argument('--endpoint', default='', help='지적 접수처 주소. 비우면 「준비 중」으로 보인다')
+    ap.add_argument('--endpoint', default='', help='지적 접수처 주소. 비우면 지적하기 버튼을 넣지 않는다')
     ap.add_argument('--out', default='_build/site', type=Path)
     a = ap.parse_args()
 
@@ -227,7 +227,11 @@ def main() -> int:
     titles = {p: h1(sources[p]) or p.stem for p in md_list}
     site_name = titles.get(PurePosixPath('README.md'), name)
     tree = nav_tree(md_set, titles)
-    template = Template((HERE / 'template.html').read_text(encoding='utf-8'))
+    template_text = (HERE / 'template.html').read_text(encoding='utf-8')
+    if not a.endpoint:
+        # 접수처가 없으면 지적하기 버튼과 모달을 넣지 않는다.
+        template_text = re.sub(r'[ \t]*<!-- feedback:start -->.*?<!-- feedback:end -->\n?', '', template_text, flags=re.S)
+    template = Template(template_text)
 
     if out.exists():
         shutil.rmtree(out)

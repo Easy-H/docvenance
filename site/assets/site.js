@@ -135,6 +135,7 @@
 
   // ------------------------------------------------------------ 지적하기
   var dialog = $('[data-fb]');
+  if (!dialog) return; // 접수처가 없는 사이트
   var form = $('[data-fb-form]');
   var countBadge = $('[data-fb-count]');
   var issuesBox = $('[data-fb-issues]');
@@ -142,10 +143,6 @@
   var CACHE_KEY = 'rs-issues:' + REPO;
   var CACHE_MS = 5 * 60 * 1000;
 
-  if (!ENDPOINT) {
-    form.hidden = true;
-    $('[data-fb-closed]').hidden = false;
-  }
 
   var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
