@@ -747,6 +747,7 @@ window.rsRenderEmbeds = (function () {
     box.dataset.ready = '1';
     var tools = $('.file-tools', box), table = $('.csv-data', box);
     if (!tools || !table) return;
+    var cut = $('.csv-more', tools); // 행이 많아 앞부분만 넣은 표
     var rows = Array.prototype.slice.call(table.tBodies[0].rows);
     var texts = rows.map(function (r) { return Array.prototype.map.call(r.cells, function (c) { return c.textContent; }).join('\n').toLowerCase(); });
     var input = document.createElement('input');
@@ -759,7 +760,8 @@ window.rsRenderEmbeds = (function () {
         r.hidden = !words.every(function (w) { return texts[i].indexOf(w) >= 0; });
         if (!r.hidden) n++;
       });
-      count.textContent = (words.length ? n.toLocaleString() + ' / ' : '') + rows.length.toLocaleString() + '행';
+      count.textContent = (words.length ? n.toLocaleString() + ' / ' : '') + rows.length.toLocaleString() + '행'
+        + (cut && words.length ? ' (처음 ' + rows.length.toLocaleString() + '행에서만 찾음)' : '');
     };
     input.addEventListener('input', apply);
     tools.prepend(input, count);

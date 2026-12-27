@@ -62,6 +62,7 @@ const CONFIG_KEYS = {
   },
   backlinks: true,        // false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
   feed: true,             // false면 바뀐 문서를 알리는 Atom 피드(feed.xml)를 만들지 않는다
+  csv_row_limit: 1000,    // 펼친 CSV 표에 넣을 최대 행 수(머리글 제외). false면 모두 넣는다
   number_captions: {      // 캡션 앞의 번호(표 1:, 그래프 1:, 그림 1:). true나 false 하나로 적으면 모두에 적용한다
     table: true,          // 펼친 CSV, Markdown 표
     graph: true,          // 펼친 Vega-Lite와 HTML, 차트를 그리는 mermaid
@@ -242,6 +243,11 @@ function loadConfig(docs, warn) {
   } else if (given != null && !(isObject(given) && Object.values(given).every(v => typeof v === 'boolean'))) {
     warn(`configure.yaml: number_captions에는 true나 false, 또는 ${kinds.join(', ')}별로 true나 false를 적습니다`);
     delete raw.number_captions;
+  }
+  const limit = raw.csv_row_limit;
+  if (limit != null && limit !== false && !(Number.isSafeInteger(limit) && limit > 0)) {
+    warn('configure.yaml: csv_row_limit에는 1 이상의 정수나 false를 적습니다');
+    delete raw.csv_row_limit;
   }
 
   const merge = (defaults, given, where) => {
@@ -505,7 +511,7 @@ function oldVersions(site, md, docs, seen, tables) {
     for (const f of list(cfg.bibliography)) {
       for (const [k, e] of bib.parse(loose(timemachine.show(docs, v.sha, f) ?? Buffer.alloc(0)))[0]) if (!refs.has(k)) refs.set(k, e);
     }
-    const env = { xref: new Map(), number_sections: cfg.number_sections, number_captions: captionKinds(cfg), bib: refs, md: v.path, docs: tables,
+    const env = { xref: new Map(), number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, bib: refs, md: v.path, docs: tables,
       read: rel => timemachine.show(docs, v.sha, rel), fileLink: rel => blob(rel, 'raw'), old: { url: blob(v.path), before } };
     const tokens = parse(text, env);
     resolveLinks(tokens, env);
@@ -656,7 +662,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   // 다른 문서의 번호를 참조할 수 있게, 모든 문서를 읽어 번호를 매긴 다음 본문을 만든다.
   const tables = new Map(), docsRead = mdList.map(md => {
     const source = sources.get(md), page = site.page(md), title = plainTitle(titles.get(md));
-    const env = { xref: new Map(), docs: tables, number_sections: cfg.number_sections, number_captions: captionKinds(cfg), warn, notice, bib: refs,
+    const env = { xref: new Map(), docs: tables, number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, warn, notice, bib: refs,
       read: rel => files.has(rel) ? readFileSync(path(docs, rel)) : null, page, md, snaps };
     checkBlocks(md, source, warn);
     for (const mark of missingFootnotes(source)) warn(`${md}: 내용이 없는 각주 ${mark}`);

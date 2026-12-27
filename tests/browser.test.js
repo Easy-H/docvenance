@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'playwright/test';
+import { maker, serve } from './helpers.js';
 import { address, browserTest, RESULTS, search, SEARCH, site } from './browser.js';
 
 // 칠한 말이 화면(상단 막대 아래)에 보이는가
@@ -135,6 +136,22 @@ browserTest('CSV 표의 정렬과 필터', async open => {
   assert.deepEqual(new Set([before, await value()]), new Set(['1', '10']));  // 글자가 아니라 수로 정렬한다
   await page.fill('.file-tools input', '나');
   await expect(page.locator('.csv-data tbody tr:visible')).toHaveCount(1);
+});
+
+browserTest('앞부분만 넣은 CSV 표는 찾은 범위를 알린다', async open => {
+  const r = await maker()({ 'README.md': '# 가\n\n[긴 표](a.csv)\n\n[짧은 표](b.csv)\n', 'a.csv': '이름\n가\n나\n다\n', 'b.csv': '이름\n가\n나\n', 'configure.yaml': 'csv_row_limit: 2\n' });
+  assert.equal(r.code, 0, r.stderr);
+  const page = await open('', { network: true });
+  await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
+  const status = page.locator('.file-tools [role=status]'), inputs = page.locator('.file-tools input');
+  await expect(status).toHaveText(['2행', '2행']);
+  await inputs.nth(0).fill('다');
+  await inputs.nth(1).fill('다');
+  await expect(status).toHaveText(['0 / 2행 (처음 2행에서만 찾음)', '0 / 2행']);
+  await page.emulateMedia({ media: 'print' });  // 종이에서도 잘린 표인 줄 알 수 있다
+  await expect(page.locator('.csv-more')).toBeVisible();
+  await expect(page.locator('.csv-more')).toHaveText('전체 3행 중 처음 2행');
+  for (const hidden of [status, inputs, page.locator('.file-tools a')]) await expect(hidden.locator('visible=true')).toHaveCount(0);
 });
 
 browserTest('테마를 기억한다', async open => {

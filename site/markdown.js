@@ -288,7 +288,7 @@ function openFile(inline, line, env) {
   if (!data) return null;  // 없는 파일은 rewriteLinks가 알린다
   try {
     must(data.toString('latin1', 0, 23) !== 'version https://git-lfs', 'Git LFS에 둔 파일은 받지 않습니다. 저장소에 바로 올리세요');
-    if (kind === 'csv') return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href)) };
+    if (kind === 'csv') return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href, env.csv_row_limit)) };
     CHECKS[kind]?.(data, path, env);
     must(data.length, '비어 있습니다');
     if (data.length > BIG) noticeOf(env)(`${env.md}: ${line}행: ${path}은(는) ${Math.floor(data.length / 1e6)}MB입니다. 저장소와 보관한 판마다 들어가니 줄이는 것이 좋습니다`);

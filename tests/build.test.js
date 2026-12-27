@@ -76,6 +76,28 @@ test('CSV: 따옴표, 줄바꿈, CP949, 탭', async () => {
   assert.ok(page.includes('<th>가</th><th>1</th>') && page.includes('right">1,000</td><td style="text-align:right">-2.5%</td>'));
 });
 
+for (const [setting, shown, note] of [
+  ['', 1000, '전체 1,001행 중 처음 1,000행'],
+  ['csv_row_limit: 2', 2, '전체 1,001행 중 처음 2행'],
+  ['csv_row_limit: 1001', 1001, null],
+  ['csv_row_limit: false', 1001, null],
+]) {
+  test(`CSV의 행 수: ${setting || '기본값'}`, async () => {
+    const r = await maker()({ 'README.md': '# 가\n\n[값](a.csv)\n', 'a.csv': 'x\n' + '1\n'.repeat(1001), 'configure.yaml': setting + '\n' });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.page().split('<td').length - 1, shown);
+    assert.deepEqual(all(r.page(), /<span class="csv-more">(.*?)<\/span>/g), note ? [note] : []);
+  });
+}
+
+for (const value of ['0', '-1', '1.5', 'true', '"10"']) {
+  test(`잘못된 csv_row_limit: ${value}`, async () => {
+    const r = await maker()({ 'README.md': '# 가\n', 'configure.yaml': `csv_row_limit: ${value}\n` });
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.includes('csv_row_limit'));
+  });
+}
+
 const CAPTIONS = `# 가
 
 ![배치](a.svg)
