@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'playwright/test';
-import { browserTest } from './browser.js';
+import { browserTest, choose } from './browser.js';
 import { maker, serve } from './helpers.js';
 
 const SLOW = { timeout: 30_000 };  // 라이브러리를 불러오는 시간
@@ -46,9 +46,9 @@ browserTest('그래프', async open => {
 });
 
 browserTest('그래프의 데이터 보기', async open => {
-  const page = await open('기능/'), box = boxOf(page, '이름별-값'), button = box.getByRole('button', { name: '데이터 보기' });  // 그래프 라이브러리를 불러오지 못해도 된다
+  const page = await open('기능/'), box = page.locator('[id="이름별-값"]'), button = box.locator('.graph-data-button');  // 그래프 라이브러리를 불러오지 못해도 된다
   await expect(box.locator('.data-date')).toHaveText(/^데이터 \d{4}-\d\d-\d\d 수정$/);
-  await button.click();
+  await choose(box, '데이터 보기');
   await expect(button).toHaveAttribute('aria-expanded', 'true');
   await expect(box.locator('.graph-data tbody tr')).toHaveCount(3);
   await expect(box.locator('.graph-data th')).toHaveText(['이름', '값']);
@@ -60,8 +60,8 @@ browserTest('그래프의 데이터 보기', async open => {
   await expect(box.locator('.graph-data tbody tr:visible')).toHaveCount(1);
   await link(page, '그래프 1').hover();
   await expect(page.locator('.preview')).toBeVisible();
-  await expect(page.locator('.preview :is(.graph-data, .graph-data-button)')).toHaveCount(0);
-  await button.click();
+  await expect(page.locator('.preview :is(.graph-data, .fig-menu)')).toHaveCount(0);
+  await choose(box, '데이터 닫기');
   await expect(box.locator('.graph-data')).toBeHidden();
 });
 
@@ -74,21 +74,21 @@ browserTest('그래프의 데이터: 직접 적은 값, 여러 파일, 행 수, 
   const page = await open('', { network: true });
   await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
   const cells = box => box.locator('.graph-data tbody tr').evaluateAll(rows => rows.map(tr => [...tr.cells].map(c => c.textContent)));
-  const [one, two, three] = ['하나', '둘', '셋'].map(name => boxOf(page, name));
-  await one.getByRole('button', { name: '데이터 보기' }).click();
+  const [one, two, three] = ['하나', '둘', '셋'].map(name => page.locator(`[id="${name}"]`));
+  await choose(one, '데이터 보기');
   await expect(one.locator('.graph-data table')).toHaveCount(2);  // 같은 파일은 한 번만
   assert.deepEqual(await cells(one), [['1', 'a,b'], ['2', 'c'], ['<b>'], ['0']]);
   await expect(one.locator('.csv-more')).toHaveText('전체 3행 중 처음 2행');
   await expect(one.locator('.graph-data-note')).toContainText('계산한 값');
   await page.route('**/e.json', route => route.abort());
-  await two.getByRole('button', { name: '데이터 보기' }).click();
+  await choose(two, '데이터 보기');
   await expect(two.locator('.graph-data')).toContainText('읽지 못했습니다');
   await page.unroute('**/e.json');
-  await two.getByRole('button', { name: '데이터 보기' }).click();
+  await choose(two, '데이터 보기');
   await expect(two.locator('.graph-data table')).toHaveCount(1);
   assert.deepEqual(await cells(two), [['1', ''], ['', '{"r":2}']]);
   await expect(two.locator('.graph-data')).toHaveCount(1);
-  await expect(three.getByRole('button', { name: '데이터 보기' })).toHaveCount(0);  // 표로 보일 데이터가 없다
+  await expect(three.locator('.graph-data-button')).toHaveCount(0);  // 표로 보일 데이터가 없다
 });
 
 browserTest('틀 안의 웹 페이지', async open => {

@@ -104,6 +104,7 @@ browserTest('무엇을 기준으로 견주었는지 적는다', async open => {
   for (const [more, said] of [[{ 'datapackage.json': pack }, '팀 기준으로 비교'], [{}, '순위 기준으로 비교(자동으로 고른 열)']]) {
     const { r } = await site(RANKS.map(t => t + '\n'), more);
     await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
+    await page.locator('[id="표"] .fig-more').click();
     await page.locator('[id="표"] .data-date a').click();
     await expect(page.locator('#changes .changes-note').first()).toHaveText(said);
   }
@@ -113,6 +114,8 @@ browserTest('데이터 수정일을 누르면 바뀐 값이 뜬다', async open 
   const { r } = await site(['팀,승,주석\n삼성,1,<b>\nKIA,3,\n', '팀,승,주석\n삼성,2,<b>\nLG,5,<i>\n']), page = await open('', { network: true });
   await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
   const dialog = page.locator('#changes'), date = page.locator('[id="표"] .data-date a');
+  const more = page.locator('[id="표"] .fig-more');
+  await more.click();
   await date.click();
   await expect(dialog.locator('h3')).toHaveText('2026-01-02 고침 2');
   await expect(dialog.locator('section > p').first()).toHaveText('값 1개 바뀜(1행) · 1행 더함 · 1행 뺌');
@@ -122,6 +125,7 @@ browserTest('데이터 수정일을 누르면 바뀐 값이 뜬다', async open 
   await expect(dialog.locator('.removed td')).toHaveText(['KIA', '3', '']);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await page.locator('[id="그래프"] .fig-more').click();
   await page.locator('[id="그래프"] .data-date a').click();  // 다시 열어도 하나만 있다
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('section')).toHaveCount(1);
@@ -129,6 +133,7 @@ browserTest('데이터 수정일을 누르면 바뀐 값이 뜬다', async open 
   await expect(dialog).toBeHidden();
   await page.route('**/_data/**', route => route.abort());  // 불러오지 못하면 GitHub으로 간다
   await page.route('https://github.com/**', route => route.fulfill({ body: 'GitHub' }));
+  await more.click();
   await date.click();
   await page.waitForURL('https://github.com/owner/repo/commits/main/a.csv');
 });

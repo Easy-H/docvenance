@@ -118,8 +118,6 @@ a:hover { text-decoration: underline; }
 .cite > div + div { margin-top: .9rem; }
 .cite [data-copy] { float: right; padding: .1rem .6rem; border: 1px solid var(--line); border-radius: .375rem; background: none; color: var(--fg-soft); font: inherit; font-size: .8rem; cursor: pointer; }
 .cite [data-copy]:hover { color: var(--accent); border-color: var(--accent); }
-.cite-figure { margin-left: .6rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .25em; user-select: none; }
-.cite-figure:hover { color: var(--accent); }
 .markdown .cite p { margin: .25rem 0 0; }
 .markdown .cite pre + p { color: var(--fg-soft); font-size: .8rem; }
 .markdown .cite pre { margin: .35rem 0 0; padding: .6rem .75rem; font-family: var(--font-mono); font-size: .75rem; }
@@ -239,6 +237,20 @@ span.tm-gone { display: inline-block; padding: .25rem .75rem; border: 1px dashed
 .csv-scroll { max-height: 32rem; overflow: auto; }
 .markdown .csv-data { display: table; margin: 0; max-width: none; overflow: visible; }
 .csv-data th { position: sticky; top: 0; z-index: 1; }
+/* 설명 옆의 「⋯」 메뉴. 딸린 것을 여기로 옮긴다(site.js의 setupMenus) */
+.fig-menu { position: relative; display: inline-block; margin-left: .25rem; user-select: none; }
+.fig-more { padding: 0 .45rem; border: 0; border-radius: .375rem; background: none; color: var(--fg-soft); font: inherit; font-weight: 700; cursor: pointer; }
+.fig-more { opacity: 0; transition: opacity var(--fast, .12s); }
+figure:hover > figcaption .fig-more, .fig-more:focus-visible, .fig-more[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .fig-more { opacity: 1; } }
+.fig-more:hover, .fig-more[aria-expanded="true"] { background: var(--bg-soft); color: var(--accent); }
+.fig-list:not([hidden]) { position: absolute; top: calc(100% + .25rem); left: 0; z-index: 6; display: grid; width: max-content; max-width: min(20rem, calc(100vw - 1rem)); padding: .3rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .14); font-size: .85rem; text-align: left; }
+.fig-list > :is(a, button) { margin: 0; padding: .4rem .7rem; border: 0; border-radius: .3rem; background: none; color: var(--fg); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.fig-list > :is(a, button):is(:hover, :focus-visible) { background: var(--bg-soft); color: var(--accent); }
+.fig-list > .data-date { margin-top: .3rem; padding: .45rem .7rem .3rem; border-top: 1px solid var(--line); color: var(--fg-soft); font-size: .8rem; }
+.has-menu .file-tools:empty { display: none; }
+.has-menu .data-dict:not([open]) { display: none; }
+@media (pointer: coarse) { .fig-more { padding: .3rem .8rem; } .fig-list > :is(a, button) { padding: .65rem .9rem; } }
 /* 데이터 사전(datadict.js) */
 .data-dict { margin: .5rem 0; font-size: .85rem; text-align: left; }
 .data-dict summary { width: fit-content; color: var(--fg-soft); cursor: pointer; }
@@ -516,7 +528,7 @@ html { scroll-behavior: smooth; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
   .markdown .tm-now { outline: 0; }
-  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .cite-figure, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools > a, .file-tools button, .file-tools > span:not(.csv-more, .data-date), .rs-media audio, .rs-media video, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .fig-menu, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools > a, .file-tools button, .file-tools > span:not(.csv-more, .data-date), .rs-media audio, .rs-media video, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }
@@ -545,7 +557,7 @@ html { scroll-behavior: smooth; }
   .tm-bar { position: static; }
   .csv-scroll { max-height: none; overflow: visible; }
   .csv-data th { position: static; }
-  /* 접어 둔 열 설명도 찍는다 */
+  /* 스크립트가 없어 접힌 채인 열 설명도 찍는다 */
   .data-dict::details-content { display: block; height: auto; content-visibility: visible; }
   .data-dict :is(dt, dd) { break-inside: avoid; }
   .rs-graph { overflow: visible; }

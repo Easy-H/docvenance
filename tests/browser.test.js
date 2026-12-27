@@ -4,7 +4,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'playwright/test';
 import { commit, maker, serve } from './helpers.js';
-import { address, browserTest, RESULTS, search, SEARCH, site } from './browser.js';
+import { address, browserTest, choose, RESULTS, search, SEARCH, site } from './browser.js';
 
 // 칠한 말이 화면(상단 막대 아래)에 보이는가
 const FOUND = () => [...(CSS.highlights.get('rs-find') || [])].some(r => {
@@ -173,7 +173,7 @@ browserTest('theme.css로 색과 폭을 바꾸고, 인쇄는 흰 바탕으로 �
 browserTest('그림이나 표 하나를 인용한다', async open => {
   const page = await open('기능/', { permissions: ['clipboard-read', 'clipboard-write'] }), dialog = page.locator('#cite-figure');
   const texts = () => dialog.locator('[data-copy] + *').allTextContents();
-  await page.getByRole('button', { name: '표 1 인용', exact: true }).click();
+  await choose(page.locator('[id="값-목록"]'), '표 1 인용');
   await expect(dialog.locator('.fb-head strong')).toHaveText('표 1 인용하기');
   const [text, url, bibtex] = await texts();
   assert.match(text, /^홍길동\. 「기능」, 표 1 「값 목록」\. 『시험 연구』\. [\d-]+ 수정\. https:\/\/owner\.github\.io\/repo\/기능\/#값-목록 \(인용한 판: (\S+)\)$/);
@@ -186,7 +186,7 @@ browserTest('그림이나 표 하나를 인용한다', async open => {
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('button', { name: '그래프 1 인용', exact: true }).click();
+  await choose(page.locator('[id="이름별-값"]'), '그래프 1 인용');
   assert.match((await texts())[0], /, 그래프 1 「이름별 값」\./);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '인용', exact: true }).click();  // 문서의 인용은 그대로다
@@ -198,13 +198,45 @@ browserTest('그림이나 표 하나를 인용한다', async open => {
   await page.getByRole('link', { name: '표 1', exact: true }).hover();
   await expect(page.locator('.preview figcaption')).toHaveText('표 1: 값 목록');
   await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('article [id="값-목록"] .data-date time').first()).toBeVisible();  // 데이터 수정일은 종이에도 찍는다
-  await expect(page.locator('.file-tools > a:visible')).toHaveCount(0);
-  await expect(page.locator('.cite-figure:visible')).toHaveCount(0);
+  await expect(page.locator(':is(.file-tools > a, .fig-menu, .fig-more, .fig-list, .data-date, .cite-figure):visible')).toHaveCount(0);
   await page.emulateMedia({ media: 'screen' });
   await page.goto(new URL(new URL(url).pathname.replace('/repo/', '') + new URL(url).hash, page.url().replace(/repo\/.*/, 'repo/')).href);
   await expect(page.locator('.old-version')).toBeVisible();
   await expect(page.locator('[id="값-목록"]')).toBeInViewport();
+});
+
+browserTest('그림에 딸린 것은 「⋯」 메뉴에 모은다', async open => {
+  const page = await open('기능/', { viewport: { width: 360, height: 700 } }), table = page.locator('[id="값-목록"]'), graph = page.locator('[id="이름별-값"]');
+  const more = page.getByRole('button', { name: '표 1 더 보기' }), list = table.locator('.fig-list');
+  await expect(list).toBeHidden();
+  await page.locator('h1').hover();
+  await expect(more).toHaveCSS('opacity', '0');
+  await table.locator('table').hover();  // 표에 마우스를 올리면 보인다
+  await expect(more).toHaveCSS('opacity', '1');
+  await page.locator('h1').hover();
+  await expect(more).toHaveCSS('opacity', '0');
+  await more.focus();
+  await expect(more).toHaveCSS('opacity', '1');
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(list.locator('> a')).toHaveAttribute('download', '표.csv');
+  await expect(list.locator('.data-date')).toBeVisible();
+  const box = await list.boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 360, JSON.stringify(box));  // 좁은 화면에서도 넘치지 않는다
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(more).toBeFocused();
+  await more.click();
+  await graph.locator('.fig-more').click();  // 하나만 열린다
+  await expect(list).toBeHidden();
+  await expect(graph.locator('.fig-list')).toBeVisible();
+  await page.locator('h1').click();
+  await expect(page.locator('.fig-list:visible')).toHaveCount(0);
+  await choose(table, '표 1 인용');
+  await page.keyboard.press('Escape');  // 창을 닫으면 메뉴 단추로 돌아온다
+  await expect(more).toBeFocused();
+  const touch = await open('기능/', { hasTouch: true, isMobile: true, viewport: { width: 360, height: 700 } });
+  await expect(touch.locator('.fig-more').first()).toHaveCSS('opacity', '1');  // 마우스가 없으면 늘 보인다
 });
 
 browserTest('판의 주소가 없으면 그림의 자리는 사이트 주소에만 붙인다', async open => {
@@ -215,7 +247,7 @@ browserTest('판의 주소가 없으면 그림의 자리는 사이트 주소에�
   assert.equal(r.code, 0, r.stderr);
   const page = await open('', { network: true });
   await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
-  await page.locator('.cite-figure').click();
+  await choose(page.locator('figure'), '인용');  // 이미지도 같은 메뉴를 쓴다
   const [text, url] = await page.locator('#cite-figure [data-copy] + *').allTextContents(), id = await page.locator('figure').getAttribute('id');
   assert.ok(text.startsWith('「가 {{x}}」, 「둘 "a"'), text);
   assert.match(text, /\(인용한 판: https:\/\/github\.com\/owner\/repo\/blob\/[0-9a-f]{40}\/README\.md\)$/);

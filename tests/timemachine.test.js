@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { filesIn } from '../site/archive.js';
-import { browserTest } from './browser.js';
+import { browserTest, choose } from './browser.js';
 import { build as runBuild, commit, git, maker, read, serve, writeFiles } from './helpers.js';
 
 const csv = n => `지역,인구\n가,${n}\n`, md = text => `# 글\n\n${text}\n\n[지역별 인구](data/a.csv)\n`;
@@ -164,7 +164,7 @@ browserTest('인용한 주소를 다시 열면 그때의 표로 가고, 열 수 
   const copied = async () => {  // 표의 「인용」에서 복사한 주소
     const at = (await serve((await build()).out)).replace(/repo\/$/, 'out/');
     await page.goto(at);
-    await page.locator('figure', { hasText: '지역별 인구' }).getByRole('button', { name: '인용' }).click();
+    await choose(page.locator('figure', { hasText: '지역별 인구' }), '인용');
     await page.locator('#cite-figure [data-copy]').nth(1).click();
     return page.evaluate(() => navigator.clipboard.readText());
   };
