@@ -594,7 +594,7 @@ function citedByHtml(found) {
  *  보관한 지난 판(v/)의 site.js도 이 색인을 읽으므로 u, t, x의 뜻은 바꾸지 않는다. */
 function searchEntry(url, title, body) {
   const clean = s => squeeze(stripTags(stripFootnoteMarks(s).replaceAll('aria-hidden="true">#</a>', '></a>')));
-  body = body.replace(/<table class="csv-data">.*?<\/table>/gs, '');
+  body = body.replace(/<table class="csv-data">.*?<\/table>/gs, '').replace(/<!--rs-nb-->.*?<!--\/rs-nb-->/gs, '');
   const marks = [...body.matchAll(/<h([1-6]) id="([^"]*)">(.*?)<\/h\1>/gs)].filter(m => m.index).map(m => ({ at: m.index, slug: unesc(m[2]), name: clean(m[3]) }));
   const notes = body.match(/<section class="footnotes".*?<li id="([^"]*)"/s);
   if (notes) marks.push({ at: notes.index, slug: unesc(notes[1]), name: '각주' });
@@ -690,7 +690,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   const tables = new Map(), docsRead = mdList.map(md => {
     const source = sources.get(md), page = site.page(md), title = plainTitle(titles.get(md));
     const env = { xref: new Map(), docs: tables, number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, warn, notice, bib: refs,
-      read: rel => files.has(rel) ? readFileSync(path(docs, rel)) : null, page, md, snaps };
+      read: rel => files.has(rel) ? readFileSync(path(docs, rel)) : null, has: rel => files.has(rel) || site.md.has(rel) || site.dirs.has(rel), page, md, snaps };
     checkBlocks(md, source, warn);
     for (const mark of missingFootnotes(source)) warn(`${md}: 내용이 없는 각주 ${mark}`);
     const tokens = parse(source, env);

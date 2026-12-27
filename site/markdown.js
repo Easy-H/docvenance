@@ -6,7 +6,8 @@ import { SaxesParser } from 'saxes';
 import * as bib from './bib.js';
 import * as csvtable from './csvtable.js';
 import dollarmath from './dollarmath.js';
-import { decode, esc, githubSlug, isObject, isOutside, join, loose, parent, parseJson, Problem, squeeze, stripFootnoteMarks, stripTags,
+import * as notebook from './notebook.js';
+import { decode, esc, githubSlug, isObject, isOutside, join, loose, parent, parseJson, Problem, quote, relative, squeeze, stripFootnoteMarks, stripTags,
   suffix, unquote, W, words } from './text.js';
 
 // 수식: 빌더는 TeX를 그대로 span/div.math에 담고, 브라우저에서 KaTeX가 그린다(수식이 있는 페이지만 KaTeX를 불러온다).
@@ -190,15 +191,16 @@ const EMBEDS = {
   graph: ['그래프', '그래프', '그래프 파일(Vega-Lite) 내려받기'], page: ['그래프', '웹 페이지', '따로 열기'],
   score: ['그림', '악보', '악보 파일 내려받기'], mol: ['그림', '구조식', '구조식 파일(SMILES) 내려받기'],
   dot: ['그림', '관계도', '그래프 파일(Graphviz) 내려받기'], model: ['그림', '3D 모델', '3D 파일 내려받기'],
-  pdf: ['자료', 'PDF', 'PDF 열기'], audio: ['자료', '소리', '소리 파일 내려받기'], video: ['자료', '영상', '영상 파일 내려받기'],
+  pdf: ['자료', 'PDF', 'PDF 열기'], audio: ['자료', '소리', '소리 파일 내려받기'], video: ['자료', '영상', '영상 파일 내려받기'], notebook: ['자료', '노트북', ''],
 };
 const LINK_WORDS = { '.vg.json': '그래프 파일(Vega) 내려받기', '.topojson': 'TopoJSON 내려받기', '.kml': 'KML 내려받기', '.gpx': 'GPX 내려받기' };
 const BIG = 50_000_000;  // 이보다 큰 파일을 펼치면 알린다. 저장소와 보관한 판마다 들어간다
+const HEAVY = 5_000_000;  // 노트북이 페이지에 이보다 많이 더하면 알린다
 const WAIT = 5_000_000;  // 이보다 큰 3D 모델은 읽는 사람이 단추를 눌러야 불러온다(site.js의 미리보기도 같은 값을 쓴다)
 
 const PREVIEWS = Object.fromEntries(Object.entries({
   csv: '.csv .tsv', map: '.geojson .topojson .kml .gpx', page: '.html .htm', dot: '.dot .gv', score: '.abc .musicxml .mxl', mol: '.smi',
-  model: '.stl .glb .pdb', pdf: '.pdf', audio: '.mp3 .m4a .ogg .opus .wav .flac', video: '.mp4 .m4v .webm',
+  model: '.stl .glb .pdb', pdf: '.pdf', notebook: '.ipynb', audio: '.mp3 .m4a .ogg .opus .wav .flac', video: '.mp4 .m4v .webm',
   image: '.png .jpg .jpeg .gif .svg .webp .avif', text: '.txt .json .py .r .js .ts .css .sh .sql .yaml .yml .toml .bib .tex .log .xml',
 }).flatMap(([kind, ends]) => ends.split(' ').map(end => [end, kind])));
 
@@ -289,6 +291,20 @@ function openFile(inline, line, env) {
   try {
     must(data.toString('latin1', 0, 23) !== 'version https://git-lfs', 'Git LFS에 둔 파일은 받지 않습니다. 저장소에 바로 올리세요');
     if (kind === 'csv') return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href, env.csv_row_limit)) };
+    if (kind === 'notebook') {
+      if (env.old) return { kind: '자료', top: true, inside: htmlBlock(gone(env.old.url) + '\n') };
+      // 노트북 안의 상대 주소는 노트북이 있는 폴더를 기준으로 한다. 없는 파일이면 알리고 링크를 뺀다.
+      const missing = new Set(), link = url => {
+        const { path: to, name } = linkTarget(url, path);
+        if (env.has?.(to)) return quote(relative(to, parent(env.md))) + (name ? `#${quote(name)}` : '');
+        missing.add(unquote(url));
+        return null;
+      };
+      const html = notebook.render(data, path.split('/').at(-1), href, link);
+      if (missing.size) noticeOf(env)(`${env.md}: ${line}행: ${path}: 노트북 안의 링크가 가리키는 파일이 없어 링크를 뺐습니다: ${[...missing].join(', ')}`);
+      if (html.length > HEAVY) noticeOf(env)(`${env.md}: ${line}행: ${path}은(는) 페이지에 ${Math.round(html.length / 1e6)}MB를 더합니다. 출력의 그림을 줄이거나 필요 없는 출력을 지우는 것이 좋습니다`);
+      return { kind: '자료', top: true, inside: htmlBlock(html) };
+    }
     CHECKS[kind]?.(data, path, env);
     must(data.length, '비어 있습니다');
     if (data.length > BIG) noticeOf(env)(`${env.md}: ${line}행: ${path}은(는) ${Math.floor(data.length / 1e6)}MB입니다. 저장소와 보관한 판마다 들어가니 줄이는 것이 좋습니다`);
@@ -419,12 +435,12 @@ function numberRule(state) {
         continue;
       }
     } else if (t.type === 'paragraph_open' && !t.level && next.children.length && (opened = openFile(next, line, env))) {
-      const { kind, inside } = opened, name = takeMark(next);
+      const { kind, inside, top = kind === '표' } = opened, name = takeMark(next);
       const kids = next.children.filter(c => c.type !== 'link_open' && c.type !== 'link_close'), caption = plain(kids);
       const label = add(name, kind, line, { caption });
       const box = figureOpen(name, kind === '표' ? 'csv-table' : 'fig');
       if (!name) unnamed.push({ box, kind, caption, label });
-      out.push(box, ...(kind === '표' ? [...captionTokens(kids, label), inside] : [inside, ...captionTokens(kids, label)]), figureClose());
+      out.push(box, ...(top ? [...captionTokens(kids, label), inside] : [inside, ...captionTokens(kids, label)]), figureClose());
       i += 2;
       continue;
     } else if (t.type === 'paragraph_open' && next.children.length) {
@@ -519,7 +535,7 @@ export function resolveLinks(tokens, env) {
       const { path, name } = found;
       const md = [path, join(path, 'README.md')].find(p => env.docs.has(p));
       if (!md) {
-        if (fileKind(path) && !path.startsWith('..')) c.attrSet('data-preview', fileKind(path));
+        if (fileKind(path) && fileKind(path) !== 'notebook' && !path.startsWith('..')) c.attrSet('data-preview', fileKind(path));
         return;
       }
       c.attrSet('data-preview', 'doc');

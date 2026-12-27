@@ -1148,6 +1148,7 @@ window.rsRenderEmbeds = (function () {
   function setupSort() { document.querySelectorAll('.markdown table').forEach(function (table) {
     if (table.dataset.ready) return;
     table.dataset.ready = '1';
+    if (table.closest('.nb')) return; // 칸을 합친 표가 많다
     var tbody = table.tBodies[0];
     var heads = table.tHead ? table.tHead.rows[0].cells : [];
     if (!tbody || tbody.rows.length < 2 || !heads.length) return;

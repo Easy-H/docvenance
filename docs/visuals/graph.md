@@ -103,6 +103,7 @@ d.groupby(['연도', '리그'], as_index=False)['득점'].mean().to_csv('data/ru
 | 표 | `.csv` | [CSV 링크](csv-table.md) |
 | 그래프 | `.csv`와 그것을 읽는 `.vl.json` | 그래프 파일 링크 |
 | 조작하는 화면 | `.html` | 페이지 링크 |
+| 계산 과정 | `.ipynb` | [노트북 링크](notebook.md) |
 | matplotlib 등으로 그린 그림 | `.svg`, `.png` | `![설명](그림.svg)`. 테마를 따라 색이 바뀌지는 않는다 |
 
 - 그래프를 새로 그릴 때는 데이터 파일만 다시 만들면 된다.

@@ -439,6 +439,22 @@ html { scroll-behavior: smooth; }
 .js-snap svg { max-width: 100%; height: auto; }
 .graph-data .csv-table { margin: .75rem 0; }
 .graph-data-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
+.nb { margin: .5rem 0; padding-left: 1rem; border-left: 3px solid var(--line); }
+.nb-h { margin: 1.25rem 0 .5rem; font-weight: 600; line-height: 1.35; }
+.nb-h1 { font-size: 1.35rem; }
+.nb-h2 { font-size: 1.2rem; }
+.nb-h3 { font-size: 1.05rem; }
+.nb-in { position: relative; }
+.markdown .nb-in pre { margin: 1rem 0 .5rem; font-size: .9rem; }
+.nb-n { position: absolute; top: .25rem; right: .5rem; color: var(--fg-soft); font: .7rem var(--font-mono); user-select: none; }
+.nb-out { margin: 0 0 1rem; font-size: .9rem; }
+.markdown .nb-text { max-height: 32rem; margin: .5rem 0; padding: .25rem 1rem; background: none; font: .8rem/1.5 var(--font-mono); }
+.markdown .nb-err { border-left: 3px solid #dc3c3d; border-radius: 0; }
+.nb-out img { max-width: 100%; height: auto; }
+:root[data-theme="dark"] .nb-out img { background: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nb-out img { background: #fff; } }
+.nb-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
+.nb summary { color: var(--fg-soft); font-size: .85rem; cursor: pointer; }
 .rs-graph { display: block; width: 100%; overflow-x: auto; }
 .rs-graph svg { display: block; }
 .rs-draw { overflow-x: auto; font-family: inherit; }
@@ -491,6 +507,8 @@ html { scroll-behavior: smooth; }
   /* 쪽이 나뉘는 자리 */
   .markdown h1, .markdown h2, .markdown h3, .markdown h4 { break-after: avoid; }
   .markdown tr, .markdown img, .markdown svg, .markdown pre.mermaid, .markdown div.math, .markdown figure:not(:has(table)), .run-out { break-inside: avoid; }
+  .markdown figure:has(> .nb) { break-inside: auto; }
+  .markdown .nb-text { max-height: none; }
   .markdown figcaption:first-child { break-after: avoid; }
   .markdown p, .markdown li { orphans: 2; widows: 2; }
   .site-footer { padding-right: 0; }

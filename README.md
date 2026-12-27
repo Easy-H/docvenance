@@ -59,6 +59,7 @@ npx github:Easy-H/research-site-kit preview
 | [분자 구조식](docs/visuals/chemistry.md#구조식) | SMILES(`.smi`) | 한 줄 링크 |
 | [관계도](docs/visuals/graphviz.md) | Graphviz(`.dot`, `.gv`) | 한 줄 링크 |
 | [3D 모델과 분자의 입체 구조](docs/visuals/model.md) | glTF(`.glb`), STL(`.stl`), PDB(`.pdb`) | 한 줄 링크 |
+| [Jupyter 노트북](docs/visuals/notebook.md) | `.ipynb`. 저장된 출력을 보이고 실행하지 않는다 | 한 줄 링크 |
 | [PDF, 소리, 영상](docs/visuals/media.md) | `.pdf`, `.mp3`, `.mp4` 등 | 한 줄 링크 |
 | [지도](docs/visuals/map.md) | GeoJSON(`.geojson`), TopoJSON, KML, GPX | 한 줄 링크나 `geojson` 블록 |
 | [순서도와 간단한 차트](docs/visuals/mermaid.md) | [Mermaid](https://mermaid.js.org) | `mermaid` 블록 |

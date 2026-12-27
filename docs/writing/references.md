@@ -31,7 +31,7 @@ graph LR; 수집 --> 정리 --> 분석
 | 이미지 | 한 문단에 `![설명](그림.png)`만 적으면 대괄호 안의 글이 설명이 되고, 그 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | 그림 1 |
 | `mermaid` | 머리글에 `id=이름 caption="설명"`. `caption`이 있어야 번호가 붙는다 | 그림 1. `xychart`와 `pie`는 그래프 1 |
 | Markdown 표 | 표 다음에 한 줄을 비우고 `: 설명 {#이름}` | 표 1 |
-| 한 줄로 적은 [CSV](../visuals/csv-table.md), [지도](../visuals/map.md), [Vega-Lite, Vega, HTML](../visuals/graph.md), [악보](../visuals/score.md), [SMILES](../visuals/chemistry.md#구조식), [Graphviz](../visuals/graphviz.md), [3D](../visuals/model.md), [PDF, 소리, 영상](../visuals/media.md) 링크 | 따로 붙이지 않아도 링크의 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | CSV는 표 1, Vega-Lite, Vega, HTML은 그래프 1, PDF, 소리, 영상은 「설명」, 나머지는 그림 1 |
+| 한 줄로 적은 [CSV](../visuals/csv-table.md), [지도](../visuals/map.md), [Vega-Lite, Vega, HTML](../visuals/graph.md), [악보](../visuals/score.md), [SMILES](../visuals/chemistry.md#구조식), [Graphviz](../visuals/graphviz.md), [3D](../visuals/model.md), [PDF, 소리, 영상](../visuals/media.md), [노트북](../visuals/notebook.md) 링크 | 따로 붙이지 않아도 링크의 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | CSV는 표 1, Vega-Lite, Vega, HTML은 그래프 1, PDF, 소리, 영상, 노트북은 「설명」, 나머지는 그림 1 |
 | 수식 | `$$ … $$ (이름)`이나 ```` ```math id=이름 ```` | 식 (1) |
 | 절(H2부터) | 제목 끝에 `{#이름}`. 이 이름이 절의 주소(`#이름`)가 된다 | 「절 제목」. `number_sections: true`면 1.2절 |
 
@@ -93,7 +93,7 @@ number_captions:            # 하나씩 정한다. 적지 않은 것은 true
 | HTML | 그 페이지 |
 | 이미지 | 그 이미지 |
 | 코드, JSON, 텍스트 | 처음 15줄 |
-| 그 밖의 파일(엑셀, 압축 파일 등), 바깥 주소 | 없음 |
+| 그 밖의 파일(엑셀, 압축 파일, 노트북 등), 바깥 주소 | 없음 |
 
 - 터치 화면에서 문서 링크는 바로 그 문서로 간다. 파일 링크, 각주, 번호로 적은 같은 문서 안의 참조는 한 번 누르면 미리보기가 뜨고 「파일 열기」나 「본문에서 보기」로 이동한다.
 - 같은 문서에 펼친 그래프는 지금 화면에 보이는 모습 그대로 뜨지만 조작할 수는 없다. 지도, 웹 페이지, 3D 모델, 다른 문서의 그래프는 정적 그림으로 뜨고, 다른 문서의 Mermaid 다이어그램은 그 문서로 가야 볼 수 있다.
