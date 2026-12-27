@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'playwright/test';
-import { maker, serve } from './helpers.js';
+import { commit, maker, serve } from './helpers.js';
 import { address, browserTest, RESULTS, search, SEARCH, site } from './browser.js';
 
 // 칠한 말이 화면(상단 막대 아래)에 보이는가
@@ -168,6 +168,57 @@ browserTest('theme.css로 색과 폭을 바꾸고, 인쇄는 흰 바탕으로 �
   await page.click('[data-theme-toggle]');
   await page.emulateMedia({ media: 'print' });
   await bg('rgb(255, 255, 255)');
+});
+
+browserTest('그림이나 표 하나를 인용한다', async open => {
+  const page = await open('기능/', { permissions: ['clipboard-read', 'clipboard-write'] }), dialog = page.locator('#cite-figure');
+  const texts = () => dialog.locator('[data-copy] + *').allTextContents();
+  await page.getByRole('button', { name: '표 1 인용', exact: true }).click();
+  await expect(dialog.locator('.fb-head strong')).toHaveText('표 1 인용하기');
+  const [text, url, bibtex] = await texts();
+  assert.match(text, /^홍길동\. 「기능」, 표 1 「값 목록」\. 『시험 연구』\. [\d-]+ 수정\. https:\/\/owner\.github\.io\/repo\/기능\/#값-목록 \(인용한 판: (\S+)\)$/);
+  assert.equal(url, text.match(/인용한 판: (\S+)\)/)[1]);
+  assert.match(url, /\/repo\/v\/[0-9a-f]{10}\/기능\/#값-목록$/);
+  const key = bibtex.match(/^@misc\{([^,]+),/)[1];
+  await expect(dialog.locator('pre + p')).toContainText(`\\cite[표 1]{${key}}`);
+  await dialog.locator('[data-copy]').nth(1).click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: '그래프 1 인용', exact: true }).click();
+  assert.match((await texts())[0], /, 그래프 1 「이름별 값」\./);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '인용', exact: true }).click();  // 문서의 인용은 그대로다
+  await expect(page.locator('#cite [data-copy] + p')).not.toContainText('표 1');
+  await page.keyboard.press('Escape');
+
+  // 인용한 주소는 보관한 판의 그 표로 간다. 「인용」이라는 글은 미리보기, 틀의 제목, 인쇄물에 섞이지 않는다.
+  await expect(page.locator('.rs-page').first()).toHaveAttribute('title', /기준 바꾸기$/);
+  await page.getByRole('link', { name: '표 1', exact: true }).hover();
+  await expect(page.locator('.preview figcaption')).toHaveText('표 1: 값 목록');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.cite-figure:visible')).toHaveCount(0);
+  await page.emulateMedia({ media: 'screen' });
+  await page.goto(new URL(new URL(url).pathname.replace('/repo/', '') + new URL(url).hash, page.url().replace(/repo\/.*/, 'repo/')).href);
+  await expect(page.locator('.old-version')).toBeVisible();
+  await expect(page.locator('[id="값-목록"]')).toBeInViewport();
+});
+
+browserTest('판의 주소가 없으면 그림의 자리는 사이트 주소에만 붙인다', async open => {
+  const make = maker();
+  await make({ 'README.md': '# 가 {{x}}\n\n![**둘** "a" $x$](a.svg)\n', 'a.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>', 'configure.yaml': 'number_captions: false\n' });
+  commit(make.docs, '첫 판');
+  const r = await make({});
+  assert.equal(r.code, 0, r.stderr);
+  const page = await open('', { network: true });
+  await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
+  await page.locator('.cite-figure').click();
+  const [text, url] = await page.locator('#cite-figure [data-copy] + *').allTextContents(), id = await page.locator('figure').getAttribute('id');
+  assert.ok(text.startsWith('「가 {{x}}」, 「둘 "a"'), text);
+  assert.match(text, /\(인용한 판: https:\/\/github\.com\/owner\/repo\/blob\/[0-9a-f]{40}\/README\.md\)$/);
+  assert.equal(url, `https://owner.github.io/repo/#${id}`);
+  await expect(page.locator('#cite-figure pre + p')).toBeHidden();
 });
 
 browserTest('테마를 기억한다', async open => {

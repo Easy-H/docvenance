@@ -583,7 +583,13 @@ window.rsRenderEmbeds = (function () {
   };
   // 펼친 파일: 종류 → 결과 칸에 그리고, 치우는 함수를 돌려주는 함수
   var fileOf = function (box) { return box.querySelector('.file-tools a').href; };
-  var titleOf = function (box) { var c = box.parentNode.querySelector('figcaption'); return c ? c.textContent : ''; };
+  var titleOf = function (box) { 
+    var c = box.parentNode.querySelector('figcaption');
+    if (!c) return '';
+    c = c.cloneNode(true);
+    c.querySelectorAll('.cite-figure').forEach(function (x) { x.remove(); });
+    return c.textContent;
+  };
   var EMBEDS = {
     map: function (box, out) {
       return window.rsMap(box.dataset.geojson ? JSON.parse(box.dataset.geojson) : window.rsGeo(fileOf(box)), out, 420)
@@ -797,7 +803,7 @@ window.rsRenderEmbeds = (function () {
       });
       // 지도와 웹 페이지, 3D 모델은 복사해서 쓸 수 없으므로 정적 그림을 보인다.
       copy.querySelectorAll('.js-run:is(:has(.rs-map), [data-preview="page"], [data-preview="model"]):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
-      copy.querySelectorAll('.graph-data, .graph-data-button, .footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
+      copy.querySelectorAll('.graph-data, .graph-data-button, .cite-figure, .footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
       return copy;
     }
 
@@ -1075,7 +1081,7 @@ window.rsRenderEmbeds = (function () {
   // ------------------------------------------------------------ 인용 정보
   $('[data-cite]').addEventListener('click', modal($('#cite'), $('#cite [data-close]')).open);
   $('[data-print]').addEventListener('click', function () { window.print(); });
-  document.querySelectorAll('[data-copy]').forEach(function (button) {
+  function setupCopy(root) { root.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', function () {
       var source = button.nextElementSibling;
       var done = function (label) {
@@ -1087,7 +1093,49 @@ window.rsRenderEmbeds = (function () {
       if (!navigator.clipboard) return select();
       navigator.clipboard.writeText(source.textContent).then(function () { done('복사됨'); }, select);
     });
-  });
+  }); }
+  setupCopy(document);
+
+  // 그림이나 표 하나의 인용. 단추는 여기서 붙인다(본문의 HTML이 바뀌면 보관하는 문서마다 새 판이 생긴다). 창은 문서의 인용 창을 본떠 처음 누를 때 만든다.
+  (function () {
+    var box = null, parts = JSON.parse($('#cite').dataset.parts);
+    function build() {
+      var dialog = $('#cite').cloneNode(true), at = document.createElement('div'), name = document.createElement('strong'), url = document.createElement('p');
+      dialog.id = 'cite-figure';
+      dialog.setAttribute('aria-labelledby', 'cite-figure-title');
+      $('#cite-title', dialog).id = 'cite-figure-title';
+      var copy = $('[data-copy]', dialog).cloneNode(true), hint = document.createElement('p');
+      copy.removeAttribute('autofocus');
+      name.textContent = '주소';
+      at.append(name, copy, url);
+      dialog.children[1].after(at);
+      $('pre', dialog).parentNode.firstChild.textContent = 'BibTeX (문서)';
+      $('pre', dialog).after(hint);
+      $('#cite').after(dialog);
+      setupCopy(dialog);
+      return { title: $('#cite-figure-title', dialog), text: $('p', dialog.children[1]), url: url, hint: hint, modal: modal(dialog, $('[data-close]', dialog)) };
+    }
+    document.querySelectorAll('.markdown figure[id] > figcaption').forEach(function (caption) {
+      var number = $('.cap-n', caption), label = number ? number.textContent.replace(/:$/, '') : '';
+      var name = plain(caption).trim().slice(number ? number.textContent.length : 0).trim();
+      var button = document.createElement('button'), called = label || '「' + name + '」';
+      button.type = 'button'; button.className = 'cite-figure'; button.textContent = '인용';
+      button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-label', called + ' 인용');
+      button.addEventListener('click', function () {
+        box = box || build();
+        var hash = '#' + caption.parentNode.id;
+        // GitHub의 원문에는 그림의 자리가 없으므로 파일의 주소만 적는다.
+        var version = parts.version && parts.version + (/^https:\/\/github\.com\//.test(parts.version) ? '' : hash);
+        box.title.textContent = called + ' 인용하기';
+        box.text.textContent = [parts.head + ', ' + (label ? label + ' ' : '') + '「' + name + '」', parts.rest, parts.url + hash].filter(Boolean).join('. ') + (version ? ' (인용한 판: ' + version + ')' : '');
+        box.url.textContent = version && version.slice(-hash.length) === hash ? version : parts.url + hash;
+        box.hint.hidden = !label;
+        box.hint.textContent = '본문에는 \\cite[' + label + ']{' + parts.key + '}처럼 적습니다.';
+        box.modal.open();
+      });
+      caption.append(button);
+    });
+  })();
 
   // ------------------------------------------------------------ 표 정렬
   // 본문 표의 머리글을 누르면 오름차순 → 내림차순 → 원래 순서로 바뀐다.
@@ -1451,7 +1499,7 @@ window.rsRenderEmbeds = (function () {
     var article = $('article.markdown'), terms = split(q || ''), nodes = [], text = '';
     clearFind();
     var walk = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
-      return n.parentElement.closest('.anchor, .page-meta, .byline, .cited-by, dialog, script, style, svg, .math, .mermaid, [hidden]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      return n.parentElement.closest('.anchor, .page-meta, .byline, .cited-by, .cite-figure, dialog, script, style, svg, .math, .mermaid, [hidden]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     } });
     while (walk.nextNode()) { nodes.push({ node: walk.currentNode, at: text.length }); text += walk.currentNode.data; }
     var k = 0;
@@ -1903,7 +1951,7 @@ window.rsRenderEmbeds = (function () {
   function plain(node, pre) {
     if (node.nodeType === 3) return pre ? node.data : node.data.replace(/\s+/g, ' ');
     if (node.nodeType === 1) {
-      if (node.matches('.anchor, .cited-by, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input:not(.task input), select, textarea')) return '';
+      if (node.matches('.anchor, .cited-by, .cite-figure, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input:not(.task input), select, textarea')) return '';
       if (node.matches('.task input')) return node.checked ? '[x] ' : '[ ] ';
       if (node.matches('br')) return '\n';
       if (node.matches('.katex')) {

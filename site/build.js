@@ -325,12 +325,15 @@ const texEscape = s => s.replace(/[\\~^&%$#_{}]/g, c => TEX[c] ?? '\\' + c);
 /** 사람이 읽을 인용문에 쓰는 주소. 한글은 그대로 두고 공백, 괄호처럼 주소를 끊는 글자만 바꾼다. */
 const readableUrl = url => url.replace(/[\0-\x7f]/g, c => quote(c, ':/?=-._~'));
 
-/** {text: 인용문, bibtex}. source는 저장소 맨 위에서 본 문서의 경로다. 문서는 계속 바뀌므로 지금 판을 가리키는 주소도 넣는다. 보관한 판(version)이 없으면 GitHub의 원문이다. */
+/** {text: 인용문, bibtex, parts}. parts는 그림과 표의 인용문을 만들 조각이다(site.js). source는 저장소 맨 위에서 본 문서의 경로다. 문서는 계속 바뀌므로 지금 판을 가리키는 주소도 넣는다. 보관한 판(version)이 없으면 GitHub의 원문이다. */
 function citation({ md, source, title, siteName, authors, url, repo, commit, doi, version }) {
   version ||= commit ? `https://github.com/${repo}/blob/${commit.sha}/${source}` : '';
-  const parts = [...(authors.length ? [authors.map(paper.bare).join(', ')] : []), `「${title}」`,
-    ...(siteName !== title ? [`『${siteName}』`] : []), ...(commit ? [`${commit.date} 수정`] : []), ...(doi ? [`https://doi.org/${doi}`] : []), readableUrl(url)];
-  const text = parts.join('. ') + (version ? ` (인용한 판: ${readableUrl(version)})` : '');
+  const parts = {
+    head: [...(authors.length ? [authors.map(paper.bare).join(', ')] : []), `「${title}」`].join('. '),
+    rest: [...(siteName !== title ? [`『${siteName}』`] : []), ...(commit ? [`${commit.date} 수정`] : []), ...(doi ? [`https://doi.org/${doi}`] : [])].join('. '),
+    url: readableUrl(url), version: version && readableUrl(version),
+  };
+  const text = [parts.head, parts.rest, parts.url].filter(Boolean).join('. ') + (version ? ` (인용한 판: ${parts.version})` : '');
 
   // LaTeX에서 한글 주소가 깨지지 않게 BibTeX에는 %로 바꾼 주소를 넣는다.
   const quoted = u => quote(u, ':/?=');
@@ -347,7 +350,7 @@ function citation({ md, source, title, siteName, authors, url, repo, commit, doi
   if (version) fields.push(['note', `{Version: \\url{${quoted(version)}}}`]);
   // 같은 저장소의 문서끼리 겹치지 않게 경로로 만든 값을 붙인다.
   const key = [repo.split('/')[1], ...(commit ? [commit.date.slice(0, 4)] : []), sha256(md).slice(0, 6)].join('-');
-  return { text, bibtex: `@misc{${key},\n${fields.map(([k, v]) => `  ${k} = ${v}`).join(',\n')}\n}` };
+  return { text, bibtex: `@misc{${key},\n${fields.map(([k, v]) => `  ${k} = ${v}`).join(',\n')}\n}`, parts: { ...parts, key } };
 }
 
 /** 제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보, 인쇄 버튼. seen은 지금 판의 {name, url}이다. */
@@ -361,7 +364,7 @@ function pageMeta({ source, repo, commit, cite, info, history, seen }) {
   const copy = (extra = '') => `<button type="button" data-copy${extra}>복사</button>`;
   const close = '<button class="icon-btn" type="button" aria-label="닫기" data-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>';
   return `${paper.byline(info)}<div class="page-meta" data-version="${esc(seen.name)}" data-version-url="${esc(seen.url)}">${items.join('')}</div>\n`
-    + `<dialog class="fb cite" id="cite" aria-labelledby="cite-title"><div class="fb-head"><strong id="cite-title">이 문서 인용하기</strong>${close}</div>`
+    + `<dialog class="fb cite" id="cite" aria-labelledby="cite-title" data-parts="${esc(JSON.stringify(cite.parts))}"><div class="fb-head"><strong id="cite-title">이 문서 인용하기</strong>${close}</div>`
     + `<div><strong>인용문</strong>${copy(' autofocus')}<p>${esc(cite.text)}</p></div>`
     + `<div><strong>BibTeX</strong>${copy()}<pre>${esc(cite.bibtex)}</pre></div></dialog>\n`;
 }

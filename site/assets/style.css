@@ -118,7 +118,10 @@ a:hover { text-decoration: underline; }
 .cite > div + div { margin-top: .9rem; }
 .cite [data-copy] { float: right; padding: .1rem .6rem; border: 1px solid var(--line); border-radius: .375rem; background: none; color: var(--fg-soft); font: inherit; font-size: .8rem; cursor: pointer; }
 .cite [data-copy]:hover { color: var(--accent); border-color: var(--accent); }
+.cite-figure { margin-left: .6rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .25em; user-select: none; }
+.cite-figure:hover { color: var(--accent); }
 .markdown .cite p { margin: .25rem 0 0; }
+.markdown .cite pre + p { color: var(--fg-soft); font-size: .8rem; }
 .markdown .cite pre { margin: .35rem 0 0; padding: .6rem .75rem; font-family: var(--font-mono); font-size: .75rem; }
 .markdown h1, .markdown h2, .markdown h3, .markdown h4 { line-height: 1.35; margin: 2rem 0 .75rem; }
 .markdown h1 { margin-top: 0; font-size: 1.9rem; }
@@ -469,7 +472,7 @@ html { scroll-behavior: smooth; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
   .markdown .tm-now { outline: 0; }
-  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools a, .file-tools button, .file-tools span:not(.csv-more), .rs-media audio, .rs-media video, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .cited-by, .cite-figure, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools a, .file-tools button, .file-tools span:not(.csv-more), .rs-media audio, .rs-media video, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }
