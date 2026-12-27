@@ -89,6 +89,32 @@ test('가까운 설명을 쓰고, 다른 파일에 적은 열과 여러 데이�
   assert.ok(r.said.includes('b.json: 「y」 열: 정수가 아닌 값 1개(2행 둘)'), r.said);
 });
 
+test('다른 데이터를 가리키는 값이 그 데이터에 있는지 본다', async () => {
+  const fk = (fields, resource, to) => ({ fields, reference: { ...(resource !== undefined && { resource }), fields: to } });
+  const regions = { name: 'regions', path: 'regions.csv', schema: { fields: [{ name: '코드' }, { name: '연도', type: 'integer' }, { name: '상위' }], foreignKeys: [fk('상위', undefined, '코드')] } };
+  const files = { 'README.md': '# 가\n', 'data/regions.csv': '코드,연도,상위\nA1,1900,\nA2,1910,A1\n', 'data/pop.csv': '지역,연도\nA1,1900.0\nA2,1900\n,1900\nA9,1910\n' };
+  const run = async (foreignKeys, more = {}, target = regions, extra = []) => {
+    const pop = { name: 'pop', path: 'pop.csv', schema: { fields: [{ name: '지역' }, { name: '연도', type: 'number' }], foreignKeys } };
+    const r = await maker()({ ...files, 'data/datapackage.json': pack(target, pop, ...extra), ...more }, ['--no-stills']);
+    assert.equal(r.code, 0, r.said);  // 알리기만 한다
+    return r.said.split('\n').filter(l => l.startsWith('알림: data/')).map(l => l.slice('알림: data/'.length));
+  };
+  assert.deepEqual(await run([fk(['지역'], 'regions', ['코드'])]), ['pop.csv: 「지역」: data/regions.csv의 「코드」에 없는 값 1개(5행 A9)']);
+  // 값의 조합을 통째로 보고, 표기만 다른 수(1900.0)는 같은 값이다
+  assert.deepEqual(await run([fk(['지역', '연도'], 'regions', ['코드', '연도'])]), ['pop.csv: 「지역」, 「연도」: data/regions.csv의 「코드」, 「연도」에 없는 값 2개(3행 A2, 1900, 5행 A9, 1910)']);
+  assert.deepEqual(await run([], { 'data/regions.csv': '코드,연도,상위\nA1,1900,B1\n' }), ['regions.csv: 「상위」: data/regions.csv의 「코드」에 없는 값 1개(2행 B1)']);
+  // 나눠 둔 파일은 모두 합쳐서 찾는다
+  assert.deepEqual(await run([fk('지역', 'regions', '코드')], { 'data/more.csv': '코드,연도,상위\nA9,1910,A1\n' }, { ...regions, path: ['regions.csv', 'more.csv'] }), []);
+
+  const cannot = '「지역」: foreignKeys를 검사하지 못했습니다. ', first = async (...a) => (await run(...a)).find(l => l.startsWith('pop.csv'));
+  assert.equal(await first([fk('지역', '없음', '코드')]), `pop.csv: ${cannot}이름이 없음인 데이터가 없습니다`);
+  assert.equal(await first([fk('지역', 'regions', '번호')]), `pop.csv: ${cannot}data/regions.csv에 「번호」 열이 없습니다`);
+  assert.equal(await first([fk('지역', 'regions', ['코드', '연도'])]), `pop.csv: ${cannot}fields와 reference.fields에 같은 수의 열을 적어야 합니다`);
+  assert.equal(await first([fk('지역', 'gone', '코드')], {}, regions, [{ name: 'gone', path: 'gone.csv' }]), `pop.csv: ${cannot}data/gone.csv를 읽을 수 없습니다`);
+  assert.equal(await first([fk('지역', 'far', '코드')], {}, regions, [{ name: 'far', path: 'https://example.com/a.csv' }]), `pop.csv: ${cannot}가리킨 데이터가 저장소 안의 파일이 아닙니다`);
+  for (const broken of [[null], [3], [{}], [{ fields: '지역' }], 'x']) assert.match(await first(broken), /foreignKeys를 검사하지 못했습니다/);
+});
+
 test('잘못 적은 datapackage.json도 빌드를 막지 않는다', async () => {
   const run = async (text, more = {}) => {
     const r = await maker()({ 'README.md': '# 가\n\n[표](a.csv)\n', 'a.csv': 'x;y\n1;2\n', 'datapackage.json': text, ...more }, ['--no-stills']);

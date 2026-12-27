@@ -149,15 +149,30 @@ function checksOf(field, read, problem) {
   return out;
 }
 
+const quoteAll = all => all.map(n => `「${n}」`).join(', ');
+
+/** 같은 잘못을 모아 센다. lines()는 「잘못 3개(2행 값, …)」의 목록이다. */
+function tally() {
+  const found = new Map();
+  return {
+    add(say, row, value) {
+      if (!found.has(say)) found.set(say, { n: 0, some: [] });
+      const f = found.get(say);
+      if (++f.n <= EXAMPLES) f.some.push(`${row}행${value === undefined ? '' : ` ${value.length > 40 ? value.slice(0, 40) + '…' : value}`}`);
+    },
+    lines: () => [...found].map(([say, { n, some }]) => `${say} ${n.toLocaleString('en-US')}개(${some.join(', ')}${n > some.length ? ', …' : ''})`),
+  };
+}
+
+/** 값이 없다는 표시로 쓰는 글. */
+const missingOf = (field, schema) => {
+  const given = field?.missingValues ?? schema?.missingValues;
+  return new Set(given === undefined ? [''] : labelled(given).map(v => String(v.value).trim()));
+};
+
 /** 표가 적은 것과 다른 점을 글의 목록으로. first는 첫 행의 번호(CSV는 머리글 다음인 2). */
 export function check({ names, rows }, schema, first = 2) {
-  const out = [], found = new Map(), { fieldsMatch } = schema, match = Array.isArray(fieldsMatch) ? fieldsMatch[0] : fieldsMatch;
-  const add = (say, row, value) => {
-    if (!found.has(say)) found.set(say, { n: 0, some: [] });
-    const f = found.get(say);
-    if (++f.n <= EXAMPLES) f.some.push(`${row}행${value === undefined ? '' : ` ${value.length > 40 ? value.slice(0, 40) + '…' : value}`}`);
-  };
-  const quoteAll = all => all.map(n => `「${n}」`).join(', ');
+  const out = [], { add, lines } = tally(), { fieldsMatch } = schema, match = Array.isArray(fieldsMatch) ? fieldsMatch[0] : fieldsMatch;
   const fields = schema.fields.map(f => ({ ...f, name: f.name.trim() })), known = fields.map(f => f.name);
   const gone = known.filter(n => !names.includes(n)), extra = names.filter(n => !known.includes(n));
   if (gone.length && (!['superset', 'partial'].includes(match) || gone.length === known.length)) out.push(`적어 둔 열이 데이터에 없습니다: ${quoteAll(gone)}`);
@@ -168,7 +183,7 @@ export function check({ names, rows }, schema, first = 2) {
     const i = names.indexOf(field.name);
     if (i < 0 || empty.has(field.name)) continue;
     const say = s => `「${field.name}」 열: ${s}`, read = reader(field), checks = checksOf(field, read, p => out.push(say(p)));
-    const missing = new Set((field.missingValues ?? schema.missingValues) === undefined ? [''] : labelled(field.missingValues ?? schema.missingValues).map(v => String(v.value).trim()));
+    const missing = missingOf(field, schema);
     const c = isObject(field.constraints) ? field.constraints : {}, seen = new Set();
     empty.set(field.name, missing);
     readers.set(field.name, read);
@@ -199,8 +214,80 @@ export function check({ names, rows }, schema, first = 2) {
       seen.add(id);
     });
   }
-  for (const [say, { n, some }] of found) out.push(`${say} ${n.toLocaleString('en-US')}개(${some.join(', ')}${n > some.length ? ', …' : ''})`);
-  return out;
+  return [...out, ...lines()];
+}
+
+
+// ---------------------------------------------------------------- 다른 데이터를 가리키는 열
+
+/** 행에서 key 열들의 값을 이어 견줄 글로 만드는 함수. 하나라도 비었으면 null을 돌려준다. 표에 없는 열이 있으면 {gone: 그 이름들}. */
+function keyReader(names, schema, key) {
+  const gone = key.filter(n => !names.includes(n));
+  if (gone.length) return { gone };
+  const columns = key.map(name => {
+    const field = schema?.fields.find(f => f.name.trim() === name);
+    return { i: names.indexOf(name), read: field && reader(field), missing: missingOf(field, schema) };
+  });
+  return { id: r => columns.some(c => c.missing.has(r[c.i])) ? null : JSON.stringify(columns.map(c => String(c.read?.(r[c.i]) ?? r[c.i]))), at: columns.map(c => c.i) };
+}
+
+/** 데이터 파일을 표로 읽는다. 볼 수 없는 형식이거나 너무 크면 undefined, 표가 아니면 null. */
+function tableOf(p, data, resource) {
+  const dialect = isObject(resource.dialect) ? resource.dialect : {}, comma = /\.tsv$/i.test(p) ? '\t' : ',';
+  if (!/\.(csv|tsv|json)$/i.test(p) || data.length > BIG || dialect.header === false || (dialect.delimiter ?? comma) !== comma) return undefined;
+  return table(data, p);
+}
+
+/** foreignKeys를 보는 함수를 만든다. 가리킨 값이 없거나 견줄 수 없으면 글의 목록으로 돌려준다. pack은 datapackage.json의 내용이다. */
+function foreignChecker(pack, dir, read) {
+  const known = new Map();
+  /** 가리킨 데이터에 있는 값들 {ids, where}. 일부라도 읽지 못하면 없는 값인지 알 수 없으므로 {why}. */
+  const targetOf = (resource, key) => {
+    const paths = pathsOf(resource, dir), schema = schemaOf(resource, dir, read), ids = new Set();
+    if (!paths.length || paths.length < list(resource.path).length) return { why: '가리킨 데이터가 저장소 안의 파일이 아닙니다' };
+    for (const p of paths) {
+      const data = read(p), found = data && tableOf(p, data, resource);
+      if (!found) return { why: `${p}를 읽을 수 없습니다` };
+      const { gone, id } = keyReader(found.names, schema, key);
+      if (gone) return { why: `${p}에 ${quoteAll(gone)} 열이 없습니다` };
+      for (const r of found.rows) ids.add(id(r));
+    }
+    return { ids, where: paths.join(', ') };
+  };
+  return ({ names, rows }, resource, schema, first) => {
+    const { add, lines } = tally(), out = [];
+    for (const foreign of list(schema.foreignKeys)) {
+      const ref = isObject(foreign) && isObject(foreign.reference) ? foreign.reference : {}, [key, to] = [foreign?.fields, ref.fields].map(v => list(v).map(n => String(n).trim()));
+      const cannot = why => out.push(`${key.length ? `${quoteAll(key)}: ` : ''}foreignKeys를 검사하지 못했습니다. ${why}`);
+      if (!key.length || key.length !== to.length) {
+        cannot('fields와 reference.fields에 같은 수의 열을 적어야 합니다');
+        continue;
+      }
+      // 이름을 적지 않으면 자기 자신을 가리킨다.
+      const target = ref.resource === undefined || ref.resource === '' ? resource : pack.resources.find(r => isObject(r) && r.name === ref.resource);
+      if (!target) {
+        cannot(`이름이 ${ref.resource}인 데이터가 없습니다`);
+        continue;
+      }
+      const { gone, id, at } = keyReader(names, schema, key);
+      if (gone) {
+        cannot(`데이터에 ${quoteAll(gone)} 열이 없습니다`);
+        continue;
+      }
+      const name = JSON.stringify([pack.resources.indexOf(target), to]);
+      if (!known.has(name)) known.set(name, targetOf(target, to));
+      const { why, ids, where } = known.get(name);
+      if (why) {
+        cannot(why);
+        continue;
+      }
+      rows.forEach((r, n) => {
+        const v = id(r);
+        if (v !== null && !ids.has(v)) add(`${quoteAll(key)}: ${where}의 ${quoteAll(to)}에 없는 값`, first + n, at.map(i => r[i]).join(', '));
+      });
+    }
+    return [...out, ...lines()];
+  };
 }
 
 /** 저장소의 datapackage.json을 모두 읽어, 어긋난 것을 알린다. onDisk(경로)는 사이트에 넣지 않은 파일이라도 있는지 본다. */
@@ -211,6 +298,7 @@ export function checkAll(files, read, onDisk, notice) {
       notice(`${file}: 읽을 수 없습니다. JSON이고 resources에 데이터 목록이 있어야 합니다`);
       continue;
     }
+    const foreign = foreignChecker(pack, dir, read);
     for (const resource of pack.resources.filter(isObject)) {
       const schema = schemaOf(resource, dir, read);
       if (typeof resource.schema === 'string' && !schema) notice(`${file}: 열을 적은 파일을 읽을 수 없습니다(저장소 안의 JSON만 읽습니다): ${resource.schema}`);
@@ -220,14 +308,13 @@ export function checkAll(files, read, onDisk, notice) {
           if (!onDisk(p)) notice(`${file}: 데이터 파일이 없습니다: ${p}`);
           continue;
         }
-        const dialect = isObject(resource.dialect) ? resource.dialect : {}, comma = /\.tsv$/i.test(p) ? '\t' : ',';
-        if (!schema || !/\.(csv|tsv|json)$/i.test(p) || data.length > BIG || dialect.header === false || (dialect.delimiter ?? comma) !== comma) continue;
-        const found = table(data, p);
+        const found = schema ? tableOf(p, data, resource) : undefined;
+        if (found === undefined) continue;
         if (!found) {
           notice(`${p}: 표로 읽을 수 없어 ${file}에 적은 것과 견주지 못했습니다`);
           continue;
         }
-        const said = check(found, schema, /\.json$/i.test(p) ? 1 : 2);
+        const first = /\.json$/i.test(p) ? 1 : 2, said = [...check(found, schema, first), ...foreign(found, resource, schema, first)];
         for (const s of said.slice(0, KINDS)) notice(`${p}: ${s}`);
         if (said.length > KINDS) notice(`${p}: 그 밖에 ${said.length - KINDS}가지가 ${file}에 적은 것과 다릅니다`);
       }
