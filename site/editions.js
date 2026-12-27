@@ -194,14 +194,15 @@ async function buildStable(options, record, edition, out, more = {}, log = {}) {
   return { good, result };
 }
 
-/** sha의 사이트를 새 판으로 발행한다. 빌드에 잘못이 있으면 발행하지 않고 null. */
-async function publishEdition(options, folder, record, sha, version) {
+/** sha의 사이트를 새 판으로 발행한다. 빌드에 잘못이 있으면 발행하지 않고 null.
+ *  dir을 주면 이미 발행한 판을 다시 만드는 것이라, 그 폴더에 두고 지금 빌더가 알리는 잘못으로 거르지 않는다. */
+async function publishEdition(options, folder, record, sha, version, dir = null) {
   const temp = mkdtempSync(path(tmpdir(), 'rs-publish-')), tree = path(temp, 'out');
   try {
     const date = git(options.docs, 'log', '-1', '--format=%cs', sha).toString().trim(), before = record.editions.at(-1);
-    const edition = { version, dir: dirName(version, folder), commit: sha, date };
-    const { good, result } = await buildStable(options, record, edition, tree, { notices: false }, { log: 'errors' });
-    if (!good) return null;
+    const edition = { version, dir: dir ?? dirName(version, folder), commit: sha, date };
+    const { good, result } = await buildStable(options, record, edition, tree, { notices: false }, { log: dir ? 'none' : 'errors' });
+    if (!good && !dir) return null;
     const pages = Object.fromEntries(result.docs.filter(d => !d.hidden).map(d => [d.page, { md: d.md, title: d.title, data: d.data,
       body: d.body.replace(/ data-snap="\d+"|<!--\/?rs-snap:\d+-->/g, '') }]));
     await atCommit(options.docs, sha, async docs => {
@@ -222,6 +223,19 @@ async function publishEdition(options, folder, record, sha, version) {
 function keyOf(file, docs) {
   const found = datadict.find(file, p => existsSync(path(docs, p)) ? readFileSync(path(docs, p)) : null);
   return datadict.primaryKeyOf(found);
+}
+
+/** 로컬에서: 배포가 붙인 edition/<폴더> 태그의 커밋으로 발행한 판을 다시 만든다. GitHub에 접속하지 않는다. */
+async function publishTagged(options, folder, record, say) {
+  const { docs } = options, lines = args => git(docs, ...args)?.toString().split('\n').filter(Boolean) ?? [];
+  const tagged = new Map(lines(['tag', '-l', 'edition/*']).map(t => [git(docs, 'rev-parse', `${t}^{commit}`).toString().trim(), t.slice('edition/'.length)]));
+  if (!tagged.size) return;
+  for (const sha of lines(['rev-list', '--topo-order', '--reverse', ...tagged.keys()]).filter(sha => tagged.has(sha))) {
+    const { version } = versionAt(docs, sha);
+    if (!version) say(`edition/${tagged.get(sha)} 태그의 커밋에서 version을 읽지 못해 그 판을 뺍니다`, true);
+    else await publishEdition(options, folder, record, sha, version, tagged.get(sha));
+    record.scanned = sha;
+  }
 }
 
 /** 새로 발행할 커밋을 찾아 차례로 발행한다. 마지막으로 처리한 커밋을 돌려준다. */
@@ -370,8 +384,9 @@ async function liveBeta(docs, url) {
 }
 
 /** 배포할 사이트를 만든다. folder는 발행한 판과 기록을 두는 폴더다.
+ *  local이면 태그를 보고 발행한 판부터 다시 만든다(미리 보기).
  *  publish가 false면 새 판을 내지 않는다(저장할 권한이 없다). noticesOnly면 베타를 마지막으로 성공한 커밋으로 만들고, 지금의 정정과 철회만 반영한다. */
-export async function deploy({ archive, publish = true, noticesOnly = false, quiet = false, ...options }) {
+export async function deploy({ archive, publish = true, noticesOnly = false, local = false, quiet = false, ...options }) {
   const docs = resolve(options.docs), out = resolve(options.out), folder = resolve(archive);
   Object.assign(options, { docs, out });
   const head = git(docs, 'log', '-1', '--format=%H')?.toString().trim();
@@ -383,6 +398,8 @@ export async function deploy({ archive, publish = true, noticesOnly = false, qui
     if (warning && process.env.GITHUB_ACTIONS) console.log(`::warning::${text}`);
     else if (!quiet || warning) console.log(text);
   };
+
+  if (local && !record.editions.length) await publishTagged(options, folder, record, say);
 
   const now = versionAt(docs, head);
   if (now.file) say(`판 번호: ${now.version ?? '없음'} (${now.file}${now.why ? `: ${now.why}` : ''})`);

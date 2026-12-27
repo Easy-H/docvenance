@@ -24,6 +24,7 @@ preview의 옵션
 build의 옵션
   --out 폴더          기본값 _build/site. 만들기 전에 비운다
   --archive 폴더      발행한 판을 모아 둔 폴더. CITATION.cff의 version으로 판을 발행하고, 그 뒤의 수정은 /beta/에 둔다
+  --local             --archive와 함께. edition/ 태그의 판부터 다시 만든다(preview가 쓴다)
   --no-publish        새 판을 발행하지 않는다(저장할 권한이 없을 때)
   --notices-only      베타는 마지막으로 성공한 커밋으로 두고 정정과 철회만 반영한다
   --base 커밋         그 커밋(브랜치 이름도 된다)에서 갈라진 뒤로 바뀐 데이터를 쓴 절을 알린다
@@ -36,7 +37,7 @@ bundle의 옵션
 
 const OPTIONS = {
   preview: { port: { type: 'string', default: '8000' }, 'no-open': { type: 'boolean' } },
-  build: { out: { type: 'string' }, archive: { type: 'string' }, base: { type: 'string' }, 'no-stills': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, 'notices-only': { type: 'boolean' }, quiet: { type: 'boolean' } },
+  build: { out: { type: 'string' }, archive: { type: 'string' }, base: { type: 'string' }, 'no-stills': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, 'notices-only': { type: 'boolean' }, local: { type: 'boolean' }, quiet: { type: 'boolean' } },
   bundle: { out: { type: 'string' }, version: { type: 'string' } },
 };
 
@@ -66,7 +67,7 @@ async function main([command, ...args]) {
     let good;
     if (values.archive) {
       const { deploy } = await import('./editions.js');
-      good = await deploy({ ...options, archive: values.archive, publish: !values['no-publish'], noticesOnly: values['notices-only'] });
+      good = await deploy({ ...options, archive: values.archive, publish: !values['no-publish'], noticesOnly: values['notices-only'], local: values.local });
     } else {
       // 로컬과 PR 검증은 판을 발행하지 않고 상태만 알린다.
       const { versionAt } = await import('./editions.js'), { version, file } = versionAt(docs, 'HEAD');
