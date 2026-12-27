@@ -455,6 +455,39 @@ test('이전 판에서는 없앤 블록의 자리만 보인다', async () => {
   assert.ok(!text.includes('display(1)') && !text.includes('print(1)') && text.includes('그냥 코드'));
 });
 
+test('주소가 겹치면 아무것도 지우기 전에 멈추고, 겹친 파일을 모두 알린다', async () => {
+  const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
+  writeFiles(make.docs, { 'README.md': '# 처음\n', 'notes.md': '# 하나\n\n첫글\n', 'a.md': '# 가\n' });
+  commit(make.docs, '첫 판');
+  assert.equal((await make({}, args)).code, 0);
+  const state = () => [make.out, archive].map(dir => filesIn(dir).sort().map(f => [f, read(dir, f)])), was = state();
+
+  writeFiles(make.docs, { 'notes/README.md': '# 둘\n\n둘째글\n', 'a/index.html': '<p>원본</p>' });
+  commit(make.docs, '겹침');
+  let r = await make({}, args, { GITHUB_ACTIONS: 'true' });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /^notes\/index\.html에 .*\n  notes\/README\.md\n  notes\.md$/m);
+  assert.match(r.stderr, /^a\/index\.html에 .*\n  a\.md\n  a\/index\.html$/m);
+  assert.match(r.stdout, /^::error::.*notes\/README\.md%0A  notes\.md/m);
+  assert.deepEqual(state(), was);
+
+  git(make.docs, 'mv', 'notes.md', 'memo.md');
+  git(make.docs, 'mv', 'a.md', 'b.md');
+  r = await make({}, args);
+  assert.equal(r.code, 0, r.stderr);
+  const found = JSON.parse(read(r.out, 'assets/search.json'));
+  for (const [title, text] of [['하나', '첫글'], ['둘', '둘째글']]) assert.ok(r.page(found.find(d => d.t === title).u).includes(`<p>${text}</p>`));
+  assert.equal(read(r.out, 'a/index.html'), '<p>원본</p>');
+});
+
+test('home 때문에 옮겨 간 README의 주소도 겹치면 멈춘다', async () => {
+  const make = maker(), files = { 'README.md': '# 소개\n', 'readme/README.md': '# 읽기\n', 'a.md': '# 가\n' };
+  assert.equal((await make(files, ['--no-stills'])).code, 0);
+  const r = await make({ 'configure.yaml': 'home: a.md\n' }, ['--no-stills']);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /^readme\/index\.html에 .*\n  README\.md\n  readme\/README\.md$/m);
+});
+
 test('모르는 설정', async () => {
   const r = await maker()({ 'README.md': '# 가\n', 'configure.yaml': 'titel: 오타\n' });
   assert.ok(r.code === 1 && r.stderr.includes('titel'));

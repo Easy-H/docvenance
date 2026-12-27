@@ -73,6 +73,6 @@ try {
   if (good !== null) process.stdout.write('', () => process.stderr.write('', () => process.exit(good ? 0 : 1)));
 } catch (e) {
   console.error(e instanceof Problem ? e.message : e);
-  if (process.env.GITHUB_ACTIONS && e instanceof Problem) console.log(`::error::${e.message.split('\n')[0]}`);
+  if (process.env.GITHUB_ACTIONS && e instanceof Problem) console.log(`::error::${e.message.split('\n\n')[0].replaceAll('%', '%25').replaceAll('\n', '%0A')}`);  // 빈 줄 뒤는 사용법이다
   process.exitCode = 1;
 }

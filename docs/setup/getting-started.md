@@ -56,6 +56,8 @@
 
 목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.js`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
 
+`notes.md`와 `notes/README.md`는 주소가 둘 다 `/notes/`라서 함께 둘 수 없다. `notes/index.html` 파일도 마찬가지다. 주소가 겹치면 빌드를 멈추고 겹친 파일을 알리므로, 하나의 이름을 바꾸거나 합친다.
+
 ## 배포 흐름
 
 ```
