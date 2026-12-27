@@ -147,16 +147,16 @@ test('PR에서 숨긴 커밋의 값은 그 PR의 다른 판에도 나오지 않�
   save(BASE);
   const main = git('branch', '--show-current').toString().trim();
   git('switch', '-q', '-c', 'pr');
-  const doc = save({ 'README.md': md('PR에서 고침') }), secret = save({ 'data/a.csv': csv(777) });
+  const doc = save({ 'README.md': md('PR에서 고침') }), secret = save({ 'data/a.csv': csv(777).replace('가', '비밀') });  // 숫자만으로는 커밋 해시와 우연히 겹친다
   git('switch', '-q', main);
   git('merge', '-q', '--no-ff', '-m', '병합', 'pr');
   save({ 'data/a.csv': csv(30) });
-  assert.equal(value(htmlOf(await build(), doc)), '777');
+  assert.match(htmlOf(await build(), doc), /비밀.*777/s);
   save({ 'configure.yaml': `time_machine: {enabled: true, hide_commits: ["${secret}"]}\n` });
   const r = await build(), list = versions(r);
   assert.deepEqual(list.map(v => value(htmlOf(r, v.v))), ['30', '10', '10']);
   assert.equal(list[1].v, doc);
-  assert.ok(filesIn(r.out).filter(f => /^_(history|data)\//.test(f)).every(f => !read(r.out, f).includes('777')));
+  assert.ok(filesIn(r.out).filter(f => /^_(history|data)\//.test(f)).every(f => !read(r.out, f).includes('비밀')));
 });
 
 browserTest('인용한 주소를 다시 열면 그때의 표로 가고, 열 수 없으면 계속 알린다', async open => {
