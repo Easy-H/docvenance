@@ -22,7 +22,35 @@
 
 ## 저자, DOI, 라이선스
 
-저자(소속, ORCID), DOI, 라이선스를 `configure.yaml`에 적으면 제목 아래에 나오고, 검색 엔진과 Zotero가 읽는 정보(`citation_*`, JSON-LD)로도 들어간다. 문서마다 다르면 문서 맨 위에 적는다. 적은 항목만 `configure.yaml`보다 우선한다.
+저자(소속, ORCID), DOI, 라이선스를 `configure.yaml`에 적으면 제목 아래에 나오고, 검색 엔진과 Zotero가 읽는 정보(`citation_*`, JSON-LD)로도 들어간다. 이미 `CITATION.cff`가 있으면 따로 적지 않아도 된다.
+
+### CITATION.cff
+
+저장소 맨 위에 [`CITATION.cff`](https://citation-file-format.github.io)가 있으면 저자, DOI, 라이선스를 거기서 읽는다. GitHub의 「Cite this repository」가 쓰는 파일이므로, 한 번만 적으면 GitHub와 사이트에 모두 나온다.
+
+```yaml
+cff-version: 1.2.0
+message: 이 연구를 인용할 때는 아래 정보를 쓴다.
+title: 만주계 정치체의 확장
+authors:
+  - family-names: 홍
+    given-names: 길동
+    orcid: https://orcid.org/0000-0002-1825-0097
+    affiliation: ○○대학교
+  - name: △△연구실        # 단체
+doi: 10.5281/zenodo.1234567
+license: CC-BY-4.0
+```
+
+- 문서의 머리말, `configure.yaml`, `CITATION.cff` 순서로 우선한다. 항목마다 따로 정하므로 `configure.yaml`에 `license`만 적으면 저자와 DOI는 `CITATION.cff`의 것을 쓴다.
+- 코드의 DOI나 라이선스가 적혀 있어 문서에 맞지 않으면 `configure.yaml`에 맞는 값을 적거나, `doi: false`, `license: false`, `authors: []`로 뺀다.
+- 한글과 한자 이름은 「홍길동」처럼 성을 앞에 붙이고, 다른 이름은 「Gildong Hong」처럼 이름을 앞에 둔다. 다르게 적으려면 `configure.yaml`의 `authors`를 쓴다.
+- `doi`가 없으면 `identifiers`의 첫 DOI를 쓴다. `title`과 `preferred-citation`(대신 인용할 논문)은 읽지 않는다.
+- 잘못 적은 값은 빼고 빌드 기록에 알린다. 빌드는 막지 않는다.
+
+### 문서마다 다르게 적기
+
+문서 맨 위에 적는다. 적은 항목만 우선한다.
 
 ```markdown
 ---

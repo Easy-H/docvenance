@@ -194,6 +194,60 @@ test('검색 색인의 절이 시작하는 곳', () => {
   assert.deepEqual(index[''].s.at(-1).slice(0, 2), ['fn1', '각주']);
 });
 
+const CFF = `cff-version: 1.2.0
+message: 인용
+title: 다른 제목
+authors:
+  - {family-names: 홍, given-names: 길동, orcid: "https://orcid.org/0000-0002-1825-0097", affiliation: 어느 대학교, email: a@example.com}
+  - {given-names: Ludwig, name-particle: van, family-names: Beethoven}
+  - {name: 어느 연구실}
+  - {alias: nick}
+identifiers:
+  - {type: url, value: "https://example.com"}
+  - {type: doi, value: 10.5281/zenodo.1}
+license: CC-BY-4.0
+preferred-citation: {type: article, title: 논문, doi: 10.1000/other}
+`;
+
+test('CITATION.cff에서 저자, DOI, 라이선스를 읽는다', async () => {
+  const make = maker(), names = page => all(page, /<span class="author">([^<]*)/g).map(s => s.trim());
+  let r = await make({ 'README.md': '# 가\n', '나.md': '---\nauthors: [임꺽정]\n---\n\n# 나\n', 'CITATION.cff': CFF });
+  assert.equal(r.code, 0, r.stderr);
+  const page = r.page();
+  assert.deepEqual(names(page), ['홍길동', 'Ludwig van Beethoven', '어느 연구실', 'nick']);
+  for (const part of ['https://orcid.org/0000-0002-1825-0097', '(어느 대학교)', 'DOI 10.5281/zenodo.1<', 'CC BY 4.0', '"@type":"Organization","name":"어느 연구실"',
+    'author = {홍길동 and Ludwig van Beethoven and {어느 연구실} and nick}']) assert.ok(page.includes(part), part);
+  for (const part of ['10.1000/other', '다른 제목', 'a@example.com']) assert.ok(!page.includes(part), part);
+  assert.deepEqual(names(r.page('나')), ['임꺽정']);
+  assert.ok(r.page('나').includes('DOI 10.5281/zenodo.1<'));
+
+  r = await make({ 'configure.yaml': 'authors: [일지매]\ndoi: false\n' });  // 적은 것만 우선한다
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(names(r.page()), ['일지매']);
+  assert.ok(!r.page().includes('zenodo') && r.page().includes('CC BY 4.0'));
+  r = await make({ 'configure.yaml': 'authors: []\nlicense: false\n' });
+  assert.ok(!r.page().includes('class="byline"') && !r.page().includes('CC BY 4.0') && r.page().includes('zenodo.1'));
+});
+
+test('폴더 하나만 사이트로 만들어도 저장소 맨 위의 CITATION.cff를 읽는다', async () => {
+  const top = tempDir();
+  writeFiles(top, { 'CITATION.cff': CFF, 'docs/README.md': '# 가\n' });
+  commit(top, '첫 판');
+  const r = await build(join(top, 'docs'), join(top, 'out'));
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(read(top, 'out/index.html').includes('홍길동'));
+});
+
+test('CITATION.cff가 잘못되어도 빌드를 막지 않는다', async () => {
+  for (const [cff, said] of [['authors: [', '읽지 못했습니다'], ['- a', ''], ['authors: 홍길동\nlicense: [MIT, Apache-2.0]\n', ''],
+    ['authors: [{family-names: 홍, orcid: "0000-0000-0000-0000"}, {}]\ndoi: 없음\n', 'ORCID가 잘못되었습니다']]) {
+    const r = await maker()({ 'README.md': '# 가\n', 'CITATION.cff': cff });
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok(r.said.includes(said && 'CITATION.cff') && r.said.includes(said), r.said);
+    if (cff.includes('MIT')) assert.ok(r.page().includes('<span>MIT 또는 Apache-2.0</span>'));
+  }
+});
+
 test('theme.css: 기본 CSS 뒤에 불러오고, 판과 함께 보관한다', async () => {
   const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
   const kept = () => JSON.parse(read(archive, 'index.json'))['.'].map(v => v.version);

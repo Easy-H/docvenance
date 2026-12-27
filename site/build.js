@@ -36,7 +36,7 @@ const SKIP = new Set(['.git', '.github', 'node_modules', '__pycache__', '.venv',
 const CONFIG_KEYS = {
   title: null,            // 사이트 이름. 없으면 README.md의 H1
   home: null,             // 첫 화면으로 쓸 문서. 없으면 README.md
-  authors: [],            // 저자. 이름이나 {name, orcid, affiliation}. 비우면 저자를 뺀다
+  authors: [],            // 저자. 이름이나 {name, orcid, affiliation}. 비우면 저자를 뺀다. authors, doi, license는 적지 않으면 CITATION.cff에서 읽는다
   doi: null,              // DOI. 문서 머리말에서 바꿀 수 있다(authors, license도)
   license: null,          // CC-BY-4.0 같은 이름이나 {name, url}
   bibliography: [],       // 참고문헌 BibTeX 파일
@@ -229,8 +229,15 @@ function filesFrom(paths, docs, files) {
 
 // ---------------------------------------------------------------- 설정
 
-/** configure.yaml을 읽어 기본값과 합친다. 모르는 키는 경고만 한다. */
-function loadConfig(docs, warn) {
+/** 문서 폴더나 저장소 맨 위의 CITATION.cff에서 읽은 저자, DOI, 라이선스. 폴더 하나만 사이트로 만들어도 이 파일은 저장소 맨 위에 있다. */
+function loadCff(docs, notice) {
+  const top = timemachine.git(docs, 'rev-parse', '--show-toplevel')?.toString().replace(/\n$/, '');
+  const file = [docs, top].filter(Boolean).map(d => path(d, 'CITATION.cff')).find(f => existsSync(f));
+  return file ? paper.fromCff(loose(readFileSync(file)), notice) : {};
+}
+
+/** configure.yaml을 읽어 기본값과 합친다. 적지 않은 저자, DOI, 라이선스는 CITATION.cff에서 읽는다. 모르는 키는 경고만 한다. */
+function loadConfig(docs, warn, notice) {
   const file = path(docs, 'configure.yaml');
   let raw = {};
   try {
@@ -242,6 +249,7 @@ function loadConfig(docs, warn) {
     warn('configure.yaml에는 「이름: 값」을 적습니다');
     raw = {};
   }
+  for (const [k, v] of Object.entries(loadCff(docs, notice))) raw[k] ??= v;
   if (typeof raw.time_machine === 'boolean') raw.time_machine = { enabled: raw.time_machine };
   const kinds = Object.keys(CONFIG_KEYS.number_captions), given = raw.number_captions;
   if (typeof given === 'boolean') {
@@ -616,7 +624,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   if ((docs + sep).startsWith(out + sep)) throw new Problem(`${out}에는 문서가 있어 사이트를 만들 수 없습니다(만들기 전에 비우는 폴더입니다)`);
   const warnings = [], notices = [], snaps = [];  // warnings: 하나라도 있으면 빌드가 실패한다  notices: 알리기만 한다
   const warn = w => warnings.push(w), notice = w => notices.push(w);
-  const cfg = loadConfig(docs, warn), tm = cfg.time_machine;
+  const cfg = loadConfig(docs, warn, notice), tm = cfg.time_machine;
 
   const { md: mdList, other } = collect(docs);
   const front = new Map(), sources = new Map(), titles = new Map();

@@ -7,6 +7,7 @@ title: 만주계 정치체의 확장        # 사이트 이름. 없으면 README
 home: 만주계-정치체의-확장.md      # 첫 화면으로 쓸 문서. 없으면 README.md(지정하면 README는 /readme/로)
 authors: [홍길동, 김철수]          # 저자. 인용 정보에 쓴다. 없으면 저자를 뺀다. 단체 이름은 "{○○ 연구실}"처럼 중괄호로 감싼다
 # 저자를 자세히 적으려면 목록으로: - {name: 홍길동, orcid: 0000-0002-1825-0097, affiliation: ○○대학교}
+# authors, doi, license는 적지 않으면 CITATION.cff에서 읽는다
 doi: 10.5281/zenodo.1234567       # DOI
 license: CC-BY-4.0                # CC-BY-4.0, CC0-1.0, MIT 같은 이름이나 {name: 이름, url: 주소}
 bibliography: refs.bib            # 참고문헌 BibTeX 파일. 여럿이면 [a.bib, b.bib]

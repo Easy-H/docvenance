@@ -1,4 +1,4 @@
-// 논문 메타데이터: 저자(소속, ORCID), DOI, 라이선스. configure.yaml이 기본값이고 문서 맨 위의 YAML 머리말이 우선한다.
+// 논문 메타데이터: 저자(소속, ORCID), DOI, 라이선스. 문서 맨 위의 YAML 머리말, configure.yaml, CITATION.cff 순서로 우선한다.
 import { esc, isObject, parseYaml } from './text.js';
 
 const CC = new Set(['BY', 'BY-SA', 'BY-NC', 'BY-ND', 'BY-NC-SA', 'BY-NC-ND']);
@@ -74,6 +74,33 @@ export function read(cfg, front, where, warn) {
     license = [license[0], ''];
   }
   return { authors, doi, license };
+}
+
+/** CITATION.cff(https://citation-file-format.github.io)에서 configure.yaml과 같은 꼴의 {authors, doi, license}를 읽는다. 없는 항목은 넣지 않는다.
+ *  이 빌더에 맞춰 쓴 파일이 아니므로, 잘못된 것은 알리기만 하고 뺀다. */
+export function fromCff(text, notice) {
+  let cff;
+  try {
+    cff = parseYaml(text);
+  } catch (e) {
+    notice(`CITATION.cff를 읽지 못했습니다: ${e.message.split('\n')[0]}`);
+    return {};
+  }
+  if (!isObject(cff)) return {};
+  const people = (Array.isArray(cff.authors) ? cff.authors : []).filter(isObject).map(a => {
+    const given = String(a['given-names'] ?? ''), family = [a['name-particle'], a['family-names']].filter(Boolean).join(' ');
+    // 한글과 한자 이름은 성을 앞에 붙여 쓴다.
+    const eastern = /^[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(family + given);
+    const person = eastern ? family + given : [given, family, a['name-suffix']].filter(Boolean).join(' ');
+    return { name: a.name ? `{${a.name}}` : person || a.alias, orcid: a.orcid, affiliation: a.affiliation };
+  });
+  const license = Array.isArray(cff.license) ? cff.license.join(' 또는 ') : cff.license;
+  const ids = Array.isArray(cff.identifiers) ? cff.identifiers : [];
+  const found = read({}, { authors: people, doi: cff.doi || ids.find(x => x?.type === 'doi')?.value, license: license || cff['license-url'] && { url: cff['license-url'] } }, 'CITATION.cff', notice);
+  return {
+    ...(found.authors.length && { authors: found.authors }), ...(found.doi && { doi: found.doi }),
+    ...(found.license && { license: { name: found.license[0], url: found.license[1] } }),
+  };
 }
 
 const outLink = (url, text, extra = '') => `<a href="${esc(url)}" target="_blank" rel="noopener${extra}">${esc(text)}</a>`;

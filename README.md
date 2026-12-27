@@ -68,7 +68,7 @@ npx github:Easy-H/research-site-kit preview
 
 | 문서 | 내용 |
 | --- | --- |
-| [수정일, 인용, 저자 정보](docs/citation/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스 |
+| [수정일, 인용, 저자 정보](docs/citation/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스, `CITATION.cff` |
 | [타임머신](docs/citation/time-machine.md) | Git 기록으로 이전 판 보기와 비교 |
 | [판 보관](docs/citation/archive.md) | 인용한 시점의 페이지를 그림까지 그대로 보관 |
 | [인쇄와 링크 미리보기](docs/citation/print.md) | 「인쇄·PDF」 버튼, PDF로 저장할 때의 모습, 메신저 미리보기 |
