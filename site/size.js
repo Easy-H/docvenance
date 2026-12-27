@@ -7,7 +7,7 @@ import { esc, sha256, suffix } from './text.js';
 const NEAR = 700_000_000, LIMIT = 1_000_000_000;
 const DATA = new Set(['.csv', '.tsv', '.json', '.geojson', '.topojson', '.kml', '.gpx', '.ipynb', '.xlsx', '.xml', '.zip']);
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg', '.tif', '.tiff']);
-const INDEX = new Set(['assets/search.json', 'assets/aliases.json', 'v/index.json', 'sitemap.xml', 'feed.xml', 'data-feed.xml']);
+const INDEX = new Set(['assets/search.json', 'assets/aliases.json', 'v/index.json', 'llms.txt', 'sitemap.xml', 'feed.xml', 'data-feed.xml']);
 const CODE = /(^|\/)(site\.js|style\.css|map\.js|land\.json)$/;
 
 const mb = n => `${(n / 1e6).toFixed(1)}MB`, total = list => list.reduce((sum, f) => sum + f.size, 0);
@@ -18,7 +18,7 @@ function kindOf(p) {
   if (INDEX.has(p)) return '색인과 피드';
   if (/^(assets|v)\//.test(p) && CODE.test(p)) return '화면 코드';
   const ext = suffix(p);
-  return ext === '.html' ? 'HTML' : DATA.has(ext) ? '데이터' : IMAGE.has(ext) ? '이미지' : '기타';
+  return ext === '.html' ? 'HTML' : ext === '.md' ? 'Markdown' : DATA.has(ext) ? '데이터' : IMAGE.has(ext) ? '이미지' : '기타';
 }
 
 /** 내용이 같은 파일의 묶음. 하나만 남겼을 때 줄어드는 크기가 큰 것부터. 크기가 같은 것만 내용을 읽는다. */

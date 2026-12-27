@@ -18,6 +18,7 @@ import { Archive, filesIn, MAP_MARK } from './archive.js';
 import * as bib from './bib.js';
 import * as feed from './feed.js';
 import { take } from './jssnap.js';
+import * as llms from './llms.js';
 import { checkBlocks, fileKind, gone, linkTarget, MD, missingFootnotes, parse, plainInline, plainTitle, REMOVED, render, resolveLinks, slugger, urlsIn } from './markdown.js';
 import { table } from './csvtable.js';
 import * as datadict from './datadict.js';
@@ -70,6 +71,7 @@ const CONFIG_KEYS = {
   backlinks: true,        // false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
   corrections: [],        // 정정과 철회. {doc, type, date, notice, versions, replacement}의 목록
   feed: true,             // false면 바뀐 문서와 데이터를 알리는 Atom 피드(feed.xml, data-feed.xml)를 만들지 않는다
+  llms: true,             // false면 AI 도구가 읽는 llms.txt와 문서별 Markdown(<페이지>/index.md)을 만들지 않는다
   search_aliases: null,   // 같은 대상의 다른 표기를 적은 CSV. 검색에서 함께 찾는다
   csv_row_limit: 1000,    // 펼친 CSV 표에 넣을 최대 행 수(머리글 제외). false면 모두 넣는다
   number_captions: {      // 캡션 앞의 번호(표 1:, 그래프 1:, 그림 1:). true나 false 하나로 적으면 모두에 적용한다
@@ -922,6 +924,9 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
   };
   const linksFrom = page => ({ version: versionUrl(page), link: md => `<a href="${esc(quote(site.linkTo(md, page)))}">${esc(plainTitle(titles.get(md)))}</a>` });
   const record = recorder(docs, out, tm.hide_commits.map(c => String(c).toLowerCase()), seen);
+  // AI 도구가 페이지에서 Markdown과 llms.txt를 찾게 한다. 저장소에 llms.txt를 직접 두었으면 그것을 그대로 둔다.
+  const discovery = page => cfg.llms ? `<link rel="alternate" type="text/markdown" href="index.md">\n<link rel="describedby" href="${page === '.' ? '' : '../'.repeat(page.split('/').length)}llms.txt">\n` : '';
+  const titleText = md => plainTitle(titles.get(md));
   for (const d of docsRead) {
     const { md, page, title, commit, info } = d, dest = path(out, page, 'index.html');
     let history = '', now = '', text = readFileSync(dest, 'utf8'), pinned = '';
@@ -959,7 +964,9 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
     const others = found => (found ?? []).filter(x => x.md !== md).map(x => ({ ...x, url: site.linkTo(x.md, page) }));
     text = replaceOnce(text, BACKLINKS_MARK, evidence(d, docsRead, site, read, cfg.backlinks) + backlinksHtml(others(linked.get(md))));
     if (cfg.backlinks) text = citeIds(text).replace(/(<li id="ref-([^"]+)">.*?)(<\/li>)/g, (_, row, key, end) => row + citedByHtml(d.cites.get(unesc(key)) ?? [], others(cited.get(unesc(key)))) + end);
-    writeFileSync(dest, text);
+    // 보관한 판이 지금의 Markdown을 가리키지 않게, 보관한 뒤에 넣는다.
+    writeFileSync(dest, replaceOnce(text, '</head>', `${discovery(page)}</head>`));
+    if (cfg.llms) write(path(out, llms.markdownPath(page)), llms.page(site, d, { url: d.url, version: cite.parts.version, said, title: titleText }));
   }
   // 보관한 판이 이 페이지를 가리키므로, 판을 보관하면 알린 것이 없어도 만든다.
   if (corrected.length || vault) {
@@ -975,8 +982,15 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
     }
   }
   vault?.publish();
-  writeFileSync(path(out, 'assets/search.json'), JSON.stringify(docsRead.map(d => d.search)));
+  writeFileSync(path(out, 'assets/search.json'), JSON.stringify(docsRead.filter(d => !site.hidden.has(d.md)).map(d => d.search)));
   const shown = docsRead.filter(d => !site.hidden.has(d.md));
+  if (cfg.llms && files.has('llms.txt')) {
+    if (corrected.length) notice('llms.txt를 직접 두었으므로 정정과 철회가 자동으로 적히지 않습니다. 정정 이력(_corrections/) 링크를 적어 두세요');
+  } else if (cfg.llms) {
+    const byMd = new Map(shown.map(d => [d.md, d])), inOrder = items => items.flatMap(x => [...(x.md ? [byMd.get(x.md)] : []), ...inOrder(x.children)]);
+    writeFileSync(path(out, 'llms.txt'), llms.index(site, { siteName, summary: docsRead.find(d => d.page === '.')?.summary, docs: inOrder(tree), about, title: titleText,
+      bibliography: list(cfg.bibliography).map(normal), corrections: corrected.length ? corrections.PAGE : null, read }));
+  }
   if (!files.has('sitemap.xml')) writeFileSync(path(out, 'sitemap.xml'), feed.sitemap(shown));
   if (hasFeed && !files.has('feed.xml')) {
     writeFileSync(path(out, 'feed.xml'), feed.atom(shown.filter(d => d.commit), siteName, quote(site.url, ':/'), repo.split('/')[0]));
