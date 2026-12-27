@@ -811,7 +811,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     }
     let kept = null;
     if (vault) {
-      kept = vault.version(page, text.slice(text.indexOf('<article'), text.lastIndexOf('</article>')), d.extra, { body: d.body, incomplete: incomplete.has(page) });
+      kept = vault.version(page, text.slice(text.indexOf('<article'), text.lastIndexOf('</article>')), d.extra, { body: d.body, incomplete: incomplete.has(page), text });
       pinned = vault.url(page, kept.version);
     }
     const cite = citation({ md, source: site.source(md), title, siteName, authors: info.authors.map(a => a.name), url: site.pageUrl(md), repo, commit, doi: info.doi, version: pinned });
