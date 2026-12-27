@@ -1172,6 +1172,10 @@ window.rsRenderEmbeds = (function () {
       if (col.removed.length) said.push('열 뺌: ' + col.removed.join(', '));
       col.renamed.forEach(function (r) { said.push('열 이름 바꿈: ' + r[0] + ' → ' + r[1]); });
       box.append(h, make('p', '', said.join(' · ') || '값은 그대로입니다(순서나 표기만 바뀜).'));
+      var how = [];
+      if (v.key.length) how.push(v.key.join(', ') + ' 기준으로 비교' + (v.declared ? '' : '(자동으로 고른 열)'));
+      if (v.note) how.push(v.note);
+      if (how.length) box.append(make('p', 'changes-note', how.join(' · ')));
       var part = function (total, shown, name, table) {
         if (!total) return;
         if (name) box.append(make('h4', '', name));

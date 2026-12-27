@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { table } from './csvtable.js';
+import * as datadict from './datadict.js';
 import { sha256 } from './text.js';
 import * as timemachine from './timemachine.js';
 
@@ -39,11 +40,34 @@ function matchRows(a, b, common) {
   return best && best.matched * 2 >= Math.min(a.rows.length, b.rows.length) ? best : null;
 }
 
-/** 두 표의 차이. 같으면 changed, added, removed가 0이고 열도 그대로다. */
-export function compareTables(a, b) {
+/** datapackage.json에 적은 기본 키로 행을 짝짓는다. 값이 비었거나 겹치는 행은 짝을 알 수 없으므로 loose에 [뺀 행, 더한 행]으로 둔다. */
+function matchKey(a, b, names) {
+  const at = names.map(n => [a.names.indexOf(n), b.names.indexOf(n)]), id = (r, side) => JSON.stringify(at.map(p => r[p[side]]));
+  const sides = [a, b].map(({ rows }, side) => Map.groupBy(rows, r => id(r, side)));
+  const bad = new Set(sides.flatMap((m, side) => [...m].filter(([, rows]) => rows.length > 1 || at.some(p => rows[0][p[side]] === '')).map(([k]) => k)));
+  const [before, after] = sides.map(m => new Map([...m].filter(([k]) => !bad.has(k)).map(([k, [r]]) => [k, r])));
+  const loose = [a, b].map(({ rows }, side) => rows.filter(r => bad.has(id(r, side))));
+  return { before, after, key: at, loose };
+}
+
+/** 똑같은 행을 지우고 남은 [뺀 행, 더한 행] */
+function leftover(before, after) {
+  const text = r => JSON.stringify(r), left = new Map();
+  for (const r of before) left.set(text(r), [...(left.get(text(r)) ?? []), r]);
+  const added = after.filter(r => !left.get(text(r))?.pop());
+  return [[...left.values()].flat(), added];
+}
+
+/** 두 표의 차이. 같으면 changed, added, removed가 0이고 열도 그대로다. keys는 [앞의 표, 뒤의 표]에 적은 기본 키(열 이름 목록, 없으면 빈 목록)다.
+ *  앞의 표에 적지 않았으면 뒤의 것을 쓴다. declared는 적은 키로 짝지었는가, note는 적은 키를 그대로 쓰지 못한 까닭이다. */
+export function compareTables(a, b, [oldKey, newKey] = [[], []]) {
   const common = a.names.filter(n => b.names.includes(n));
   const out = { key: [], columns: { added: b.names.filter(n => !common.includes(n)), removed: a.names.filter(n => !common.includes(n)), renamed: [] }, names: b.names, oldNames: a.names };
-  const found = common.length ? matchRows(a, b, common) : null;
+  const declared = newKey.length > 0 && newKey.every(n => common.includes(n)), notes = [];
+  if (oldKey.length && JSON.stringify(oldKey) !== JSON.stringify(newKey)) notes.push(`기본 키가 바뀜: ${oldKey.join(', ')} → ${newKey.join(', ') || '없음'}`);
+  if (newKey.length && !declared) notes.push(`기본 키로 적은 열이 두 판에 모두 있지 않음: ${newKey.filter(n => !common.includes(n)).join(', ')}`);
+  const found = declared ? matchKey(a, b, newKey) : common.length ? matchRows(a, b, common) : null;
+  if (found?.loose?.some(rows => rows.length)) notes.push('기본 키가 비었거나 겹치는 행은 더한 행과 뺀 행으로 보임');
   let changed = [], added, removed, rows = 0;
   if (found) {
     const matched = [...found.after].filter(([k]) => found.before.has(k)).map(([k, r]) => [found.before.get(k), r]);
@@ -64,14 +88,16 @@ export function compareTables(a, b) {
     }
     added = [...found.after].filter(([k]) => !found.before.has(k)).map(([, r]) => r);
     removed = [...found.before].filter(([k]) => !found.after.has(k)).map(([, r]) => r);
+    if (found.loose) {
+      const [gone, more] = leftover(...found.loose);
+      removed.push(...gone);
+      added.push(...more);
+    }
   } else {
     // 행을 가려낼 열이 없으면, 양쪽에 똑같이 있는 행을 지우고 남은 것을 더하고 뺀 행으로 본다.
-    const text = r => JSON.stringify(r), left = new Map();
-    for (const r of a.rows) left.set(text(r), [...(left.get(text(r)) ?? []), r]);
-    added = b.rows.filter(r => !left.get(text(r))?.pop());
-    removed = [...left.values()].flat();
+    [removed, added] = leftover(a.rows, b.rows);
   }
-  return { ...out, counts: { changed: changed.length, rows, added: added.length, removed: removed.length },
+  return { ...out, declared, note: notes.join(' · '), counts: { changed: changed.length, rows, added: added.length, removed: removed.length },
     changed: changed.slice(0, SHOWN), added: added.slice(0, SHOWN), removed: removed.slice(0, SHOWN) };
 }
 
@@ -92,10 +118,11 @@ export function recorder(docs, out, hidden, seen) {
       list.push({ ...v, data });
     }
     const tables = list.map(v => table(v.data, v.path)), versions = [];
+    const keys = list.map(v => datadict.primaryKeyOf(datadict.find(v.path, p => timemachine.show(docs, v.sha, p))));
     for (let i = 0; i + 1 < list.length && i < VERSIONS; i++) {
       if (!tables[i] || !tables[i + 1]) break;
       const { sha, date, title } = list[i];
-      versions.push({ sha, date, title, ...compareTables(tables[i + 1], tables[i]) });
+      versions.push({ sha, date, title, ...compareTables(tables[i + 1], tables[i], [keys[i + 1], keys[i]]) });
     }
     if (!versions.length) return '';
     const text = JSON.stringify({ file: file.split('/').at(-1), more: list.length > VERSIONS, versions });
