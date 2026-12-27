@@ -172,7 +172,23 @@ test('역링크', () => {
   assert.ok(found.includes('소개 › 비교, 각주 1'));
   assert.ok(!found.includes('숨김'));  // nav.hide로 뺀 문서
   const cited = all(page, /<span class="cited-by">(.*?)<\/span>/g);
-  assert.ok(cited.length === 1 && cited[0].includes('소개'));
+  assert.ok(cited.length === 3 && cited[0].startsWith('인용한 곳') && cited[1].includes('소개'), cited.join('\n'));
+});
+
+test('문헌마다 인용한 자리를 모두 모은다', async () => {
+  const make = maker(), files = { 'configure.yaml': 'bibliography: r.bib\nnav: {hide: [숨김.md]}\n', 'r.bib': '@book{k:1, title={책 & 글}, author={홍길동}, year={2020}}\n@book{b, title={딴 책}, author={홍길동}, year={2020}}\n',
+    'README.md': '# 가\n\n첫 글[@k:1].\n\n## 서론\n\n한 번[@k:1, 45쪽; @b], 홍길동[-@k:1, 3장]은.\n', '나.md': '# 나\n\n## 절\n\n글[^1].\n\n[^1]: 각주다[@k:1, 7쪽].\n', '숨김.md': '# 숨김\n\n[@k:1]\n' };
+  const r = await make(files, ['--no-stills']), rows = page => all(r.page(page), /<li id="ref-k:1">(.*?)<\/li>/g)[0];
+  assert.equal(r.code, 0, r.said);
+  assert.match(noTags(rows('.')), /인용한 곳: 첫머리 · 서론, 45쪽 · 서론, 3장이 문헌을 인용한 다른 문서: 나 › 각주 1, 7쪽$/);
+  assert.ok(!rows('나').includes('숨김') && noTags(rows('숨김')).includes('인용한 곳: 첫머리'));
+  for (const [page, url] of [['.', ''], ['나', '../']]) {
+    const links = all(rows(page), /href="([^"]*)#([^"]*)"/g);
+    assert.ok(links.length >= 4);
+    for (const [to, id] of links) assert.ok(r.page(to ? (page === '.' ? '나' : '.') : page).includes(`<a id="${decodeURIComponent(id)}" class="ref-cite"`), to + id);
+  }
+  const off = await make({ 'configure.yaml': 'bibliography: r.bib\nbacklinks: false\n' }, ['--no-stills']);
+  assert.ok(!off.page().includes('cited-by') && !off.page().includes('id="cite-k'));
 });
 
 test('역링크를 끈다', async () => {
@@ -371,7 +387,7 @@ test('Atom 피드', () => {
 
 test('모든 페이지에서 피드로 이어진다', () => {
   for (const page of filesIn(site.out).filter(f => f.endsWith('index.html'))) {
-    const links = all(read(site.out, page), /href="([^"]*feed\.xml)"/g);
+    const links = all(read(site.out, page), /href="([^"]*\/feed\.xml|feed\.xml)"/g);
     assert.equal(links.length, 2, page);
     for (const x of links) assert.equal(resolve(dirname(join(site.out, page)), x), join(site.out, 'feed.xml'), page);
   }

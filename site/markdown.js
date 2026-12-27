@@ -299,7 +299,7 @@ function openFile(inline, line, env) {
     must(data.toString('latin1', 0, 23) !== 'version https://git-lfs', 'Git LFS에 둔 파일은 받지 않습니다. 저장소에 바로 올리세요');
     if (kind === 'csv') {
       const dict = datadict.find(path, env.read);
-      return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href, env.csv_row_limit, datadict.hints(dict)) + datadict.render(dict)) };
+      return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href, env.csv_row_limit, datadict.hints(dict), datadict.primaryKeyOf(dict).length ? datadict.keyColumns(dict, csvtable.table(data, path)) : []) + datadict.render(dict)) };
     }
     if (kind === 'notebook') {
       if (env.old) return { kind: '자료', top: true, inside: htmlBlock(gone(env.old.url) + '\n') };
@@ -451,6 +451,7 @@ function numberRule(state) {
       const label = add(name, kind, line, { caption });
       const box = figureOpen(name, kind === '표' ? 'csv-table' : 'fig');
       if (!name) unnamed.push({ box, kind, caption, label });
+      (env.embeds ??= []).push({ box, path: linkTarget(soleLink(next).attrGet('href'), env.md).path, label, caption });
       out.push(box, ...(top ? [...captionTokens(kids, label), inside] : [inside, ...captionTokens(kids, label)]), figureClose());
       i += 2;
       continue;

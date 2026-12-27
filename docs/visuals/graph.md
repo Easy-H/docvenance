@@ -85,6 +85,42 @@ Vega-Lite로 안 되는 그래프는 더 자세히 적는 [Vega](https://vega.gi
 - `layer`를 쓰면 `params`는 그 범례가 처음 나오는 층에, `filter`는 끄고 켤 층마다 적는다.
 - 테마를 바꾸면 그래프를 다시 그리므로 모두 켜진 처음 모습으로 돌아간다.
 
+### 불확실성 보이기
+
+오차나 추정 범위는 하한과 상한을 미리 계산해 데이터에 열로 넣고, 막대나 띠로 그린다.
+
+```csv
+연도,추정,하한,상한
+1900,120,100,150
+1910,150,135,170
+```
+
+```json
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/estimate.csv"},
+  "encoding": {"x": {"field": "연도", "type": "ordinal"}},
+  "layer": [
+    {
+      "mark": {"type": "errorbar", "ticks": {"size": 12}},
+      "encoding": {
+        "y": {"field": "하한", "type": "quantitative", "scale": {"zero": false}, "title": "인구(만 명), 막대는 사료의 최솟값~최댓값"},
+        "y2": {"field": "상한"}
+      }
+    },
+    {
+      "mark": {"type": "point", "filled": true, "tooltip": {"content": "data"}},
+      "encoding": {"y": {"field": "추정", "type": "quantitative"}}
+    }
+  ]
+}
+```
+
+- 막대가 무엇인지 축 제목이나 설명에 꼭 적는다. 사료마다 다른 값의 최솟값과 최댓값, 95% 신뢰 구간, 표준 오차는 뜻이 다르다. 문헌 몇 개의 값을 모은 범위를 신뢰 구간이라고 적지 않는다.
+- 이어지는 추정은 `errorbar`를 `errorband`로 바꾸고 `ticks`를 뺀다.
+- `errorbar`에 원자료를 주고 `extent`를 적으면 Vega-Lite가 범위를 계산한다. 어떻게 계산했는지 남도록 [미리 계산해](#계산은-미리-한다) 넣는 쪽을 권한다.
+- 색의 짙기만으로 나타내지 않는다. 같은 데이터를 [표](csv-table.md)로도 펼치거나, 읽는 사람이 [「데이터 보기」](#데이터-보기)로 하한과 상한을 확인하게 한다.
+
 ## 웹 페이지
 
 브라우저에서 그대로 열리는 완결된 HTML 파일이면 된다. 이 프로젝트에서만 쓰는 함수는 없다. 데이터는 `fetch('../data/runs.csv')`처럼 HTML 파일을 기준으로 읽는다.

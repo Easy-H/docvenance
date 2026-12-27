@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join as path } from 'node:path';
+import { anchorOf, PAGE } from './corrections.js';
 import { compare, esc, join, quote, relative, replaceOnce, unesc, unquote } from './text.js';
 
 const ASSETS = ['assets/site.js', 'assets/style.css'];
@@ -61,8 +62,8 @@ export class Archive {
    *  body는 정적 그림을 넣기 전의 본문이고, incomplete는 그 그림을 다 만들지 못했다는 뜻이다. text는 페이지 전체이고, 적으면 저자 같은 정보도 견준다. */
   version(page, article, extra, { body = article, incomplete = false, text = null } = {}) {
     const digestOf = (text, files) => {
-      // 미리보기 표시(markdown.js의 resolveLinks)와 그림의 자리 표시는 본문이 아니다.
-      const hash = createHash('sha256').update(text.replace(/ data-(?:preview="\w+"|snap="\d+")|<!--\/?rs-snap:\d+-->/g, '').replace(STILL_URLS, '$1'));
+      // 미리보기 표시(markdown.js의 resolveLinks), 그림의 자리 표시, 행을 가려내는 열의 표시(csvtable.js)는 본문이 아니다.
+      const hash = createHash('sha256').update(text.replace(/ data-(?:preview="\w+"|snap="\d+"|key="[\d,]+")|<!--\/?rs-snap:\d+-->/g, '').replace(STILL_URLS, '$1'));
       for (const p of files) hash.update(p + '\0').update(createHash('sha256').update(readFileSync(path(this.out, p))).digest());
       return hash.digest('hex');
     };
@@ -87,6 +88,12 @@ export class Archive {
     return isFile(file) && aboutOf(readFileSync(file, 'utf8')) === aboutOf(text);
   }
 
+  /** 보관한 페이지의 HTML. */
+  html(page, version) {
+    const file = path(this.folder, version, page, 'index.html');
+    return isFile(file) ? readFileSync(file, 'utf8') : '';
+  }
+
   url(page, version) {
     return `${this.baseUrl}v/${version}/${page === '.' ? '' : page + '/'}`;
   }
@@ -103,7 +110,7 @@ export class Archive {
     text = replaceOnce(text, /data-root="[^"]*"/, `data-root="${relative('.', here)}/"`);
     text = replaceOnce(text, '</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(quote(latest, ':/'))}">\n</head>`);
     text = replaceOnce(text, '<article class="markdown">\n', '<article class="markdown">\n<p class="old-version" role="note">'
-      + `${this.head.date}에 보관한 판(${version.slice(0, 7)})입니다. <a href="${esc(quote(relative(page, here) + '/'))}">최신 판 보기</a></p>\n`);
+      + `${this.head.date}에 보관한 판(${version.slice(0, 7)})입니다. <a href="${esc(quote(relative(page, here) + '/'))}">최신 판 보기</a> · <a href="${esc(quote(relative(PAGE, here)))}/#${esc(quote(anchorOf(page)))}">정정 이력</a></p>\n`);
     const base = path(this.folder, version);
     mkdirSync(path(base, page), { recursive: true });
     writeFileSync(path(base, page, 'index.html'), text);

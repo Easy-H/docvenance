@@ -85,6 +85,7 @@ jobs:
           --endpoint "${{ inputs.feedback_endpoint }}"
           --out _site
           ${{ inputs.deploy && inputs.archive_versions && '--archive archive' || '' }}
+          ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
       - name: 지난 판 묶기
         if: inputs.deploy && inputs.archive_versions
         run: tar -cf site-archive.tar -C archive .

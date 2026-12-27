@@ -62,9 +62,37 @@ CSV 파일을 가리키는 링크만 한 문단에 적으면 그 자리에 표�
 알림: data/teams.csv: 「승률」 열: 1보다 큰 값 1개(14행 5.49)
 ```
 
-- 보는 것: 빠지거나 적지 않은 열, 자료형, `required`, `unique`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `enum`, `pattern`, `minLength`, `maxLength`, `categories`, `primaryKey`, `uniqueKeys`.
-- 보지 않는 것: `foreignKeys`, 따로 적은 날짜 꼴(`"format": "%d/%m/%Y"`), `email` 같은 글의 형식, 목록과 좌표, 쉼표 말고 다른 글자로 나눈 CSV, 20MB가 넘는 파일.
+- 보는 것: 빠지거나 적지 않은 열, 자료형, `required`, `unique`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `enum`, `pattern`, `minLength`, `maxLength`, `categories`, `primaryKey`, `uniqueKeys`, [`foreignKeys`](#다른-데이터를-가리키는-열).
+- 보지 않는 것: 따로 적은 날짜 꼴(`"format": "%d/%m/%Y"`), `email` 같은 글의 형식, 목록과 좌표, 쉼표 말고 다른 글자로 나눈 CSV, 20MB가 넘는 파일.
 - 행 번호는 머리글을 1행으로 센다. 빈 줄은 세지 않는다. JSON은 첫 항목이 1행이다.
+
+### 다른 데이터를 가리키는 열
+
+인구표의 지역 코드가 지역 목록에 모두 있는지처럼, 한 데이터의 값이 다른 데이터에 있는지 본다. 가리킬 데이터에 `name`을 붙이고, 가리키는 쪽의 `schema`에 `foreignKeys`를 적는다.
+
+```json
+{
+  "resources": [
+    {"name": "regions", "path": "regions.csv", "schema": {"fields": [{"name": "코드"}, {"name": "이름"}]}},
+    {
+      "name": "population",
+      "path": "population.csv",
+      "schema": {
+        "fields": [{"name": "지역"}, {"name": "연도", "type": "year"}, {"name": "인구", "type": "integer"}],
+        "foreignKeys": [{"fields": ["지역"], "reference": {"resource": "regions", "fields": ["코드"]}}]
+      }
+    }
+  ]
+}
+```
+
+```
+알림: data/population.csv: 「지역」: data/regions.csv의 「코드」에 없는 값 1개(3행 A09)
+```
+
+- 열을 여럿 적으면 값의 조합이 통째로 있어야 한다. 하나라도 빈 칸인 행은 보지 않는다.
+- `resource`를 적지 않으면 같은 데이터 안에서 찾는다. 상위 지역의 코드를 적은 열에 쓴다.
+- 가리킨 데이터나 열이 없거나 읽을 수 없으면 「검사하지 못했습니다」라고 까닭과 함께 알린다. 값이 틀렸다는 뜻은 아니다.
 
 ---
 

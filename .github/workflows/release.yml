@@ -1,0 +1,96 @@
+# 연구 저장소가 호출하는 재사용 워크플로: 태그를 올리면 자료 묶음을 붙인 GitHub Release를 만든다(docs/citation/release.md).
+#
+# 연구 저장소의 .github/workflows/release.yml:
+#   on: { push: { tags: ['v*'] } }
+#   permissions: { contents: write }
+#   jobs:
+#     release:
+#       uses: Easy-H/research-site-kit/.github/workflows/release.yml@main
+
+name: 자료 묶음과 Release
+
+on:
+  workflow_call:
+    inputs:
+      docs_dir:
+        description: 사이트로 만드는 폴더(저장소 맨 위에서 본 경로). 비우면 저장소 전체. build.yml에 적은 것과 같게 한다
+        type: string
+        default: ''
+      site_repository:
+        description: 빌더를 가져올 저장소
+        type: string
+        default: Easy-H/research-site-kit
+      site_ref:
+        description: 빌더의 브랜치나 태그
+        type: string
+        default: main
+      dry_run:
+        description: true면 묶기만 하고 Release를 만들지 않는다. 만든 것은 release 아티팩트로 남는다
+        type: boolean
+        default: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # 문서를 읽는 작업에는 저장소 쓰기 권한을 주지 않는다
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: docs
+          fetch-depth: 0  # 앞 버전과 견주려면 태그와 전체 기록이 필요하다
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.site_repository }}
+          ref: ${{ inputs.site_ref }}
+          path: builder
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --prefix builder
+      # 끊긴 링크처럼 배포를 막는 잘못이 있으면 여기서 멈춘다.
+      - name: 문서 확인
+        env:
+          DOCS: docs/${{ inputs.docs_dir }}
+          REPO: ${{ github.repository }}
+        run: node builder/site/cli.js build "$DOCS" --repo "$REPO" --out _site --no-stills
+      - name: 자료 묶기
+        env:
+          DOCS: docs/${{ inputs.docs_dir }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ github.ref_name }}
+        run: node builder/site/cli.js bundle "$DOCS" --repo "$REPO" --version "$VERSION" --out release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release
+          retention-days: 7
+
+  # 권한은 호출한 워크플로에서 받는다(contents: write). 문서는 이 작업에서 열지 않는다.
+  release:
+    if: ${{ !inputs.dry_run }}
+    needs: bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: Release 만들기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          IS_TAG: ${{ github.ref_type == 'tag' }}
+        run: |
+          if [ "$IS_TAG" != true ]; then echo '::error::태그를 올렸을 때만 Release를 만듭니다. on: push: tags로 부르세요'; exit 1; fi
+          shopt -s nullglob
+          files=(release/*.zip)
+          # GitHub 화면에서 Release를 먼저 만들었으면 적어 둔 설명은 두고 자료만 붙인다.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            if [ ${#files[@]} -gt 0 ]; then gh release upload "$TAG" "${files[@]}" --clobber; fi
+            exit 0
+          fi
+          pre=()
+          if [[ "$TAG" == *-* ]]; then pre=(--prerelease); fi  # v1.0.0-rc.1
+          gh release create "$TAG" "${files[@]}" --verify-tag --title "$TAG" --notes-file release/notes.md --generate-notes "${pre[@]}"

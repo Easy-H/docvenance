@@ -39,6 +39,9 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `embeds.test.js` | 펼친 파일과 정적 그림 |
 | `browser.test.js`, `browser-embeds.test.js` | Chrome에서 본 화면 동작 |
 | `timemachine.test.js` | 이전 판과 인용한 주소 |
+| `datadict.test.js`, `usage.test.js`, `data-feed.test.js`, `bundle.test.js` | 데이터 검사, 데이터가 쓰인 곳, 데이터 피드, 자료 묶음 |
+| `corrections.test.js`, `rows.test.js`, `aliases.test.js` | 정정과 철회, 표의 행 인용, 다른 표기 검색 |
+| `static.test.js` | 접수처와 외부 서비스 없이 되는지, 인용한 판이 남는지 |
 | `preview.test.js` | 미리보기 |
 
 - `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. 이때 연구 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.
@@ -57,6 +60,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `jssnap.js` | 펼친 파일의 정적 그림(Chrome) |
 | `preview.js`, `server.js` | 미리보기 |
 | `timemachine.js`, `matcher.js`, `datadiff.js`, `archive.js` | 이전 판 보기와 비교, 데이터에서 바뀐 값, 판 보관 |
+| `usage.js`, `corrections.js`, `bundle.js` | 데이터가 쓰인 곳과 다시 읽을 절, 정정과 철회, Release의 자료 묶음 |
 | `bib.js`, `csvtable.js`, `datadict.js`, `notebook.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, 열 설명과 값 검사, Jupyter 노트북, 사이트맵과 피드, 저자와 DOI |
 
 

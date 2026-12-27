@@ -870,7 +870,7 @@ window.rsRenderEmbeds = (function () {
       });
       // 지도와 웹 페이지, 3D 모델은 복사해서 쓸 수 없으므로 정적 그림을 보인다.
       copy.querySelectorAll('.js-run:is(:has(.rs-map), [data-preview="page"], [data-preview="model"]):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
-      copy.querySelectorAll('.graph-data, .fig-menu, .cite-figure, .footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
+      copy.querySelectorAll('.graph-data, .fig-menu, .cite-figure, .row-cite, .footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
       return copy;
     }
 
@@ -1146,8 +1146,9 @@ window.rsRenderEmbeds = (function () {
   }
 
   // ------------------------------------------------------------ 인용 정보
-  $('[data-cite]').addEventListener('click', modal($('#cite'), $('#cite [data-close]')).open);
-  $('[data-print]').addEventListener('click', function () { window.print(); });
+  // 정정과 철회를 모은 페이지에는 인용과 인쇄 버튼이 없다.
+  if ($('[data-cite]')) $('[data-cite]').addEventListener('click', modal($('#cite'), $('#cite [data-close]')).open);
+  if ($('[data-print]')) $('[data-print]').addEventListener('click', function () { window.print(); });
   function setupCopy(root) { root.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', function () {
       var source = button.nextElementSibling;
@@ -1165,6 +1166,7 @@ window.rsRenderEmbeds = (function () {
 
   // 그림이나 표 하나의 인용. 단추는 여기서 붙인다(본문의 HTML이 바뀌면 보관하는 문서마다 새 판이 생긴다). 창은 문서의 인용 창을 본떠 처음 누를 때 만든다.
   (function () {
+    if (!$('#cite')) return;
     var box = null, parts = JSON.parse($('#cite').dataset.parts);
     function build() {
       var dialog = $('#cite').cloneNode(true), at = document.createElement('div'), name = document.createElement('strong'), url = document.createElement('p');
@@ -1174,13 +1176,15 @@ window.rsRenderEmbeds = (function () {
       var copy = $('[data-copy]', dialog).cloneNode(true), hint = document.createElement('p');
       copy.removeAttribute('autofocus');
       name.textContent = '주소';
-      at.append(name, copy, url);
+      var note = document.createElement('p');
+      note.className = 'note';
+      at.append(name, copy, url, note);
       dialog.children[1].after(at);
       $('pre', dialog).parentNode.firstChild.textContent = 'BibTeX (문서)';
       $('pre', dialog).after(hint);
       $('#cite').after(dialog);
       setupCopy(dialog);
-      return { title: $('#cite-figure-title', dialog), text: $('p', dialog.children[1]), url: url, hint: hint, modal: modal(dialog, $('[data-close]', dialog)) };
+      return { title: $('#cite-figure-title', dialog), text: $('p', dialog.children[1]), url: url, name: name, note: note, hint: hint, modal: modal(dialog, $('[data-close]', dialog)) };
     }
     document.querySelectorAll('.markdown figure[id] > figcaption').forEach(function (caption) {
       var number = $('.cap-n', caption), label = number ? number.textContent.replace(/:$/, '') : '';
@@ -1188,21 +1192,91 @@ window.rsRenderEmbeds = (function () {
       var button = document.createElement('button'), called = label || '「' + name + '」';
       button.type = 'button'; button.className = 'cite-figure'; button.textContent = '인용';
       button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-label', called + ' 인용');
-      button.addEventListener('click', function () {
+      // row를 적으면 그 행을 인용한다: {hash, name}
+      var cite = function (row) {
         box = box || build();
-        var hash = '#' + caption.parentNode.id;
+        var hash = row ? row.hash : '#' + caption.parentNode.id, said = row ? ', 행 「' + row.name + '」' : '';
         // GitHub의 원문에는 그림의 자리가 없으므로 파일의 주소만 적는다.
-        var version = parts.version && parts.version + (/^https:\/\/github\.com\//.test(parts.version) ? '' : hash);
-        box.title.textContent = called + ' 인용하기';
-        box.text.textContent = [parts.head + ', ' + (label ? label + ' ' : '') + '「' + name + '」', parts.rest, parts.url + hash].filter(Boolean).join('. ') + (version ? ' (인용한 판: ' + version + ')' : '');
+        var lost = row && !parts.rows; // 인용한 판에서는 행을 찾을 수 없다
+        var version = parts.version && parts.version + (/^https:\/\/github\.com\//.test(parts.version) || lost ? '' : hash);
+        box.title.textContent = called + (row ? '의 행 「' + row.name + '」' : '') + ' 인용하기';
+        box.name.textContent = lost ? '최신 행 링크' : '주소';
+        box.note.hidden = !lost;
+        box.note.textContent = '인용한 판에서는 행을 바로 열 수 없어, 최신 문서의 행을 가리킵니다. 나중에 값이 바뀔 수 있습니다.';
+        box.text.textContent = [parts.head + ', ' + (label ? label + ' ' : '') + '「' + name + '」' + said, parts.rest, parts.url + hash].filter(Boolean).join('. ') + (version ? ' (인용한 판: ' + version + ')' : '');
         box.url.textContent = version && version.slice(-hash.length) === hash ? version : parts.url + hash;
         box.hint.hidden = !label;
         box.hint.textContent = '본문에는 \\cite[' + label + ']{' + parts.key + '}처럼 적습니다.';
         box.modal.open();
-      });
+      };
+      button.addEventListener('click', function () { cite(); });
       addToMenu(caption.parentNode, button, 2);
+      setupRows(caption.parentNode, called, cite);
     });
   })();
+
+  // ------------------------------------------------------------ 표의 행
+  // 행의 주소는 #<표 이름>-row-<기본 키의 값들>이다. 정렬하거나 행이 늘어도 같은 행을 가리키게, 행 번호는 쓰지 않는다.
+  // 값 사이는 -로 잇고, 값 안의 -는 ~1, ~는 ~0으로 적어 다른 행과 주소가 겹치지 않게 한다.
+  function rowValues(table, row) {
+    return table.closest('.csv-scroll').dataset.key.split(',').map(function (i) { return row.cells[i].textContent.trim(); });
+  }
+  function rowHash(id, values) {
+    return '#' + id + '-row-' + values.map(function (v) {
+      return v.replace(/~/g, '~0').replace(/-/g, '~1').replace(/[^\w.~\u0080-\uffff]/g, function (c) { return '%' + ('0' + c.charCodeAt(0).toString(16).toUpperCase()).slice(-2); });
+    }).join('-');
+  }
+  function setupRows(figure, called, cite) {
+    var table = $('.csv-scroll[data-key] > .csv-data', figure);
+    if (!table) return;
+    // 탭으로는 표마다 단추 하나에만 멈추고, 위아래 화살표로 행을 옮긴다.
+    Array.prototype.forEach.call(table.tBodies[0].rows, function (row, i) {
+      var button = document.createElement('button'), values = rowValues(table, row), name = values.join(', ');
+      button.type = 'button'; button.className = 'row-cite'; button.tabIndex = i ? -1 : 0;
+      button.title = '이 행 인용'; button.setAttribute('aria-label', called + '의 행 「' + name + '」 인용'); button.setAttribute('aria-haspopup', 'dialog');
+      button.addEventListener('click', function () { cite({ hash: rowHash(figure.id, values), name: name }); });
+      row.cells[0].prepend(button);
+    });
+    table.addEventListener('keydown', function (e) {
+      var step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step || !e.target.matches('.row-cite')) return;
+      e.preventDefault();
+      var all = Array.prototype.filter.call(table.querySelectorAll('.row-cite'), function (b) { return b.offsetParent; }), next = all[all.indexOf(e.target) + step];
+      if (!next) return;
+      e.target.tabIndex = -1; next.tabIndex = 0; next.focus();
+    });
+  }
+  // 주소가 가리키는 행으로 간다. 없으면 다른 행으로 가지 않고 까닭을 알린다. top은 위에 붙은 막대의 높이다.
+  function showRow(top) {
+    document.querySelectorAll('.row-now').forEach(function (x) { x.classList.remove('row-now'); });
+    document.querySelectorAll('.row-missing').forEach(function (x) { x.remove(); });
+    var hash = location.hash.slice(1);
+    try { hash = decodeURIComponent(hash); } catch (e) { /* 그대로 */ }
+    if (hash.indexOf('-row-') < 0 || document.getElementById(hash)) return;
+    var figure = Array.prototype.filter.call(document.querySelectorAll('article.markdown figure[id]'), function (f) { return hash.indexOf(f.id + '-row-') === 0; })
+      .sort(function (a, b) { return b.id.length - a.id.length; })[0];
+    var values = hash.slice(figure ? figure.id.length + 5 : hash.indexOf('-row-') + 5).split('-').map(function (v) { return v.replace(/~1/g, '-').replace(/~0/g, '~'); });
+    var table = figure && $('.csv-scroll[data-key] > .csv-data', figure);
+    var row = table && Array.prototype.filter.call(table.tBodies[0].rows, function (r) { return rowValues(table, r).join('\0') === values.join('\0'); })[0];
+    if (row) {
+      row.classList.add('row-now');
+      row.scrollIntoView({ block: 'center', inline: 'nearest' });
+      return;
+    }
+    var p = document.createElement('p');
+    p.className = 'row-missing'; p.setAttribute('role', 'alert');
+    p.textContent = '주소가 가리키는 행 「' + values.join(', ') + '」을(를) 찾지 못했습니다. ' + (!figure ? '이 문서에 그 표가 없습니다.'
+      : !table ? '이 표에는 행을 가려내는 기본 키가 없습니다.' : $('.csv-more', figure) ? '지웠거나, 행이 많아 이 표에 보이지 않는 행입니다. 전체 파일을 내려받아 확인하세요.' : '이 판에 없는 행입니다.');
+    if (figure) figure.before(p); else { var meta = $('.page-meta'); if (!meta) return; meta.after(p); }
+    p.style.scrollMarginTop = (top || 0) + 'px';
+    p.scrollIntoView({ block: 'start' });
+  }
+  addEventListener('hashchange', function () { showRow(); });
+  // 이전 판을 여는 주소면 그 판을 불러온 뒤에 찾는다(타임머신).
+  if (!(new URLSearchParams(location.search).get('v') && $('[data-tm]'))) {
+    showRow();
+    if (document.readyState !== 'complete') addEventListener('load', function () { setTimeout(showRow); });
+  }
 
   // ------------------------------------------------------------ 데이터에서 바뀐 값
   // 데이터 수정일을 누르면 커밋마다 어느 값이 바뀌었는지 보인다. 기록(_data/)이 없거나 불러오지 못하면 링크대로 GitHub으로 간다.
@@ -1542,6 +1616,39 @@ window.rsRenderEmbeds = (function () {
     return (s ? '…' : '') + text.slice(s, e) + (e < text.length ? '…' : '');
   }
 
+  // 같은 대상의 다른 표기(configure.yaml의 search_aliases). 적은 그대로 찾은 것 뒤에 다른 표기로 찾은 것을 덧붙인다.
+  var aliases = null, meant = {}; // meant: 여러 대상을 가리키는 표기 → 읽는 사람이 고른 대상
+  function loadAliases() {
+    if (aliases || !body.dataset.aliases) return Promise.resolve(aliases = aliases || []);
+    return fetch(ROOT + 'assets/aliases.json?v=' + body.dataset.aliases).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (d) { return (aliases = d); });
+  }
+  // {hits: 다른 표기로 찾은 것, ask: 어느 대상인지 물을 것 [{word, names}]}. seen은 이미 보인 절이다.
+  function searchAliases(docs, terms, seen) {
+    var ask = [], known = function (t) { return aliases.filter(function (names) { return names.some(function (n) { return fold(n) === t; }); }); };
+    var phrase = terms.join(' ');
+    if (terms.length > 1 && known(phrase).length) terms = [phrase]; // 띄어 쓴 이름
+    var sets = [{ terms: [], notes: [] }];
+    terms.forEach(function (t) {
+      var found = known(t);
+      if (found.length > 1 && !meant[t]) { ask.push({ word: t, all: found }); found = []; }
+      var names = found.length ? (meant[t] || found[0]) : [], next = [];
+      sets.forEach(function (s) {
+        next.push({ terms: s.terms.concat(t), notes: s.notes });
+        names.forEach(function (n) { if (fold(n) !== t) next.push({ terms: s.terms.concat(fold(n)), notes: s.notes.concat('「' + t + '」의 다른 표기 「' + n + '」') }); });
+      });
+      sets = next.slice(0, 60);
+    });
+    var hits = [];
+    sets.filter(function (s) { return s.notes.length; }).forEach(function (s) {
+      docs.map(function (d) { return searchDoc(d, s.terms); }).filter(Boolean).sort(function (a, b) { return b.score - a.score; }).forEach(function (h) {
+        h.parts = h.parts.filter(function (p) { var id = h.d.u + '#' + p.id; return seen[id] ? false : (seen[id] = true); });
+        h.terms = s.terms; h.note = s.notes.join(', ');
+        if (h.parts.length) hits.push(h);
+      });
+    });
+    return { hits: hits, ask: ask };
+  }
+
   // 문서 하나에서 보여 줄 절을 고른다. 찾는 말이 문서 어딘가에 모두 있어야 한다.
   function searchDoc(d, terms) {
     var title = fold(d.t), whole = fold(d.x);
@@ -1579,42 +1686,62 @@ window.rsRenderEmbeds = (function () {
     if (!open) choose(-1);
   }
 
-  function show(hits, q) {
+  function show(hits, q, more) {
+    more = more || { hits: [], ask: [] };
     results.innerHTML = '';
     shown = q; choose(-1);
     var terms = split(q), n = 0;
     if (!terms.length) { toggle(false); return; }
-    if (!hits.length) {
+    if (!hits.length && !more.hits.length && !more.ask.length) {
       var li = document.createElement('li');
       li.className = 'empty'; li.textContent = '찾은 문서가 없습니다.';
       results.append(li);
     }
-    hits.slice(0, 12).forEach(function (h) {
+    var add = function (h) {
+      var words = h.terms || terms;
       h.parts.forEach(function (part) {
         var li = document.createElement('li');
         li.id = 'search-' + n++; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
         var a = document.createElement('a');
         a.tabIndex = -1;
         // find는 도착한 페이지가 읽고 주소에서 바로 지운다.
-        a.href = ROOT + h.d.u + '?find=' + encodeURIComponent(q) + (part.id ? '#' + encodeURIComponent(part.id) : '');
-        a.append(marked(document.createElement('strong'), h.d.t, terms));
-        if (part.name) { var s = marked(document.createElement('span'), part.name, terms); s.className = 'sec'; a.append(s); }
-        a.append(marked(document.createElement('span'), snippet(part.text, terms), terms));
+        a.href = ROOT + h.d.u + '?find=' + encodeURIComponent(h.terms ? words.join(' ') : q) + (part.id ? '#' + encodeURIComponent(part.id) : '');
+        a.append(marked(document.createElement('strong'), h.d.t, words));
+        if (part.name) { var s = marked(document.createElement('span'), part.name, words); s.className = 'sec'; a.append(s); }
+        a.append(marked(document.createElement('span'), snippet(part.text, words), words));
+        if (h.note) { var why = document.createElement('span'); why.className = 'alias'; why.textContent = h.note; a.append(why); }
         li.append(a); results.append(li);
       });
+    };
+    hits.slice(0, 12).forEach(add);
+    // 하나의 표기가 여러 대상을 가리키면 어느 것인지 고르게 한다.
+    more.ask.forEach(function (x) {
+      x.all.forEach(function (names) {
+        var li = document.createElement('li'), a = document.createElement('a'), strong = document.createElement('strong'), rest = document.createElement('span');
+        li.id = 'search-' + n++; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+        a.tabIndex = -1; a.href = '#'; a.className = 'pick-name';
+        a.pickName = function () { meant[x.word] = names; };
+        strong.textContent = names[0] + '(으)로 찾기';
+        rest.textContent = '「' + x.word + '」이(가) 가리키는 대상: ' + names.join(', ');
+        a.append(strong, rest); li.append(a); results.append(li);
+      });
     });
+    more.hits.slice(0, 12).forEach(add);
     toggle(true);
   }
 
   function search() {
-    loadIndex().then(function (docs) {
+    Promise.all([loadIndex(), loadAliases()]).then(function (got) {
+      var docs = got[0];
       var q = input.value.trim(), terms = split(q);
       if (q === shown) { toggle(!!terms.length); return; }
-      show(terms.length ? docs.map(function (d) { return searchDoc(d, terms); }).filter(Boolean)
-        .sort(function (a, b) { return b.score - a.score; }) : [], q);
+      var hits = terms.length ? docs.map(function (d) { return searchDoc(d, terms); }).filter(Boolean)
+        .sort(function (a, b) { return b.score - a.score; }) : [], seen = {};
+      hits.forEach(function (h) { h.parts.forEach(function (p) { seen[h.d.u + '#' + p.id] = true; }); });
+      show(hits, q, terms.length ? searchAliases(docs, terms, seen) : null);
     });
   }
-  input.addEventListener('input', search);
+  input.addEventListener('input', function () { meant = {}; search(); });
   input.addEventListener('focus', function () { if (input.value.trim()) search(); });
   input.addEventListener('keydown', function (e) {
     if (e.isComposing) return; // 한글이나 한자를 조합하는 중에 누른 키
@@ -1628,6 +1755,7 @@ window.rsRenderEmbeds = (function () {
   // 지금 문서 안의 결과면 새로 열지 않고 그 자리로 간다(펼친 그래프와 웹 페이지에서 바꿔 둔 값이 남는다). 이전 판을 보는 중이면 새로 연다.
   results.addEventListener('click', function (e) {
     var a = e.target.closest('a');
+    if (a && a.pickName) { e.preventDefault(); a.pickName(); shown = null; input.focus(); search(); return; }
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     if (a.pathname !== location.pathname || body.classList.contains('tm-old')) return;
     e.preventDefault();
@@ -2086,9 +2214,11 @@ window.rsRenderEmbeds = (function () {
           // 이전 판은 늦게 불러오므로 주소에 적힌 절(#…)로 직접 간다.
           var h = first && current && document.getElementById(decodeURIComponent(location.hash.slice(1)));
           if (h) { h.style.scrollMarginTop = bar.offsetHeight + 'px'; h.scrollIntoView(); }
+          if (first) showRow(bar ? bar.offsetHeight : 0);
         });
         restore(false);
         missing(v);
+        if (first) showRow();
       }).catch(function () { message('판 목록을 불러오지 못했습니다.'); });
     }
     addEventListener('popstate', function () {
