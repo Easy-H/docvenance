@@ -1703,8 +1703,21 @@ window.rsRenderEmbeds = (function () {
   (function () {
     var opener = $('[data-tm]');
     var wanted = new URLSearchParams(location.search).get('v');
-    if (!opener) return;
     var article = $('article.markdown');
+    // 인용한 판을 열 수 없으면 지금 보이는 것이 그 판이 아니라는 것을 계속 알린다.
+    var missing = function (v) {
+      var p = document.createElement('p');
+      p.className = 'tm-bar'; p.setAttribute('role', 'alert');
+      p.textContent = '주소에 적힌 판(' + v.slice(0, 10) + ')이 없어 최신 판을 보입니다. 사이트에서 뺐거나 Git 기록이 바뀐 판입니다. 인용한 때와 내용이 다를 수 있습니다.';
+      found();
+      $('.page-meta', article).after(p);
+    };
+    var found = function () { document.querySelectorAll('.tm-bar[role="alert"]').forEach(function (x) { x.remove(); }); };
+    if (!opener) {
+      var only = ($('.page-meta', article) || { dataset: {} }).dataset.version;
+      if (wanted && only && wanted.toLowerCase().indexOf(only) !== 0) missing(wanted);
+      return;
+    }
     var KEEP = '.byline, .page-meta, .cite, .tm-bar, .old-version';
     var RECENT = 30; // 목록에는 최근 판과 첫 판만 보인다. 나머지도 주소로는 열린다
     var LABEL = { major: '크게 재구성됨', minor: '작은 수정', first: '첫 판' };
@@ -1845,6 +1858,7 @@ window.rsRenderEmbeds = (function () {
     function restore(push) {
       turn++;
       release();
+      found();
       changes = [];
       address(null, push);
       if (live) {
@@ -1870,6 +1884,7 @@ window.rsRenderEmbeds = (function () {
       return getJson(x.v + '.json?h=' + x.h).then(function (d) {
         if (mine !== turn) return;
         release();
+        found();
         if (!live) {
           live = { head: document.createDocumentFragment(), tail: document.createDocumentFragment(), toc: ($('.toc') || {}).innerHTML || '' };
           liveTheme = themeNow();
@@ -1942,6 +1957,7 @@ window.rsRenderEmbeds = (function () {
         b.type = 'button'; b.dataset.v = x.v;
         b.append(make('time', '', x.date.slice(11, 16)), x.title);
         if (i === 0) b.append(make('span', 'tm-tag', '최신'));
+        if (x.what) b.append(make('span', 'tm-tag', x.what));
         if (LABEL[x.label]) b.append(make('span', 'tm-tag', LABEL[x.label]));
         b.addEventListener('click', function () { view(x, true); });
         li.append(b); ul.append(li);
@@ -1980,7 +1996,7 @@ window.rsRenderEmbeds = (function () {
           if (h) { h.style.scrollMarginTop = bar.offsetHeight + 'px'; h.scrollIntoView(); }
         });
         restore(false);
-        message('주소에 적힌 판(' + v.slice(0, 10) + ')이 없어 최신 판을 보입니다.');
+        missing(v);
       }).catch(function () { message('판 목록을 불러오지 못했습니다.'); });
     }
     addEventListener('popstate', function () {

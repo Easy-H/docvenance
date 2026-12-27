@@ -551,29 +551,69 @@ function tocHtml(toc) {
 /** <link>, <script> 태그의 주소 → 무결성 해시. */
 const tagUrls = tags => Object.fromEntries([...tags.matchAll(/(?:href|src)="([^"]+)"\s+integrity="([^"]+)"/g)].map(m => [m[1], m[2]]));
 
-/** 문서의 판을 최신부터 렌더링한다. 판이 하나뿐이면 비어 있다. seen에는 본 커밋을 모은다. */
-function oldVersions(site, md, docs, seen, tables) {
-  const { cfg } = site, all = timemachine.history(docs, nfc(md));
-  for (const v of all) seen.add(v.sha);
-  const hidden = cfg.time_machine.hide_commits.map(c => String(c).toLowerCase());
-  const versions = all.filter((v, i) => !i || !hidden.some(h => v.sha.startsWith(h)));
-  if (versions.length < 2) return [];
-  let before = null;
-  for (const v of versions.toReversed()) {
-    const blob = (p, kind) => site.github(p, v.sha, kind), text = paper.frontMatter(v.source)[1], refs = new Map();
-    for (const f of list(cfg.bibliography)) {
-      for (const [k, e] of bib.parse(loose(timemachine.show(docs, v.sha, f) ?? Buffer.alloc(0)))[0]) if (!refs.has(k)) refs.set(k, e);
+/** 문서의 판을 최신부터 렌더링한다. 문서가 그대로여도 펼친 표나 참고문헌이 바뀌어 보이는 글이 달라졌으면 한 판이다. seen에는 본 커밋을 모은다.
+ *  판의 sha는 그 판을 부르는 커밋이고, at은 그것이 배포된 상태다(timemachine.js의 mainline). 표와 참고문헌은 at의 것을 읽는다. */
+function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show) {
+  const { cfg } = site, all = [];
+  const draw = (v, before = null) => {
+    const reads = new Set([v.path]), read = rel => {
+      reads.add(nfc(rel));
+      return show(v.at, rel);
+    };
+    const blob = (p, kind) => site.github(p, v.at, kind), own = site.github(v.path, v.sha), text = paper.frontMatter(v.source)[1], refs = new Map();
+    for (const f of text.includes('[@') ? list(cfg.bibliography) : []) {
+      for (const [k, e] of bib.parse(loose(read(f) ?? Buffer.alloc(0)))[0]) if (!refs.has(k)) refs.set(k, e);
     }
     const env = { xref: new Map(), number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, bib: refs, md: v.path, docs: tables,
-      read: rel => timemachine.show(docs, v.sha, rel), fileLink: rel => blob(rel, 'raw'), old: { url: blob(v.path), before } };
+      read, fileLink: rel => blob(rel, 'raw'), old: { url: own, before } };
     const tokens = parse(text, env);
     resolveLinks(tokens, env);
     const body = addHeadingIds(render(tokens, env)).body.replace(/<img\b[^>]*>/g, m =>
-      gone(blob(v.path), { tag: 'span', alt: unesc(m.match(/\balt="([^"]*)"/)?.[1] ?? '').trim() }));
-    v.html = site.rewriteLinks(body, v.path, { page: site.page(md), missing: blob });
-    v.codes = before = parse(text).filter(t => t.type === 'fence' && REMOVED.test(t.info)).map(t => t.content);
+      gone(own, { tag: 'span', alt: unesc(m.match(/\balt="([^"]*)"/)?.[1] ?? '').trim() }));
+    const html = site.rewriteLinks(body, v.path, { page: site.page(md), missing: blob });
+    // key는 보이는 글이 같은지 볼 때 쓴다. 주소에는 커밋이 들어 있어 뺀다.
+    return { ...v, html, reads, key: html.replace(/ (href|src)="[^"]*"/g, ''), codes: parse(text).filter(t => t.type === 'fence' && REMOVED.test(t.info)).map(t => t.content) };
+  };
+  const textOf = (sha, p) => {
+    const data = show(sha, p);
+    return data && loose(data).replaceAll('\r\n', '\n');
+  };
+
+  // PR에서 숨긴 커밋이 있으면 병합한 상태에 그 내용이 들어 있으므로, 그 PR의 판은 저마다의 커밋에서 읽고 병합은 보이지 않는다.
+  const hidden = cfg.time_machine.hide_commits.map(c => String(c).toLowerCase()), isHidden = sha => hidden.some(h => sha.startsWith(h));
+  const closed = new Set(hidden.length ? [...stepOf].filter(([sha]) => isHidden(sha)).map(([, i]) => i) : []);
+  const commits = Map.groupBy(timemachine.revisions(docs, nfc(md)).toReversed(), c => stepOf.get(c.sha));
+  let now = null;  // 앞 상태의 본문
+  for (let i = Math.min(...commits.keys()); i < steps.length; i++) {
+    const step = steps[i], own = commits.get(i) ?? [], dirty = now ? [...now.reads].filter(f => step.touched.has(f)) : [];
+    if (!own.length && !dirty.length) continue;
+    let look = !own.length || step.merge;
+    for (const { sha, date, title, path } of own) {
+      seen.add(sha);
+      const source = textOf(sha, path);
+      if (!source && source !== '') continue;
+      if (source === now?.source) {  // 이름만 바꿈
+        now.path = path;
+        look = true;
+        continue;
+      }
+      now = draw({ sha, date, title, path, source, at: closed.has(i) ? sha : step.sha });
+      all.push({ ...now });
+    }
+    // 데이터만 바뀌었거나, 여러 갈래가 합쳐져 커밋 하나하나와 다른 글이 되었을 수 있다.
+    const source = now && look ? textOf(step.sha, now.path) : null;
+    if (source === null) continue;
+    const { sha, date, title } = step, next = draw({ sha, date, title, path: now.path, source, at: sha });
+    if (next.key !== now.key) {
+      seen.add(sha);
+      if (source === now.source) next.what = dirty.every(f => f.endsWith('.bib')) ? '참고문헌 수정' : '데이터 수정';
+      all.push({ ...next });
+    }
+    now = next;
   }
-  return versions;
+  const versions = all.reverse().filter((v, i) => !i || !isHidden(v.sha) && !(v.sha === steps[stepOf.get(v.sha)].sha && closed.has(stepOf.get(v.sha))));
+  // 없앤 블록이 바로 앞 판과 달라졌는지 적는다.
+  return versions.map((v, i) => v.codes.length && versions[i + 1] ? { ...v, html: draw(v, versions[i + 1].codes).html } : v);
 }
 
 
@@ -796,6 +836,8 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   }
   // 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.
   const seen = new Set(), libs = { math: tagUrls(MATH_CSS + MATH_JS), mermaid: tagUrls(MERMAID_JS) }, tmHidden = tm.hide.map(normal);
+  const showOnce = timemachine.reader(docs);
+  let line = null;
   const record = recorder(docs, out, tm.hide_commits.map(c => String(c).toLowerCase()), seen);
   for (const d of docsRead) {
     const { md, page, title, commit, info } = d, dest = path(out, page, 'index.html');
@@ -803,8 +845,9 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     // 기록이 일부만 있으면(commits가 비면) 만들지 않는다.
     const past = tm.enabled && commits.size && !tmHidden.includes(md);  // 옛 내용을 보여도 되는 문서
     if (past) {
-      const versions = oldVersions(site, md, docs, seen, tables);
-      if (versions.length) history = timemachine.write(path(out, page, '_history'), versions, libs);
+      line ??= timemachine.mainline(docs);
+      const versions = oldVersions(site, md, docs, seen, tables, line, showOnce);
+      if (versions.length > 1) history = timemachine.write(path(out, page, '_history'), versions, libs);
       // 판이 하나뿐이어도 나중에 바뀌면 이 주소로 지금 판이 열린다.
       now = versions[0]?.sha ?? commit?.sha ?? '';
       if (now) pinned = `${site.pageUrl(md)}?v=${now.slice(0, 10)}`;
