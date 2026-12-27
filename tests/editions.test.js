@@ -1,0 +1,185 @@
+// 판본: CITATION.cff의 version으로 발행하고, 그 뒤의 수정은 베타에 둔다.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { expect } from 'playwright/test';
+import { filesIn } from '../site/archive.js';
+import { browserTest } from './browser.js';
+import { createServer, listen } from '../site/server.js';
+import { commit, maker, read, writeFiles } from './helpers.js';
+
+const cff = v => `cff-version: 1.2.0\nversion: "${v}"\n`;
+const doc = n => `# 인구 연구\n\n가 지역 인구는 ${n}명이다.\n\n[인구](data/p.csv)\n`;
+const data = n => `region,pop\n가,${n}\n나,7\n`;
+
+function project() {
+  const make = maker(), archive = join(make.top, 'archive');
+  const step = async (files, args = []) => {
+    writeFiles(make.docs, files);
+    commit(make.docs, '고침');
+    const r = await make({}, ['--archive', archive, '--no-stills', ...args]);
+    return r;
+  };
+  const record = () => JSON.parse(read(archive, 'editions.json'));
+  return { make, archive, step, record, out: (...p) => read(make.out, ...p), has: (...p) => existsSync(join(make.out, ...p)) };
+}
+
+/** 사이트 안의 링크가 모두 있는 파일을 가리키는가. */
+function checkLinks(out) {
+  for (const file of filesIn(out).filter(f => /\.(html|md)$|(^|\/)llms\.txt$/.test(f))) {
+    const text = read(out, file);
+    const urls = file.endsWith('.html') ? [...text.matchAll(/\s(?:href|src|data-from)="([^"]*)"/g)] : [...text.matchAll(/\]\(([^)\s]+)\)/g)];
+    for (const [, url] of urls) {
+      if (!url || /^([a-z][a-z0-9+.-]*:|#|\/)/i.test(url)) continue;
+      const to = join(out, dirname(file), decodeURIComponent(url.split(/[?#]/)[0]));
+      assert.ok(existsSync(url.split(/[?#]/)[0].endsWith('/') ? join(to, 'index.html') : to), `${file}: ${url}`);
+    }
+    assert.ok(!/rs-top:|rs-data:|<!--rs-(corrections|compare)/.test(text), file);
+  }
+}
+
+test('첫 발행 전에는 베타를 바로 보이고, /beta/는 같은 문서로 안내한다', async () => {
+  const p = project();
+  for (const files of [{ 'README.md': doc(10), 'data/p.csv': data(10) }, { 'CITATION.cff': 'cff-version: 1.2.0\n' }, { 'CITATION.cff': cff('') }]) {
+    const r = await p.step(files);
+    assert.equal(r.code, 0, r.said);
+    assert.ok(p.out('index.html').includes('베타 · 아직 정식 판본이 없습니다') && !p.out('index.html').includes('data-cite'));
+    assert.ok(p.out('index.html').includes('data-beta-link="https://owner.github.io/repo/beta/"'));
+    assert.ok(p.out('llms.txt').includes('아직 정식 판본이 없습니다') && !p.out('llms.txt').includes('v/'));
+    assert.ok(p.out('beta/index.html').includes('url=../'));
+    assert.deepEqual(filesIn(p.archive), []);
+  }
+  checkLinks(p.make.out);
+});
+
+test('version을 적으면 발행하고, 그 뒤의 수정은 베타에만 보인다', async () => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10) });
+  let r = await p.step({ 'CITATION.cff': cff('1.1.0') });
+  assert.equal(r.code, 0, r.said);
+  assert.match(r.said, /1\.1\.0 판을 발행했습니다/);
+  r = await p.step({ 'README.md': doc(15), 'data/p.csv': data(15), '조사.md': '# 조사\n\n새 기록\n' });
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('index.html').includes('10명') && p.out('beta/index.html').includes('15명'));
+  assert.ok(!p.has('조사/index.html') && p.has('beta/조사/index.html'));
+  assert.ok(!p.out('llms.txt').includes('조사') && !p.out('assets/search.json').includes('새 기록'));
+  assert.ok(p.out('beta/index.html').includes('noindex') && !p.has('beta/llms.txt') && !p.has('beta/sitemap.xml'));
+  checkLinks(p.make.out);
+
+  await p.step({ 'README.md': doc(20), 'data/p.csv': data(20) });
+  r = await p.step({ 'CITATION.cff': cff('1.2.0') });
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('index.html').includes('20명') && p.has('조사/index.html') && p.out('v/1.1.0/index.html').includes('10명'));
+  assert.ok(p.out('index.html').includes('data-cite') && p.out('index.html').includes('https://owner.github.io/repo/v/1.2.0/'));
+  const diff = JSON.parse(p.out('_diff.json'));
+  assert.ok(diff.html.includes('<del>10명') && diff.html.includes('<ins>20명') && !diff.html.includes('15'));
+  const changed = filesIn(join(p.make.out, '_data')).map(f => p.out('_data', f)).join('');
+  assert.ok(changed.includes('"10","20"') && !changed.includes('"15"'));
+  assert.ok(p.out('versions/1.2.0/changes/index.html').includes('추가 · <a'));
+  assert.ok(p.out('llms.txt').includes('정식 판본 1.2.0') && p.out('llms.txt').includes('](v/1.2.0/index.md)'));
+  checkLinks(p.make.out);
+  assert.deepEqual(p.record().editions.map(e => e.version), ['1.1.0', '1.2.0']);
+
+  // 다시 배포해도, version을 지우거나 잘못 적거나 되돌려도 판은 늘지 않고 안정판은 그대로다.
+  const frozen = () => filesIn(join(p.archive, '1.2.0')).map(f => [f, read(p.archive, '1.2.0', f)]), before = frozen();
+  for (const [files, said] of [[{}, null], [{ 'CITATION.cff': 'cff-version: 1.2.0\n', 'README.md': doc(22) }, /발행을 보류/], [{ 'CITATION.cff': 'version: [\n' }, /발행을 보류/],
+    [{ 'CITATION.cff': cff('1.1.0') }, /이미 발행한 번호/], [{ 'CITATION.cff': cff('1.2.0') }, null]]) {
+    r = await p.step({ ...files, 'note.txt': String(Math.random()) });
+    assert.equal(r.code, 0, r.said);
+    if (said) assert.match(r.said, said);
+    assert.equal(p.record().editions.length, 2);
+    assert.ok(p.out('index.html').includes('20명'));
+    assert.deepEqual(frozen(), before);
+  }
+  assert.ok(p.out('beta/index.html').includes('22명'));
+});
+
+test('판올림 뒤의 수정을 한꺼번에 올려도 그 판에 섞이지 않는다', async () => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1.0') });
+  writeFiles(p.make.docs, { 'CITATION.cff': cff('1.10'), 'README.md': doc(20) });
+  commit(p.make.docs, '판올림');
+  const r = await p.step({ 'README.md': doc(30) });
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('index.html').includes('20명') && p.out('beta/index.html').includes('30명'));
+  assert.equal(p.record().editions.at(-1).version, '1.10');  // 1.1로 읽지 않는다
+});
+
+test('발행할 원고에 잘못이 있으면 발행하지 않고, 고쳐서 올리면 발행한다', async () => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1') });
+  let r = await p.step({ 'CITATION.cff': cff('2'), 'README.md': doc(20) + '\n[없음](없음.md)\n' });
+  assert.equal(r.code, 1);
+  assert.equal(p.record().editions.length, 1);
+  r = await p.step({ 'README.md': doc(21) });
+  assert.equal(r.code, 0, r.said);
+  assert.deepEqual(p.record().editions.map(e => e.version), ['1', '2']);
+  assert.ok(p.out('index.html').includes('21명'));
+});
+
+test('저장할 권한이 없으면 새 판을 내지 않고 알린다', async () => {
+  const p = project();
+  const r = await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1') }, ['--no-publish']);
+  assert.equal(r.code, 0, r.said);
+  assert.match(r.said, /contents: write/);
+  assert.ok(p.out('index.html').includes('아직 정식 판본이 없습니다'));
+  assert.deepEqual(filesIn(p.archive), []);
+});
+
+test('정정과 철회는 판올림 없이 반영하고, 베타가 깨져도 공지만 낼 수 있다', async () => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1.0') });
+  const frozen = read(p.archive, '1.0', 'index.html');
+  const notice = { '사유.md': '# 사유\n\n중복 집계.\n', 'configure.yaml': 'corrections:\n  - {doc: README.md, type: retraction, date: 2026-01-02, notice: 사유.md}\n' };
+  let r = await p.step(notice);
+  assert.equal(r.code, 0, r.said);
+  for (const file of ['index.html', 'v/1.0/index.html']) {
+    assert.ok(p.out(file).includes('철회된 문서입니다') && p.out(file).includes('beta/%EC%82%AC%EC%9C%A0/'), file);
+    assert.match(p.out(file), /<dialog class="fb cite"[^]*?<div class="retracted">/);
+  }
+  for (const file of ['index.md', 'v/1.0/index.md']) assert.ok(p.out(file).includes('**철회된 문서입니다**'), file);
+  assert.ok(p.out('llms.txt').includes('## 정정과 철회') && p.has('_corrections/index.html'));
+  assert.equal(read(p.archive, '1.0', 'index.html'), frozen);  // 보관한 원문은 고치지 않는다
+  checkLinks(p.make.out);
+
+  // 베타에 잘못이 있으면 배포가 막힌다. 공지만 내면 마지막으로 성공한 베타에 지금의 공지를 얹는다.
+  writeFiles(p.make.docs, { '사유2.md': '# 둘째 사유\n', 'configure.yaml': 'corrections:\n  - {doc: README.md, type: retraction, date: 2026-02-02, notice: 사유2.md}\n', 'README.md': doc(99) + '\n[없음](없음.md)\n' });
+  commit(p.make.docs, '깨진 원고');
+  assert.equal((await p.make({}, ['--archive', p.archive, '--no-stills'])).code, 1);
+  r = await p.make({}, ['--archive', p.archive, '--no-stills', '--notices-only']);
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('index.html').includes('2026-02-02') && !p.out('beta/index.html').includes('99명'));
+  assert.ok(p.has('beta/사유2/index.html'));
+});
+
+test('영향받은 판을 적으면 그 판에만 알린다', async () => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1') });
+  const r = await p.step({ 'CITATION.cff': cff('2'), '사유.md': '# 사유\n', 'configure.yaml': 'corrections:\n  - {doc: README.md, type: correction, date: 2026-01-02, notice: 사유.md, editions: ["1"]}\n' });
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('v/1/index.html').includes('정정한 문서입니다') && !p.out('index.html').includes('정정한 문서입니다') && !p.out('v/2/index.html').includes('정정한 문서입니다'));
+});
+
+browserTest('앞 판과 비교', async open => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1.1.0') });
+  await p.step({ 'CITATION.cff': cff('1.2.0'), 'README.md': doc(20), 'data/p.csv': data(20) });
+  const server = createServer(() => p.make.out);
+  const url = `http://127.0.0.1:${await listen(server)}/`;
+  server.unref();
+  for (const at of ['', 'v/1.2.0/']) {
+    const page = await open('', { network: true });
+    await page.goto(url + at);
+    await page.click('[data-compare]');
+    await expect(page.locator('article ins').first()).toHaveText(/20/);
+    await expect(page.locator('article del').first()).toHaveText(/10/);
+    await page.locator('.tm-bar button', { hasText: '원문으로' }).click();
+    await expect(page.locator('article ins')).toHaveCount(0);
+    await page.locator('.data-date a[data-changes]').dispatchEvent('click');
+    await expect(page.locator('#changes')).toContainText('1.1.0 → 1.2.0');
+  }
+  const old = await open('', { network: true });
+  await old.goto(url + '?v=abcdef1');
+  await expect(old.locator('.tm-bar')).toContainText('더 이상 제공하지 않아');
+});

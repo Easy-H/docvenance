@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { publicMarkdown } from '../site/llms.js';
-import { commit, maker, read } from './helpers.js';
+import { commit, maker, read, writeFiles } from './helpers.js';
 
 test('주석을 빼고 링크만 바꾼다. 코드 안은 그대로 둔다', () => {
   const to = url => `새/${url}`;
@@ -56,11 +56,15 @@ test('llms.txt와 문서별 Markdown을 만들고, 숨긴 문서는 색인과 �
   assert.ok(!existsSync(join(r.out, 'index.md')) && !r.page().includes('text/markdown'));
 });
 
-test('보관한 판은 지금의 Markdown을 가리키지 않는다', async () => {
-  const make = maker();
-  await make({ 'README.md': '# 가\n\n[표](a.csv)\n', 'a.csv': 'x\n1\n' });
+test('발행한 판의 Markdown은 그 판의 것이다', async () => {
+  const make = maker(), archive = join(make.top, 'archive'), args = ['--no-stills', '--archive', archive];
+  await make({ 'README.md': '# 가\n\n옛 글\n\n[표](a.csv)\n', 'a.csv': 'x\n1\n', 'CITATION.cff': 'version: "1"\n' });
   commit(make.docs, '처음');
-  const archive = join(make.top, 'archive'), r = await make({}, ['--no-stills', '--archive', archive]);
-  const [, version] = read(r.out, 'index.md').match(/인용한 판: https:\/\/owner\.github\.io\/repo\/v\/(\w+)\//);
-  assert.ok(!read(archive, version, 'index.html').includes('text/markdown'));
+  await make({}, args);
+  writeFiles(make.docs, { 'README.md': '# 가\n\n새 글\n' });
+  commit(make.docs, '고침');
+  const r = await make({}, args);
+  assert.ok(read(archive, '1', 'index.html').includes('type="text/markdown" href="index.md"'));
+  for (const file of [read(archive, '1', 'index.md'), read(r.out, 'index.md')]) assert.ok(file.includes('옛 글') && !file.includes('새 글'));
+  assert.ok(read(r.out, 'beta/index.md').includes('새 글'));
 });

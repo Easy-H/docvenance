@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { appendFileSync, cpSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { before, test } from 'node:test';
-import { Archive } from '../site/archive.js';
 import { take } from '../site/jssnap.js';
 import { build, commit, exampleSite, maker, read, SITE, tempDir, writeFiles } from './helpers.js';
 
@@ -150,42 +149,6 @@ test('정적 그림은 만들 때마다 같다', async () => {
     pages.push(['형식', '자료'].map(page => read(out, page, 'index.html').replace(/(\.png)\?v=\w+/g, '$1')));
   }
   assert.deepEqual(pages[0], pages[1]);
-});
-
-test('지도의 그림만 달라지면 새 판을 만들지 않는다', async () => {
-  const make = maker(), archive = join(make.top, 'archive'), place = lat => `{"type": "Point", "coordinates": [127, ${lat}]}`;
-  await make({ 'README.md': '# 가\n\n[곳](a.geojson)\n', 'a.geojson': place(37) }, ['--no-stills']);
-  commit(make.docs, '첫 판');
-  const text = (await make({}, ['--archive', archive])).page();
-  assert.match(text, /_run\/map1-1-light\.png\?v=/);
-  // 다시 찍은 그림이 눈에 보이지 않게 달라진 것처럼, 저장된 판의 비교값이 그림에 기대지 않는지 본다.
-  const vault = new Archive(archive, make.out, { sha: 'f'.repeat(40), date: '2026-01-01' }, SITE, new Set(['a.geojson']));
-  const body = text.slice(text.indexOf('<article'), text.lastIndexOf('</article>')), none = new Set();
-  const { version } = vault.version('.', body, none);
-  for (const still of readdirSync(join(make.out, '_run'))) appendFileSync(join(make.out, '_run', still), 'x');
-  assert.deepEqual(vault.version('.', body.replace(/\?v=[0-9a-f]{10}/g, '?v=0123456789'), none), { version, isNew: false });
-  writeFileSync(join(make.out, 'a.geojson'), place(38));
-  assert.ok(vault.version('.', body, none).isNew);
-});
-
-test('정적 그림을 만들지 못했다고 새 판을 만들지 않는다', async () => {
-  const make = maker(), archive = join(make.top, 'archive'), graph = value => `{"mark": "bar", "data": {"values": [{"a": ${value}}]}, "encoding": {"x": {"field": "a", "type": "quantitative"}}}`;
-  const versions = () => JSON.parse(read(archive, 'index.json'))['.'], index = join(archive, 'index.json');
-  await make({ 'README.md': '# 가\n\n[그래프](a.vl.json)\n', 'a.vl.json': graph(1) }, ['--no-stills']);
-  commit(make.docs, '첫 판');
-  const steps = async (files, args = []) => {
-    const r = await make(files, ['--archive', archive, ...args]);
-    assert.equal(r.code, 0, r.said);
-    return versions().length;
-  };
-  assert.equal(await steps({}, ['--no-stills']), 1);
-  assert.equal(await steps({}), 2);  // 그림 없이 보관한 판은 그림을 만들면 온전한 판을 더한다
-  const { source, ...old } = versions()[1];
-  writeFileSync(index, JSON.stringify({ '.': [versions()[0], old] }));  // source가 없던 때에 보관한 판
-  assert.equal(await steps({}), 2);
-  assert.equal(versions()[1].source, source);
-  assert.equal(await steps({ 'b.md': '# 나\n\n[그래프](a.vl.json)\n' }, ['--no-stills']), 2);  // 다른 문서는 이 문서의 판에 영향을 주지 않는다
-  assert.equal(await steps({ 'a.vl.json': graph(2) }, ['--no-stills']), 3);  // 내용이 바뀐 것은 그대로 알아챈다
 });
 
 test('어떤 링크를 펼치는가', async () => {

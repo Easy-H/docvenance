@@ -17,7 +17,7 @@ permissions:
   contents: write
 jobs:
   release:
-    uses: Easy-H/research-site-kit/.github/workflows/release.yml@main
+    uses: Easy-H/research-site-kit/.github/workflows/release.yml@v2
 ```
 
 그런 다음 태그를 올린다.

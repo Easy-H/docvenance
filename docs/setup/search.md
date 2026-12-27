@@ -8,7 +8,7 @@
 - 칠하기는 CSS Custom Highlight를 지원하는 브라우저에서만 된다. 지원하지 않으면 절로 이동만 한다.
 - [다른 표기](#다른-표기로-찾기)를 적어 두면 함께 찾는다.
 - [`nav.hide`](configuration.md)로 목차에서 뺀 문서는 찾지 않는다. 주소로는 열린다.
-- 각주도 찾는다. [CSV 표](../visuals/csv-table.md)와 [노트북](../visuals/notebook.md)의 내용, 그리고 [이전 판](../citation/time-machine.md)은 찾지 않는다.
+- 각주도 찾는다. [CSV 표](../visuals/csv-table.md)와 [노트북](../visuals/notebook.md)의 내용은 찾지 않는다. 정식 판, `/beta/`, `/v/<판>/`은 저마다 그 안에서만 찾는다.
 
 ## 다른 표기로 찾기
 

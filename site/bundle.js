@@ -11,7 +11,7 @@ import { packedFiles } from './datadict.js';
 import { plainTitle } from './markdown.js';
 import { frontMatter } from './paper.js';
 import { compare, isObject, loose, normal, parseYaml, Problem, sha256 } from './text.js';
-import { git } from './timemachine.js';
+import { git } from './gitlog.js';
 import { placeText, review, scanAll } from './usage.js';
 
 const LEGAL = /^(licen[cs]e|copying|citation\.cff)/i, MANIFEST = 'MANIFEST.json';

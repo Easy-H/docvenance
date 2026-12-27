@@ -16,7 +16,6 @@ const section = (html, start, end = '</section>') => html.slice(html.indexOf(sta
 const count = (s, part) => s.split(part).length - 1;
 const noTags = s => s.replace(/<[^>]+>/g, '');
 const all = (s, regex) => [...s.matchAll(regex)].map(m => m.length > 2 ? m.slice(1) : m[1]);
-const versions = archive => Object.fromEntries(Object.entries(JSON.parse(read(archive, 'index.json'))).map(([page, v]) => [page, v.length]));
 
 
 // ---------------------------------------------------------------- 본문
@@ -260,7 +259,7 @@ test('CITATION.cff가 잘못되어도 빌드를 막지 않는다', async () => {
     const r = await maker()({ 'README.md': '# 가\n', 'CITATION.cff': cff });
     assert.equal(r.code, 0, r.stderr);
     assert.ok(r.said.includes(said && 'CITATION.cff') && r.said.includes(said), r.said);
-    if (cff.includes('MIT')) assert.ok(r.page().includes('<span data-about>MIT 또는 Apache-2.0</span>'));
+    if (cff.includes('MIT')) assert.ok(r.page().includes('<span>MIT 또는 Apache-2.0</span>'));
   }
 });
 
@@ -272,29 +271,26 @@ test('표와 그래프에 데이터가 바뀐 날짜를 적는다', async () => 
   writeFiles(make.docs, { 'README.md': '# 가\n\n[표](d/a.csv)\n\n[그래프](c/a.vl.json)\n\n[직접](c/b.vl.json)\n\n[밖](c/c.vl.json)\n\n[식](c/d.vl.json)\n\n[지도](d/m.geojson)\n', 'd/a.csv': 'x\n' + '1\n'.repeat(1001), 'd/b 1.csv': 'x\n1\n',
     'd/m.geojson': '{"type": "Point", "coordinates": [127, 37]}', 'c/a.vl.json': JSON.stringify({ layer: [{ data: { url: '../d/a.csv' }, mark: 'bar' }, { data: { url: '../d/b 1.csv' }, mark: 'line' }] }),
     'c/b.vl.json': graph({ values: [{ x: 1 }] }), 'c/c.vl.json': graph({ url: 'https://example.com/a.csv' }), 'c/d.vl.json': graph({ sequence: { start: 0, stop: 3 } }) });
+  writeFiles(make.docs, { 'CITATION.cff': 'version: "1"\n' });
   commit(make.docs, '첫 판', day(1));
   let r = await make({}, args);
   assert.equal(r.code, 0, r.stderr);
-  const first = JSON.parse(read(archive, 'index.json'))['.'];
 
   writeFiles(make.docs, { 'd/b 1.csv': 'x\n2\n' });
   commit(make.docs, '데이터만 고침', day(3));
   r = await make({}, args);
-  assert.deepEqual(dates(r.page()), { 표: [history('d/a.csv'), '2026-01-01'], 그래프: [history('d/b%201.csv'), '2026-01-03'], 직접: [history('c/b.vl.json'), '2026-01-01'], 밖: undefined, 식: undefined, 지도: undefined });
-  assert.ok(r.page().includes('최종 수정 <time datetime="2026-01-01">'));
-  const second = JSON.parse(read(archive, 'index.json'))['.'];
-  assert.deepEqual([first.length, second.length], [1, 2]);
-  assert.equal(dates(read(archive, second[0].version, 'index.html')).그래프[1], '2026-01-01');  // 보관한 판에는 그때의 날짜가 남는다
+  assert.deepEqual(dates(r.page('beta')), { 표: [history('d/a.csv'), '2026-01-01'], 그래프: [history('d/b%201.csv'), '2026-01-03'], 직접: [history('c/b.vl.json'), '2026-01-01'], 밖: undefined, 식: undefined, 지도: undefined });
+  assert.ok(r.page('beta').includes('최종 수정 <time datetime="2026-01-01">'));
+  for (const page of [r.page(), read(archive, '1', 'index.html')]) assert.equal(dates(page).그래프[1], '2026-01-01');  // 정식 판에는 그때의 날짜가 남는다
   assert.ok(!read(r.out, 'assets/search.json').includes('2026-01-0'));
 
-  // 내용이 그대로인 채 날짜만 바뀌면 새 판이 생기지 않는다
+  // 내용이 그대로여도 고친 날짜는 마지막 커밋을 따른다
   writeFiles(make.docs, { 'd/b 1.csv': 'x\n9\n' });
   commit(make.docs, '고쳤다가', day(4));
   writeFiles(make.docs, { 'd/b 1.csv': 'x\n2\n' });
   commit(make.docs, '되돌림', day(5));
   r = await make({}, args);
-  assert.equal(dates(r.page()).그래프[1], '2026-01-05');
-  assert.equal(JSON.parse(read(archive, 'index.json'))['.'].length, 2);
+  assert.equal(dates(r.page('beta')).그래프[1], '2026-01-05');
 
   r = await make({ 'README.md': '# 가\n\n[새것](d/n.csv)\n', 'd/n.csv': 'x\n1\n' });  // 커밋하지 않은 파일
   assert.deepEqual(dates(r.page()), { 새것: undefined });
@@ -302,9 +298,10 @@ test('표와 그래프에 데이터가 바뀐 날짜를 적는다', async () => 
 
 test('theme.css: 기본 CSS 뒤에 불러오고, 판과 함께 보관한다', async () => {
   const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
-  const kept = () => JSON.parse(read(archive, 'index.json'))['.'].map(v => v.version);
+  const kept = () => JSON.parse(read(archive, 'editions.json')).editions.map(e => e.dir);
+  writeFiles(make.docs, { 'CITATION.cff': 'version: "1"\n' });
   await make({ 'README.md': '# 가\n\n$x$\n', '나/다.md': '# 다\n', 'configure.yaml': 'theme: {css: ./꾸밈/a b.css}\n', '꾸밈/글꼴.woff2': 'f', '꾸밈/안 씀.png': 'p',
-    '꾸밈/a b.css': '@import "c.css";\n:root { --bg: #fffdf7; }\n', '꾸밈/c.css': '@font-face { font-family: x; src: url(글꼴.woff2); }\n' }, args);
+    '꾸밈/a b.css': '@import "c.css";\n:root { --bg: #fffdf7; }\n', '꾸밈/c.css': '@font-face { font-family: x; src: url(글꼴.woff2); }\n' });
   commit(make.docs, '첫 판');
   const r = await make({}, args), href = '%EA%BE%B8%EB%B0%88/a%20b.css?v=';
   assert.equal(r.code, 0, r.stderr);
@@ -313,16 +310,16 @@ test('theme.css: 기본 CSS 뒤에 불러오고, 판과 함께 보관한다', as
   for (const before of ['assets/style.css', 'katex.min.css']) assert.ok(page.indexOf(before) > 0 && page.indexOf(before) < page.indexOf(href));
   const [first] = kept(), old = join(archive, first);
   assert.ok(read(old, 'index.html').includes(`href="./${href}`));
-  for (const [f, there] of [['a b.css', true], ['c.css', true], ['글꼴.woff2', true], ['안 씀.png', false]]) assert.equal(existsSync(join(old, '꾸밈', f)), there, f);
+  for (const [f, there] of [['a b.css', true], ['c.css', true], ['글꼴.woff2', true]]) assert.equal(existsSync(join(old, '꾸밈', f)), there, f);
 
   const ver = s => s.match(/data-ver="(\w+)"/)[1];
   writeFiles(make.docs, { '꾸밈/c.css': ':root { --fg: #222222; }\n' });
   commit(make.docs, 'CSS만 고침');
   const next = await make({}, args);
-  assert.notEqual(ver(next.page()), ver(page));  // 부른 CSS만 바뀌어도 주소가 바뀐다
+  assert.notEqual(ver(next.page('beta')), ver(page));  // 부른 CSS만 바뀌어도 주소가 바뀐다
   assert.deepEqual(kept(), [first]);
   assert.ok(read(old, '꾸밈/c.css').includes('글꼴'));  // 보관한 판의 CSS는 그대로다
-  writeFiles(make.docs, { 'README.md': '# 가\n\n바뀐 글\n' });
+  writeFiles(make.docs, { 'README.md': '# 가\n\n바뀐 글\n', 'CITATION.cff': 'version: "2"\n' });
   commit(make.docs, '글도 고침');
   await make({}, args);
   assert.equal(kept().length, 2);
@@ -386,7 +383,7 @@ test('Atom 피드', () => {
 });
 
 test('모든 페이지에서 피드로 이어진다', () => {
-  for (const page of filesIn(site.out).filter(f => f.endsWith('index.html'))) {
+  for (const page of filesIn(site.out).filter(f => f.endsWith('index.html') && !f.startsWith('beta/'))) {
     const links = all(read(site.out, page), /href="([^"]*\/feed\.xml|feed\.xml)"/g);
     assert.equal(links.length, 2, page);
     for (const x of links) assert.equal(resolve(dirname(join(site.out, page)), x), join(site.out, 'feed.xml'), page);
@@ -415,64 +412,6 @@ test('저장소에 있는 파일은 그대로 두고, 특이한 글도 올바른
 });
 
 
-// ---------------------------------------------------------------- 판 보관
-
-test('바뀐 문서의 판만 늘어난다', async () => {
-  const top = tempDir(), docs = join(top, 'docs'), archive = join(top, 'archive');
-  cpSync(site.docs, docs, { recursive: true });
-  cpSync(site.archive, archive, { recursive: true });
-  const was = versions(archive);
-  appendFileSync(join(docs, 'cases/README.md'), '\n## 새 절\n\n[건주](건주%20여진.md) [@lee]\n');
-  commit(docs, '사례만 고침');
-  const r = await build(docs, join(top, 'out'), ['--archive', archive, '--endpoint', 'https://relay.example.com']);
-  assert.equal(r.code, 0, r.stderr);
-  // 건주 여진은 새로 언급됐지만 본문이 그대로이므로 판이 늘지 않는다.
-  assert.deepEqual(versions(archive), { ...was, cases: was.cases + 1 });
-  for (const old of filesIn(join(top, 'out/v')).filter(f => f.endsWith('index.html'))) {
-    assert.doesNotMatch(read(top, 'out/v', old), /class="(backlinks|cited-by)"/);
-  }
-});
-
-test('저자, DOI, 라이선스, 사이트 이름을 고치면 표시가 달라진 문서만 새 판이 생긴다', async () => {
-  const make = maker(), archive = join(make.top, 'archive'), own = '---\nauthors: [임꺽정]\ndoi: 10.1000/own\nlicense: MIT\n---\n\n';
-  const step = async (config, ...args) => {
-    writeFiles(make.docs, { 'configure.yaml': config });
-    commit(make.docs, config);
-    const r = await make({}, ['--archive', archive, '--no-stills', ...args]);
-    assert.equal(r.code, 0, r.stderr);
-    const [version] = JSON.parse(read(archive, 'index.json'))['.'].slice(-1).map(v => v.version);
-    assert.ok(r.page().includes(`인용한 판: ${SITE}v/${version}/`));
-    return { counts: versions(archive), kept: read(archive, version, 'index.html') };
-  };
-  writeFiles(make.docs, { 'README.md': '# 가\n', '나.md': `${own}# 나\n` });
-  const first = await step('title: 이름\nauthors: [김연구, 박연구]\n');
-  assert.deepEqual(first.counts, { '.': 1, 나: 1 });
-
-  const second = await step('title: 이름\nauthors: [이연구, 박연구]\n');
-  assert.deepEqual(second.counts, { '.': 2, 나: 1 });  // 저자를 따로 적은 문서는 그대로다
-  assert.match(first.kept, /class="author">김연구</);
-  assert.match(second.kept, /class="author">이연구</);
-  assert.doesNotMatch(second.kept, /김연구/);
-  assert.ok(filesIn(archive).some(f => f.endsWith('/index.html') && read(archive, f) === first.kept));  // 앞의 판은 고치지 않는다
-
-  let n = 2;
-  for (const config of [
-    'authors: [박연구, 이연구]\n',  // 순서
-    'authors: [박연구, {name: 이연구, affiliation: 대학}]\n',
-    'authors: [박연구, 이연구]\ndoi: 10.1000/a\n',
-    'authors: [박연구, 이연구]\ndoi: 10.1000/a\nlicense: CC-BY-4.0\n',
-  ]) assert.deepEqual((await step(`title: 이름\n${config}`)).counts, { '.': ++n, 나: 1 }, config);
-
-  // 표시가 같으면 다시 만들거나 적는 자리를 옮겨도 늘지 않는다.
-  const same = 'title: 이름\nlicense: CC BY 4.0\n';
-  writeFiles(make.docs, { 'CITATION.cff': 'authors: [{name: 박연구}, {name: 이연구}]\ndoi: 10.1000/a\n' });
-  const moved = await step(same);
-  assert.equal(moved.counts.나, 1);
-  assert.deepEqual((await step(`${same}# 주석\n`)).counts, moved.counts);
-  assert.deepEqual((await step(same.replace('이름', '새 이름'))).counts, { '.': moved.counts['.'] + 1, 나: 2 });
-});
-
-
 // ---------------------------------------------------------------- 빌드를 막아야 하는 잘못
 
 for (const [text, message] of [
@@ -492,23 +431,6 @@ for (const [text, message] of [
     assert.ok(r.stderr.includes(message), r.stderr);
   });
 }
-
-test('이전 판에서는 없앤 블록의 자리만 보인다', async () => {
-  const make = maker(), block = (kind, code) => `\`\`\`${kind}\n${code}\n\`\`\`\n\n`;
-  const r = await make({ 'README.md': '# 가\n\n' + block('python run', 'print(1)') + block('js run', 'display(1)'), 'configure.yaml': 'time_machine: true\n' });
-  assert.equal(r.code, 1);
-  commit(r.docs, '블록');
-  writeFileSync(join(r.docs, 'README.md'), '# 가\n\n' + block('python run', 'print(2)') + block('js run', 'display(1)'));
-  commit(r.docs, '코드 고침');
-  writeFileSync(join(r.docs, 'README.md'), '# 가\n\n```python\nprint("그냥 코드")\n```\n');
-  commit(r.docs, '파일로 옮김');
-  const now = await make({});
-  assert.equal(now.code, 0, now.stderr);
-  const text = filesIn(join(now.out, '_history')).map(f => JSON.parse(read(now.out, '_history', f)).html ?? '').join('\n');
-  assert.equal(count(text, '이 자리에 그림이 있었음'), 4);
-  assert.equal(count(text, '그림 코드가 바뀜'), 1);
-  assert.ok(!text.includes('display(1)') && !text.includes('print(1)') && text.includes('그냥 코드'));
-});
 
 test('주소가 겹치면 아무것도 지우기 전에 멈추고, 겹친 파일을 모두 알린다', async () => {
   const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
@@ -591,7 +513,7 @@ test('기본 폴더에 만든 사이트는 git이 무시한다', async () => {
 test('저장소의 폴더 하나만 사이트로 만든다', async () => {
   const { top, out } = maker(), repo = join(top, 'repo'), docs = join(repo, '글 모음');
   writeFiles(repo, { 'src/셈.py': 'x = 1\n', 'README.md': '# 저장소\n', 'secret.txt': 'x', '.gitignore': 'secret.txt\n', 'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>' });
-  writeFiles(docs, { 'configure.yaml': 'title: 폴더\ntime_machine: true\n', 'a/b.md': '# 나\n\n옛 글 [코드](../../src/셈.py) [밖](../../../밖.md#절)\n',
+  writeFiles(docs, { 'configure.yaml': 'title: 폴더\n', 'a/b.md': '# 나\n\n옛 글 [코드](../../src/셈.py) [밖](../../../밖.md#절)\n',
     'README.md': '# 가\n\n[나](a/b.md) [코드](../src/셈.py#L1) [폴더](../src) [저장소](../README.md) [위](..) ![로고](../logo.svg)\n' });
   commit(repo, '첫 판');
   writeFileSync(join(docs, 'a/b.md'), '# 나\n\n새 글\n');
@@ -603,9 +525,13 @@ test('저장소의 폴더 하나만 사이트로 만든다', async () => {
   assert.doesNotMatch(page, /data-preview="(text|image)"/);  // 밖의 파일은 미리 볼 수 없다
   for (const url of [`${github}/blob/main/${dir}/a/b.md`, `${github}/commits/main/${dir}/a/b.md`, 'data-doc="글 모음/a/b.md"', '최종 수정 <time']) assert.ok(inner.includes(url), url);
   assert.ok(!existsSync(join(out, 'src')));
-  const old = filesIn(join(out, 'a/b/_history')).map(f => read(out, 'a/b/_history', f)).join('');
-  assert.match(old, new RegExp(`${github}/blob/[0-9a-f]{40}/src/${code}`));
-  assert.match(old, /<a href=\\?"#\\?"[^>]*>밖/);  // 저장소 밖은 갈 곳이 없다
+  // 발행한 판은 폴더 안의 원고를 그때의 커밋에서 다시 만든다
+  writeFiles(docs, { 'CITATION.cff': 'version: "1"\n' });
+  commit(repo, '판');
+  r = await build(docs, out, ['--archive', join(top, 'archive')]);
+  assert.equal(r.code, 0, r.stderr);
+  const sha = git(repo, 'rev-parse', 'HEAD').toString().trim();
+  assert.ok(read(out, 'a/b/index.html').includes(`${github}/commits/${sha}/${dir}/a/b.md`));
   // 저장소에 없거나 git이 무시하는 파일, 저장소 밖은 막는다
   writeFiles(docs, { 'README.md': '# 가\n\n[가](../없음.py) [나](../secret.txt) [다](../../docs)\n' });
   r = await build(docs, out);

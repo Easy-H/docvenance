@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { browserTest } from './browser.js';
 import { compareTables } from '../site/datadiff.js';
-import { commit, git, maker, read, serve, writeFiles } from './helpers.js';
+import { commit, maker, read, serve, writeFiles } from './helpers.js';
 
 const table = text => { const [names, ...rows] = text.trim().split('\n').map(l => l.split(',')); return { names, rows }; };
 const diff = (a, b) => compareTables(table(a), table(b));
@@ -61,42 +61,35 @@ test('기본 키를 적으면 그 열로 짝짓는다', () => {
 });
 
 const linkOf = page => page.match(/data-changes="([^"]*)"/)?.[1];
-const DOC = { 'README.md': '# 가\n\n[표](a.csv)\n\n[그래프](a.vl.json)\n', 'a.vl.json': '{"data": {"url": "a.csv"}, "mark": "bar"}', 'configure.yaml': 'time_machine: true\n' };
-/** a.csv를 차례로 고쳐 커밋한 사이트 */
-async function site(values, more = {}, make = maker()) {
-  writeFiles(make.docs, { ...DOC, ...more });
-  values.forEach((csv, i) => { writeFiles(make.docs, { 'a.csv': csv }); commit(make.docs, `fix: 고침 ${i + 1}`, `2026-01-${String(i + 1).padStart(2, '0')}T12:00:00+09:00`); });
-  const build = files => make(files ?? {}, ['--no-stills']);
-  return { make, build, r: await build() };
+const DOC = { 'README.md': '# 가\n\n[표](a.csv)\n\n[그래프](a.vl.json)\n', 'a.vl.json': '{"data": {"url": "a.csv"}, "mark": "bar"}' };
+/** a.csv를 차례로 고치며 판 1, 2, …를 발행한 사이트 */
+async function site(values, more = {}) {
+  const make = maker(), archive = join(make.top, 'archive');
+  let r;
+  for (const [i, csv] of values.entries()) {
+    writeFiles(make.docs, { ...DOC, ...more, 'a.csv': csv, 'CITATION.cff': `version: "${i + 1}"\n` });
+    commit(make.docs, `고침 ${i + 1}`, `2026-01-${String(i + 1).padStart(2, '0')}T12:00:00+09:00`);
+    r = await make({}, ['--no-stills', '--archive', archive]);
+    assert.equal(r.code, 0, r.said);
+  }
+  return { make, archive, r };
 }
 
-test('커밋마다 바뀐 값을 적는다', async () => {
-  const { r } = await site(['팀,승\n삼성,1\n', '팀,승\n삼성,2\n', '팀,승\n삼성,2\nLG,5\n']);
-  assert.equal(r.code, 0, r.stderr);
+test('앞 판과 달라진 값을 발행할 때 적는다', async () => {
+  const { archive, r } = await site(['팀,승\n삼성,1\n', '팀,승\n삼성,2\n']);
   const at = linkOf(r.page()), data = JSON.parse(read(r.out, at.split('?')[0]));
   assert.equal(r.page().split(`data-changes="${at}"`).length, 3);  // 표와 그래프가 같은 파일을 쓴다
-  assert.deepEqual([data.file, data.more, data.versions.map(v => [v.title, v.date.slice(0, 10), v.counts.changed, v.counts.added])], ['a.csv', false, [['고침 3', '2026-01-03', 0, 1], ['고침 2', '2026-01-02', 1, 0]]]);
+  assert.deepEqual([data.file, data.more, data.versions.map(v => [v.title, v.date.slice(0, 10), v.counts.changed])], ['a.csv', false, [['1 → 2', '2026-01-02', 1]]]);
+  assert.ok(existsSync(join(r.out, 'v/2', linkOf(read(archive, '2/index.html')).split('?')[0])));
+  assert.equal(linkOf(read(archive, '1/index.html')), undefined);
 });
 
-test('옛 내용을 보이지 않기로 했으면 만들지 않는다', async () => {
-  const values = ['팀,승\n삼성,1\n', '팀,승\n삼성,비밀\n', '팀,승\n삼성,3\n'];
-  const all = r => existsSync(join(r.out, '_data')) ? read(r.out, linkOf(r.page()).split('?')[0]) : null;
-  assert.equal(all((await site(values, { 'configure.yaml': '' })).r), null);  // 타임머신은 켜야 켜진다
-  assert.equal(all((await site(values, { 'configure.yaml': 'time_machine: {enabled: true, hide: [README.md]}\n' })).r), null);
-  const { make, build, r } = await site(values);
-  assert.ok(all(r).includes('비밀'));
-  const sha = git(make.docs, 'log', '-1', '--format=%H', '--skip=1').toString().trim();
-  const hidden = await build({ 'configure.yaml': `time_machine: {enabled: true, hide_commits: ["${sha.slice(0, 8)}"]}\n` });
-  assert.equal(hidden.code, 0, hidden.stderr);  // 데이터만 바뀐 커밋도 적을 수 있다
-  assert.ok(!all(hidden).includes('비밀'));
-  assert.deepEqual(JSON.parse(all(hidden)).versions.map(v => v.changed[0].slice(2)), [['1', '3']]);
-});
-
-test('첫 판뿐이거나 표가 아니면 만들지 않고, 많으면 줄인다', async () => {
+test('첫 판이거나 데이터가 그대로면 만들지 않고, 바뀐 값이 많으면 줄인다', async () => {
   assert.equal(linkOf((await site(['a\n1\n'])).r.page()), undefined);
+  assert.equal(linkOf((await site(['a\n1\n', 'a\n1\n'])).r.page()), undefined);
   const rows = n => 'a,b\n' + Array.from({ length: 150 }, (_, i) => `${i},${n}\n`).join('');
-  const { r } = await site(Array.from({ length: 13 }, (_, n) => rows(n))), data = JSON.parse(read(r.out, linkOf(r.page()).split('?')[0]));
-  assert.deepEqual([data.versions.length, data.more, data.versions[0].counts.changed, data.versions[0].changed.length], [10, true, 150, 100]);
+  const { r } = await site([rows(0), rows(1)]), data = JSON.parse(read(r.out, linkOf(r.page()).split('?')[0]));
+  assert.deepEqual([data.versions[0].counts.changed, data.versions[0].changed.length], [150, 100]);
 });
 
 browserTest('무엇을 기준으로 견주었는지 적는다', async open => {
@@ -117,7 +110,7 @@ browserTest('데이터 수정일을 누르면 바뀐 값이 뜬다', async open 
   const more = page.locator('[id="표"] .fig-more');
   await more.click();
   await date.click();
-  await expect(dialog.locator('h3')).toHaveText('2026-01-02 고침 2');
+  await expect(dialog.locator('h3')).toHaveText('2026-01-02 1 → 2');
   await expect(dialog.locator('section > p').first()).toHaveText('값 1개 바뀜(1행) · 1행 더함 · 1행 뺌');
   await expect(dialog.locator('del')).toHaveText('1');
   await expect(dialog.locator('ins')).toHaveText('2');
@@ -135,5 +128,5 @@ browserTest('데이터 수정일을 누르면 바뀐 값이 뜬다', async open 
   await page.route('https://github.com/**', route => route.fulfill({ body: 'GitHub' }));
   await more.click();
   await date.click();
-  await page.waitForURL('https://github.com/owner/repo/commits/main/a.csv');
+  await page.waitForURL(/^https:\/\/github\.com\/owner\/repo\/commits\/[0-9a-f]{40}\/a\.csv$/);
 });

@@ -1,14 +1,5 @@
-// 표와 그래프의 데이터가 커밋마다 어떻게 바뀌었는지 견준다. 결과는 _data/<파일>.json에 두고, 독자가 데이터 수정일을 누르면 내려받는다.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join as path } from 'node:path';
-import { table } from './csvtable.js';
-import * as datadict from './datadict.js';
-import { sha256 } from './text.js';
-import * as timemachine from './timemachine.js';
-
-const VERSIONS = 10;  // 최근에 바뀐 것을 이만큼 보인다
+// 두 표의 차이를 구한다. 정식 판끼리의 비교(editions.js)에 쓴다.
 const SHOWN = 100;    // 한 번에 바뀐 값, 더한 행, 뺀 행을 저마다 이만큼 담는다
-const BIG = 2_000_000;  // 이보다 큰 파일은 견주지 않는다
 
 /** 표기만 다른 수(1과 1.0)는 같은 값이다. */
 const same = (a, b) => a === b || a !== '' && b !== '' && /^[+-]?[\d.]/.test(a) && Number(a) === Number(b);
@@ -99,40 +90,4 @@ export function compareTables(a, b, [oldKey, newKey] = [[], []]) {
   }
   return { ...out, declared, note: notes.join(' · '), counts: { changed: changed.length, rows, added: added.length, removed: removed.length },
     changed: changed.slice(0, SHOWN), added: added.slice(0, SHOWN), removed: removed.slice(0, SHOWN) };
-}
-
-/** 데이터 파일의 바뀐 기록을 만들어 두고 그 주소를 돌려주는 함수를 만든다. 보일 것이 없으면 빈 글을 돌려준다.
- *  hidden은 time_machine.hide_commits, seen에는 본 커밋을 모은다. */
-export function recorder(docs, out, hidden, seen) {
-  const made = new Map();
-  const make = file => {
-    if (!/\.(csv|tsv|json)$/i.test(file) || /\.v[lg]\.json$/i.test(file)) return '';
-    const all = timemachine.revisions(docs, file);
-    for (const v of all) seen.add(v.sha);
-    const list = [];  // 최신부터. 견줄 앞의 것까지 하나 더 모은다
-    for (const v of all.filter((v, i) => !i || !hidden.some(h => v.sha.startsWith(h)))) {
-      const data = timemachine.show(docs, v.sha, v.path);
-      if (!data || data.length > BIG) break;
-      if (list.at(-1)?.data.equals(data)) list.pop();
-      if (list.length > VERSIONS) break;
-      list.push({ ...v, data });
-    }
-    const tables = list.map(v => table(v.data, v.path)), versions = [];
-    const keys = list.map(v => datadict.primaryKeyOf(datadict.find(v.path, p => timemachine.show(docs, v.sha, p))));
-    for (let i = 0; i + 1 < list.length && i < VERSIONS; i++) {
-      if (!tables[i] || !tables[i + 1]) break;
-      const { sha, date, title } = list[i];
-      versions.push({ sha, date, title, ...compareTables(tables[i + 1], tables[i], [keys[i + 1], keys[i]]) });
-    }
-    if (!versions.length) return '';
-    const text = JSON.stringify({ file: file.split('/').at(-1), more: list.length > VERSIONS, versions });
-    const name = `_data/${sha256(file).slice(0, 12)}.json`;
-    mkdirSync(path(out, '_data'), { recursive: true });
-    writeFileSync(path(out, name), text);
-    return `${name}?h=${sha256(text).slice(0, 8)}`;
-  };
-  return file => {
-    if (!made.has(file)) made.set(file, make(file));
-    return made.get(file);
-  };
 }

@@ -173,45 +173,22 @@ a:hover { text-decoration: underline; }
 .xref { white-space: nowrap; }
 .xref-title { white-space: normal; }
 /* 타임머신: 이전 판 보기 */
-.no-js [data-tm], .no-js [data-cite], .no-js [data-print] { display: none; }
+.no-js [data-compare], .no-js [data-beta-link], .no-js [data-cite], .no-js [data-print] { display: none; }
 .tm-bar { position: sticky; top: var(--topbar-height); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin: 0 0 1.5rem; padding: .55rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .85rem; line-height: 1.5; }
-.tm-bar label, .tm label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
+.tm-bar label { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
 .tm-bar button { margin-left: auto; padding: .2rem .7rem; border: 1px solid var(--accent); border-radius: .375rem; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .tm-nav { display: flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
 .tm-nav[hidden] { display: none; }
 .tm-bar .tm-nav button { margin-left: 0; }
 .tm-nav span { margin-right: .25rem; }
 /* 목록이 열려 있으면 「변경 내용 표시」는 목록에만 둔다 */
-.tm-open .tm-bar label { display: none; }
 .markdown .tm-now { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: .15rem; }
-.tm { position: fixed; top: var(--topbar-height); right: 0; bottom: 0; z-index: 25; display: flex; flex-direction: column; width: 20rem; border-left: 1px solid var(--line); background: var(--bg); box-shadow: -.5rem 0 1.5rem rgb(0 0 0 / .12); font-size: .875rem; line-height: 1.5; }
-.tm[hidden] { display: none; }
 /* 목록이 본문을 가리지 않게 자리를 비운다 */
-.tm-open .fab { display: none; }
-@media (min-width: 861px) { .tm-open .layout { margin-right: 20rem; } }
-@media (min-width: 861px) and (max-width: 1520px) { .tm-open .layout { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); } .tm-open .toc { display: none; } }
-.tm-head { display: flex; align-items: center; justify-content: space-between; padding: .75rem 1rem .25rem; }
-.tm > label { padding: 0 1rem .75rem; border-bottom: 1px solid var(--line); }
-.tm-list { flex: 1; overflow: auto; padding: .5rem; overscroll-behavior: contain; }
-.tm-list h3 { margin: .75rem .5rem .25rem; color: var(--fg-soft); font-size: .8rem; font-weight: 600; }
-.tm-list ul { margin: 0; padding: 0; list-style: none; }
-.tm-list button { display: block; width: 100%; padding: .45rem .6rem; border: 0; border-radius: .375rem; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.tm-list button:hover { background: var(--bg-soft); }
-.tm-list button[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.tm-list button:focus-visible, .tm-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.tm-list time { margin-right: .4rem; color: var(--fg-soft); font-variant-numeric: tabular-nums; font-weight: 400; }
-.tm-list .minor { opacity: .65; }
-.tm-tag { display: inline-block; margin-left: .3rem; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--fg-soft); font-size: .75rem; font-weight: 400; }
-.tm-more { padding: .5rem .6rem; }
 .markdown ins { background: color-mix(in srgb, #1a9d4b 22%, transparent); text-decoration: none; }
 .markdown del { color: var(--fg-soft); background: color-mix(in srgb, #d1383d 12%, transparent); text-decoration: line-through; }
 /* 문단이나 목록을 통째로 감싼 것은 블록으로 두어야 바탕색이 보인다 */
 .markdown :is(ins, del):has(> :is(p, ul, ol, table, section, figure, div, pre, hr, blockquote)) { display: block; border-radius: .25rem; }
 .markdown del:has(> :is(figure, div, pre, hr)) { opacity: .6; }
-.tm-gone { color: var(--fg-soft); font-size: .85rem; }
-div.tm-gone { padding: 1.5rem 1rem; border: 1px dashed var(--line); border-radius: .5rem; text-align: center; }
-span.tm-gone { display: inline-block; padding: .25rem .75rem; border: 1px dashed var(--line); border-radius: .375rem; }
-.tm-fig { margin: 1rem 0; }
 .markdown pre.mermaid { padding: 0; background: none; text-align: center; }
 /* 펼친 CSV 표와 내려받기 */
 .csv-table { margin: 1.25rem 0; }
@@ -286,6 +263,7 @@ tr:hover > td > .row-cite, .row-cite:focus-visible { opacity: 1; }
 .data-used ul ul { padding-left: 1rem; list-style: none; }
 :is(.backlinks, .data-used) span { color: var(--fg-soft); }
 .preview .references li, .preview { text-indent: 0; }
+.beta-note { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid #9a6700; border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
 .old-version { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
 .markdown .correction p { margin: .15rem 0; }
 .markdown .correction { margin: 0 0 1rem; border-left-color: #9a6700; }
@@ -428,7 +406,6 @@ th[aria-sort="descending"] .sort-button::after { content: "▼"; opacity: 1; col
 }
 @media (max-width: 860px) {
   .tm { top: auto; left: 0; width: auto; height: min(45vh, 24rem); border-left: 0; border-top: 1px solid var(--line); border-radius: .75rem .75rem 0 0; box-shadow: 0 -.5rem 1.5rem rgb(0 0 0 / .15); }
-  body.tm-open { padding-bottom: min(45vh, 24rem); }
   .layout { display: block; }
   .nav-toggle, .search-toggle, .search-close { display: inline-flex; }
   .sidebar { position: fixed; inset: var(--topbar-height) auto 0 0; width: min(20rem, 85vw); z-index: 15; max-height: none; background: var(--bg); border-right: 1px solid var(--line); box-shadow: 8px 0 24px rgba(0,0,0,.15); transform: translateX(-105%); visibility: hidden; transition: transform var(--mid) var(--ease), visibility 0s linear var(--mid); }
@@ -541,7 +518,7 @@ html { scroll-behavior: smooth; }
   html { font-size: 14px; scroll-behavior: auto; }
   body { font-size: 10.5pt; line-height: 1.6; }
   .markdown .tm-now { outline: 0; }
-  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .data-used, .cited-by, .fig-menu, .row-cite, .row-missing, .feed-link, .tm, .tm-bar button, .tm-bar label, .tm-nav, .file-tools input, .file-tools > a, .file-tools button, .file-tools > span:not(.csv-more, .data-date), .rs-media audio, .rs-media video, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after { display: none !important; }
+  .topbar, .sidebar, .toc, .fab, .fb, .pick, .preview, .backlinks, .data-used, .cited-by, .fig-menu, .row-cite, .row-missing, .feed-link, .tm-bar button, .tm-nav, .file-tools input, .file-tools > a, .file-tools button, .file-tools > span:not(.csv-more, .data-date), .rs-media audio, .rs-media video, .page-meta a, .page-meta button, .markdown .anchor, .footnote-backref, .sort-button::after { display: none !important; }
   .layout, .content { display: block; max-width: none; min-height: 0; margin: 0; padding: 0; }
   .markdown { max-width: none; animation: none; }
   .markdown :target { animation: none; }

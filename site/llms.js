@@ -73,20 +73,25 @@ function references(d, source) {
     .map(k => `- [@${k}] ${referenceText(bib.full(d.env.bib.get(k), d.env.suffix.get(k)))}`).join('\n')}\n`;
 }
 
+/** llms.txt와 index.md에 적는 판의 상태. */
+export const status = ({ kind, version }) => kind === 'stable' ? `정식 판본 ${version}. 인용 전에 정정·철회 이력을 확인해 주세요.`
+  : kind === 'beta' ? '베타 · 연구 중인 문서입니다. 내용과 데이터가 바뀔 수 있습니다.' : '베타 · 아직 정식 판본이 없습니다.';
+
 const TYPES = { correction: '정정한 문서입니다', retraction: '철회된 문서입니다' };
 
 /** <페이지>/index.md의 글. d는 build.js가 읽은 문서, info는 {url, version: 인용한 판의 주소, said: 정정과 철회, title(문서)}이다. */
-export function page(site, d, { url, version, said, title }) {
+export function page(site, d, { url, version, said, title, status: state = '', marker = false }) {
   const to = rewriter(site, d.md, d.page), authors = d.authors.join(', ');
   const notes = [...said].sort((a, b) => (b.type === 'retraction') - (a.type === 'retraction')).map(c =>
     `**${TYPES[c.type]}** (${c.date}). 사유: ${link(title(c.notice), address(relative(markdownPath(site.page(c.notice)), d.page)))}`
     + (c.replacement ? ` · 대신 볼 문서: ${link(title(c.replacement), address(relative(markdownPath(site.page(c.replacement)), d.page)))}` : ''));
   const { doi, license } = d.info;
+  if (state) notes.unshift(state);
   notes.push(`웹 페이지: ${url}`, ...(version ? [`인용한 판: ${version}`] : []));
   const about = [...(authors ? [`저자: ${authors}`] : []), ...(d.commit ? [`최종 수정: ${d.commit.date}`] : []),
     ...(doi ? [`DOI: https://doi.org/${doi}`] : []), ...(license ? [`라이선스: ${license[0]}`] : [])];
   if (about.length) notes.push(about.join(' · '));
-  const head = notes.map(n => `> ${n}`).join('\n>\n') + '\n';
+  const head = (marker ? '<!--rs-corrections-->' : '') + notes.map(n => `> ${n}`).join('\n>\n') + '\n';
   const body = publicMarkdown(d.source.replace(/\r\n?/g, '\n'), to) + references(d, d.source);
   // 제목으로 시작하는 문서는 제목 아래에 넣는다.
   const cut = body.startsWith('# ') ? body.indexOf('\n') + 1 : 0;
@@ -117,7 +122,7 @@ function dictionaries(site, data, read) {
 }
 
 /** llms.txt의 글. docs는 목차에 보이는 문서를 목차의 순서로 늘어놓은 것이고, corrections는 정정 이력 페이지의 폴더(없으면 null)다. */
-export function index(site, { siteName, summary, docs, about, title, bibliography, corrections, read }) {
+export function index(site, { status: state = '', siteName, summary, docs, about, title, bibliography, corrections, read }) {
   const entry = d => {
     const said = (about.get(d.md) ?? []).map(c => `${c.type === 'retraction' ? '철회' : '정정'}(${c.date}), 사유: ${link(title(c.notice), address(markdownPath(site.page(c.notice))))}`);
     const notes = squeeze([...said, d.summary].filter(Boolean).join(' · '));
@@ -130,7 +135,7 @@ export function index(site, { siteName, summary, docs, about, title, bibliograph
     ...(corrections ? [`- ${link('정정과 철회', `${corrections}/`)}`] : [])];
   const section = (name, rows) => rows.length ? `\n## ${name}\n\n${rows.join('\n')}\n` : '';
   return `# ${squeeze(siteName)}\n\n${summary ? `> ${squeeze(summary)}\n\n` : ''}`
-    + `지금 공개된 문서다. 내용은 바뀔 수 있으므로, 인용할 때는 각 문서 첫머리의 「인용한 판」 주소를 확인한다.${corrections ? ' 정정과 철회 이력도 함께 확인한다.' : ''}\n`
+    + `${state || '지금 공개된 문서다. 내용은 바뀔 수 있으므로, 인용할 때는 각 문서 첫머리의 「인용한 판」 주소를 확인한다.'}${corrections ? ' 정정과 철회 이력도 함께 확인한다.' : ''}\n`
     + section('연구 문서', docs.filter(d => !retracted(d)).map(entry))
     + section('근거 자료', [...data, ...dictionaries(site, data, read)].map(file))
     + section('인용과 검증', cite)

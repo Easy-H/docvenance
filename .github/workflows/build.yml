@@ -2,12 +2,16 @@
 #
 # 연구 저장소의 .github/workflows/site.yml:
 #   on: { push: { branches: [main] }, workflow_dispatch: }
-#   permissions: { contents: read, pages: write, id-token: write }
+#   permissions: { contents: write, pages: write, id-token: write }
+#   concurrency: { group: pages, cancel-in-progress: false, queue: max }
 #   jobs:
 #     site:
-#       uses: Easy-H/research-site-kit/.github/workflows/build.yml@main
+#       uses: Easy-H/research-site-kit/.github/workflows/build.yml@v2
 #       with:
 #         feedback_endpoint: https://….workers.dev   # 없으면 제안하기 버튼이 나오지 않는다
+#
+# CITATION.cff의 version을 새 값으로 올리면 정식 판을 발행하고 site-archive 브랜치에 저장한다(docs/citation/archive.md).
+# 그때 contents: write 권한이 필요하다. 없으면 배포는 하되 새 판은 내지 않는다.
 #
 # PR에서는 with: { deploy: false }로 호출하면 배포 없이 빌드만 확인한다(docs/setup/pull-request.md).
 
@@ -31,9 +35,9 @@ on:
       site_ref:
         description: 빌더의 브랜치나 태그
         type: string
-        default: main
-      archive_versions:
-        description: 인용한 시점의 페이지를 site-archive 브랜치와 사이트의 v/에 보관한다. 호출하는 워크플로에 contents write 권한이 필요하다
+        default: v2
+      notices_only:
+        description: true면 /beta/를 마지막으로 성공한 커밋으로 두고 지금의 정정과 철회만 반영한다. 최신 원고에 잘못이 있어 공지를 낼 수 없을 때 쓴다
         type: boolean
         default: false
       deploy:
@@ -42,7 +46,21 @@ on:
         default: true
 
 jobs:
+  # 호출한 워크플로가 저장 권한을 주었는지 본다. 권한이 없으면 저장할 수 없는 판을 발행하지 않는다.
+  permission:
+    if: inputs.deploy
+    runs-on: ubuntu-latest
+    outputs:
+      can_write: ${{ steps.probe.outputs.can_write }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: probe
+        run: |
+          if git push --dry-run -q origin HEAD:refs/heads/site-archive-probe; then echo can_write=true; else echo can_write=false; fi >> "$GITHUB_OUTPUT"
+
   build:
+    needs: permission
+    if: ${{ !cancelled() && needs.permission.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read  # 문서의 HTML을 여는 작업에는 저장소 쓰기 권한을 주지 않는다
@@ -71,8 +89,10 @@ jobs:
             fc-list | grep -q 'Noto Sans CJK' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; }
             command -v google-chrome > /dev/null || (cd builder && npx playwright-core install --with-deps chromium)
           fi
-      - name: 지난 판 가져오기
-        if: inputs.deploy && inputs.archive_versions
+      # 발행한 판의 기록을 읽지 못하면 배포하지 않는다. 빈 기록으로 배포하면 지난 판의 주소가 사라진다.
+      - name: 발행한 판 가져오기
+        if: inputs.deploy
+        shell: bash  # 파이프 앞의 실패도 잡는다
         run: |
           mkdir archive
           if git -C docs rev-parse -q --verify refs/remotes/origin/site-archive > /dev/null; then
@@ -84,13 +104,15 @@ jobs:
           --repo "${{ github.repository }}"
           --endpoint "${{ inputs.feedback_endpoint }}"
           --out _site
-          ${{ inputs.deploy && inputs.archive_versions && '--archive archive' || '' }}
+          ${{ inputs.deploy && '--archive archive' || '' }}
+          ${{ inputs.deploy && needs.permission.outputs.can_write != 'true' && '--no-publish' || '' }}
+          ${{ inputs.deploy && inputs.notices_only && '--notices-only' || '' }}
           ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
-      - name: 지난 판 묶기
-        if: inputs.deploy && inputs.archive_versions
+      - name: 발행한 판 묶기
+        if: inputs.deploy && needs.permission.outputs.can_write == 'true'
         run: tar -cf site-archive.tar -C archive .
       - uses: actions/upload-artifact@v7
-        if: inputs.deploy && inputs.archive_versions
+        if: inputs.deploy && needs.permission.outputs.can_write == 'true'
         with:
           name: site-archive
           path: site-archive.tar
@@ -110,8 +132,8 @@ jobs:
 
   # 인용한 주소가 사라지지 않게, 배포하기 전에 판을 브랜치에 저장한다. 문서의 HTML은 이 작업에서 열지 않는다.
   archive:
-    if: inputs.deploy && inputs.archive_versions
-    needs: build
+    needs: [permission, build]
+    if: ${{ inputs.deploy && !cancelled() && needs.build.result == 'success' && needs.permission.outputs.can_write == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -131,10 +153,20 @@ jobs:
           fi
           tar -xf ../site-archive.tar
           git add -A
-          if git diff --cached --quiet; then echo "새 판이 없습니다"; exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -q -m "판 보관: ${GITHUB_SHA::10}"
-          git push -q origin site-archive
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "판 보관: ${GITHUB_SHA::10}"
+            git push -q origin site-archive
+          fi
+          # 기본 주소는 마지막 판의 커밋을 다시 만든 것이다. 기록이 다시 쓰여도 그 커밋이 남게 태그를 붙인다.
+          [ -f editions.json ] || exit 0
+          jq -r '.editions[] | "\(.dir) \(.commit)"' editions.json | while read -r dir commit; do
+            tag="edition/$dir"
+            git check-ref-format "refs/tags/$tag" || { echo "::warning::$tag 태그는 만들 수 없는 이름입니다"; continue; }
+            git rev-parse -q --verify "refs/tags/$tag" > /dev/null && continue
+            git tag "$tag" "$commit"
+            git push -q origin "refs/tags/$tag"
+          done
 
   deploy:
     needs: [build, archive]

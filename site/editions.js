@@ -1,0 +1,462 @@
+// 판본: CITATION.cff의 최상위 version으로 정식 판을 발행하고, 그 뒤의 수정은 /beta/에 둔다.
+//
+// - 발행한 적이 없고 version도 없으면, 기본 주소에 작업본을 「베타」로 보인다. /beta/는 기본 주소로 안내만 한다.
+// - 처음 쓰는 version이면 그 커밋의 사이트를 한 벌 만들어 <보관 폴더>/<판>/에 고정한다(<사이트>/v/<판>/).
+// - 기본 주소는 마지막 판의 커밋을 지금 빌더로 다시 만든 것이고, /beta/는 지금 커밋이다.
+// - 판끼리의 비교는 발행할 때 한 번만 만든다. 정정과 철회의 안내는 배포할 때마다 지금의 것을 덧붙인다.
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join as path, resolve } from 'node:path';
+import YAML from 'yaml';
+import { copyArchive, filesIn, resolveUrl, share } from './archive.js';
+import { build, RETRACTED } from './build.js';
+import * as corrections from './corrections.js';
+import { table } from './csvtable.js';
+import { compareTables } from './datadiff.js';
+import { Diff, MAJOR } from './diff.js';
+import * as datadict from './datadict.js';
+import { git } from './gitlog.js';
+import * as size from './size.js';
+import { esc, join, loose, Problem, quote, relative, sha256, suffix, unesc } from './text.js';
+
+const RECORD = 'editions.json';   // 발행 성공 기록: {editions: [{version, dir, commit, date, changes}], scanned, beta}
+const DETAIL = '_edition.json';   // 판마다 다음 비교에 쓰는 본문과 자료
+const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
+const CODE = ['assets/site.js', 'assets/style.css'], MAP = ['assets/map.js', 'assets/land.json'];  // site.js는 map.js를 제 옆에서 찾는다
+const ATTR = /\b(href|src)="([^"]*)"/g;
+const MD_LINK = /(\]\()(<[^<>\n]*>|[^()\s]+)/g;
+
+const read = file => readFileSync(file, 'utf8');
+const write = (file, text) => {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+};
+const json = (file, none) => existsSync(file) ? JSON.parse(read(file)) : none;
+const under = page => page === '.' ? '' : page + '/';
+const up = file => '../'.repeat(file.split('/').length - 1) || './';
+const link = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
+
+/** 저장소 안의 그 커밋에 적힌 version. 문서 폴더의 CITATION.cff를 먼저 읽고 없으면 저장소 맨 위의 것을 읽는다.
+ *  {version: 앞뒤 공백을 뺀 글 또는 null, file: 읽은 파일, why: 값이 없는 까닭} */
+export function versionAt(docs, sha) {
+  const prefix = git(docs, 'rev-parse', '--show-prefix')?.toString().trim() ?? '';
+  for (const [file, spec] of [['CITATION.cff', `${sha}:${prefix}CITATION.cff`], ['저장소 맨 위의 CITATION.cff', `${sha}:CITATION.cff`]]) {
+    const data = git(docs, 'show', spec);
+    if (!data) continue;
+    let cff;
+    try {
+      cff = YAML.parse(loose(data), { schema: 'failsafe', logLevel: 'error' });  // 1.10을 1.1로 읽지 않는다
+    } catch (e) {
+      return { version: null, file, why: `읽지 못했습니다: ${e.message.split('\n')[0]}` };
+    }
+    const version = typeof cff?.version === 'string' ? cff.version.trim() : '';
+    return version ? { version, file } : { version: null, file, why: 'version이 없습니다' };
+  }
+  return { version: null, file: null, why: 'CITATION.cff가 없습니다' };
+}
+
+/** 판의 폴더 이름. 주소에 쓸 수 없거나 겹치면 판 번호의 해시를 쓴다. 커밋 해시 꼴은 전에 보관한 페이지와 겹치므로 피한다. */
+function dirName(version, folder) {
+  const plain = /^[0-9A-Za-z][0-9A-Za-z._-]{0,60}$/.test(version) && !/^[0-9a-f]{7,}(-\d+)?$/.test(version) && !existsSync(path(folder, version));
+  return plain ? version : `v-${sha256(version).slice(0, 10)}`;
+}
+
+/** 그 커밋의 작업 폴더를 만들어 run(문서 폴더)을 부른다. */
+async function atCommit(docs, sha, run) {
+  const prefix = git(docs, 'rev-parse', '--show-prefix')?.toString().trim() ?? '';
+  const temp = mkdtempSync(path(tmpdir(), 'rs-edition-')), tree = path(temp, 'tree');
+  if (!git(docs, 'worktree', 'add', '--detach', '--quiet', tree, sha)) {
+    rmSync(temp, { recursive: true, force: true });
+    throw new Problem(`발행한 커밋 ${sha.slice(0, 10)}을 저장소에서 찾을 수 없습니다. edition/ 태그로 되살린 뒤 다시 배포하세요`);
+  }
+  try {
+    return await run(path(tree, prefix));
+  } finally {
+    git(docs, 'worktree', 'remove', '--force', tree);
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+// ---------------------------------------------------------------- 비교
+
+/** 앞 판과 견주어 tree에 <페이지>/_diff.json과 _data/<파일>.json을 만든다. 달라진 문서의 목록을 돌려준다. */
+function compare(folder, tree, before, after) {
+  const old = new Map(Object.entries(before.detail.pages).map(([page, d]) => [d.md, { ...d, page }]));
+  const data = new Map(), changes = [], from = before.version, to = after.version;
+  for (const [file, now] of Object.entries(after.detail.data)) {
+    const was = before.detail.data[file];
+    if (was?.hash === now.hash) continue;
+    let compared = null;
+    if (was && /\.(csv|tsv|json)$/i.test(file) && !/\.v[lg]\.json$/i.test(file)) {
+      const a = table(readFileSync(path(folder, was.path)), file), b = table(readFileSync(path(tree, file)), file);
+      if (a && b) compared = compareTables(a, b, [was.key, now.key]);
+    }
+    data.set(file, { how: was ? 'changed' : 'added', compared });
+    if (compared) write(path(tree, `_data/${sha256(file).slice(0, 12)}.json`), JSON.stringify({ file: file.split('/').at(-1), more: false, versions: [{ sha: after.commit, date: after.date, title: `${from} → ${to}`, ...compared }] }));
+  }
+  const rows = [];
+  for (const [page, now] of Object.entries(after.detail.pages)) {
+    const was = old.get(now.md);
+    old.delete(now.md);
+    if (!was) {
+      rows.push({ how: 'added', page, title: now.title });
+      continue;
+    }
+    const diff = new Diff(was.body, now.body);
+    if (diff.same) continue;
+    const major = diff.ratio > MAJOR;
+    write(path(tree, page, '_diff.json'), JSON.stringify({ from, to, major, ...(!major && { html: diff.html }) }));
+    rows.push({ how: 'changed', page, title: now.title, was: was.page, diff: true });
+  }
+  for (const d of old.values()) rows.push({ how: 'removed', title: d.title, was: d.page });
+  for (const [file, { how }] of data) {
+    const pages = Object.entries(after.detail.pages).filter(([, d]) => d.data.includes(file)).map(([page, d]) => ({ page, title: d.title }));
+    if (pages.length) changes.push({ file, how, pages });
+  }
+  return { from, rows, data: changes };
+}
+
+/** 판의 비교를 tree의 화면에 잇는다. 「앞 판과 비교」 버튼과, 표와 그래프의 「바뀐 값」 주소를 넣는다. */
+function linkCompare(tree, fromDir, libs) {
+  for (const file of filesIn(tree).filter(f => f.endsWith('index.html'))) {
+    const at = path(tree, file), text = read(at), page = file === 'index.html' ? '' : file.slice(0, -'index.html'.length);
+    const button = fromDir && existsSync(path(tree, page, '_diff.json'))
+      ? `<button type="button" data-compare data-from="rs-top:v/${esc(fromDir)}/${esc(quote(page, '/'))}" data-libs="${esc(JSON.stringify(libs))}">앞 판과 비교</button>` : '';
+    const next = text.replace('<!--rs-compare-->', button)
+      .replace(/ data-changes="([^"]*)"/g, (_, list) => {
+        const found = list.split(' ').map(x => `_data/${x.slice('rs-data:'.length)}.json`).filter(f => existsSync(path(tree, f)));
+        return found.length ? ` data-changes="${found.join(' ')}"` : '';
+      });
+    if (next !== text) writeFileSync(at, next);
+  }
+}
+
+// ---------------------------------------------------------------- 고정
+
+/** 만든 사이트 tree를 <보관 폴더>/<판>/에 고정한다. 큰 파일과 화면 코드는 함께 쓰는 자리로 옮기고, 그 주소로 고쳐 적는다. */
+function freeze(folder, tree, edition, fixed, latest) {
+  const moved = new Map(), all = filesIn(tree);
+  const code = [...CODE, ...all.filter(f => MAP.includes(f))], codeAt = share(folder, tree, code);
+  for (const p of code) moved.set(p, join(codeAt, p.split('/').at(-1)));
+  for (const p of all) {
+    if (SHARED.has(suffix(p)) && !fixed.has(p)) moved.set(p, join(share(folder, tree, [p]), p.split('/').at(-1)));
+  }
+  for (const p of ['feed.xml', 'data-feed.xml']) moved.set(p, p);  // 피드는 기본 주소의 것을 구독한다
+  const to = path(folder, edition.dir), here = join('v', edition.dir);
+  for (const file of all) {
+    if (moved.has(file) || file === 'sitemap.xml') continue;
+    const dir = join(file, '..'), real = join(here, dir);
+    const moveTo = (url, encode) => {
+      const p = resolveUrl(dir, url);
+      return p !== null && moved.has(p) ? encode(quote(relative(moved.get(p), real)) + unesc(url).slice(unesc(url).split(/[?#]/)[0].length)) : null;
+    };
+    const attrs = text => text.replace(ATTR, (whole, attr, value) => {
+      const next = moveTo(value, esc);
+      return next === null ? whole : `${attr}="${next}"`;
+    });
+    let out = null;
+    if (file.endsWith('.html')) {
+      out = attrs(read(path(tree, file)));
+      if (file.endsWith('index.html')) {
+        const page = file.slice(0, -'index.html'.length);
+        out = out.replace('</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(latest + quote(page, '/'))}">\n</head>`)
+          .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${esc(edition.version)} 판(${edition.date})입니다. <a href="rs-top:${esc(quote(page, '/'))}">최신 판 보기</a> · <a href="rs-top:versions/">판본 목록</a></p>\n`);
+      }
+    } else if (file.endsWith('.md') || file === 'llms.txt') {
+      out = read(path(tree, file)).replace(MD_LINK, (whole, open, url) => {
+        const next = moveTo(url, x => x);
+        return next === null ? whole : open + next;
+      });
+    } else if (file.endsWith('_diff.json')) {
+      const diff = JSON.parse(read(path(tree, file)));
+      if (diff.html) diff.html = attrs(diff.html);
+      out = JSON.stringify(diff);
+    }
+    if (out === null) {
+      mkdirSync(dirname(path(to, file)), { recursive: true });
+      cpSync(path(tree, file), path(to, file), { preserveTimestamps: true });
+    } else write(path(to, file), out);
+  }
+  const data = Object.fromEntries(Object.entries(edition.detail.data).map(([file, d]) => [file, { ...d, path: moved.has(file) ? moved.get(file).slice('v/'.length) : `${edition.dir}/${file}` }]));
+  write(path(to, DETAIL), JSON.stringify({ ...edition.detail, data }));
+}
+
+/** 판의 커밋으로 사이트를 만든다. 정식 판의 화면은 발행할 때도, 그 뒤에 다시 만들 때도 같다. */
+async function buildStable(options, record, edition, out, more = {}, log = {}) {
+  const result = {}, commit = edition.commit;
+  // 데이터 피드에는 판 사이의 변화만 넣는다.
+  const site = record.editions;
+  const changes = site.flatMap(e => (e.changes ?? []).map(c => ({ file: c.file, how: c.how, sha: e.commit, date: e.date, title: `${e.version} 판`,
+    url: `rs-site:versions/${e.dir}/changes/`, pages: c.pages.map(p => ({ title: p.title, url: `rs-site:${quote(under(p.page), '/')}` })) })));
+  const good = await atCommit(options.docs, commit, docs => build({ ...options, docs, out, base: null, quiet: true, log: 'none', result, ...log,
+    stage: { kind: 'stable', version: edition.version, dir: edition.dir, date: edition.date, ref: commit, changes, ...more } }));
+  if (existsSync(path(out, 'data-feed.xml'))) writeFileSync(path(out, 'data-feed.xml'), read(path(out, 'data-feed.xml')).replaceAll('rs-site:', quote(result.url, ':/')));
+  return { good, result };
+}
+
+/** sha의 사이트를 새 판으로 발행한다. 빌드에 잘못이 있으면 발행하지 않고 null. */
+async function publishEdition(options, folder, record, sha, version) {
+  const temp = mkdtempSync(path(tmpdir(), 'rs-publish-')), tree = path(temp, 'out');
+  try {
+    const date = git(options.docs, 'log', '-1', '--format=%cs', sha).toString().trim(), before = record.editions.at(-1);
+    const edition = { version, dir: dirName(version, folder), commit: sha, date };
+    const { good, result } = await buildStable(options, record, edition, tree, { notices: false }, { log: 'errors' });
+    if (!good) return null;
+    const pages = Object.fromEntries(result.docs.filter(d => !d.hidden).map(d => [d.page, { md: d.md, title: d.title, data: d.data,
+      body: d.body.replace(/ data-snap="\d+"|<!--\/?rs-snap:\d+-->/g, '') }]));
+    await atCommit(options.docs, sha, async docs => {
+      const found = [...new Set(Object.values(pages).flatMap(d => d.data))];
+      edition.detail = { pages, data: Object.fromEntries(found.map(f => [f, { hash: sha256(readFileSync(path(tree, f))), key: keyOf(f, docs) }])) };
+    });
+    const changes = before ? compare(folder, tree, { ...before, detail: json(path(folder, before.dir, DETAIL)) }, edition) : null;
+    linkCompare(tree, before?.dir, result.libs);
+    freeze(folder, tree, edition, result.fixed, result.url);
+    record.editions.push({ version, dir: edition.dir, commit: sha, date, ...(changes && { from: changes.from, rows: changes.rows, changes: changes.data }) });
+    return record.editions.at(-1);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+/** 데이터 파일의 기본 키. 그때의 datapackage.json에서 읽는다. */
+function keyOf(file, docs) {
+  const found = datadict.find(file, p => existsSync(path(docs, p)) ? readFileSync(path(docs, p)) : null);
+  return datadict.primaryKeyOf(found);
+}
+
+/** 새로 발행할 커밋을 찾아 차례로 발행한다. 마지막으로 처리한 커밋을 돌려준다. */
+async function publishNew(options, folder, record, head, say) {
+  const { docs } = options, used = new Set(record.editions.map(e => e.version));
+  let commits = [head];
+  if (record.scanned && git(docs, 'merge-base', '--is-ancestor', record.scanned, head) !== null) {
+    commits = git(docs, 'rev-list', '--first-parent', '--reverse', `${record.scanned}..${head}`).toString().split('\n').filter(Boolean);
+  }
+  let waiting = null;  // 빌드가 실패해 아직 발행하지 못한 판이 처음 나온 곳의 앞 커밋
+  let last = record.scanned ?? null;
+  for (const sha of commits) {
+    const { version } = versionAt(docs, sha);
+    if (version && !used.has(version)) {
+      const made = await publishEdition(options, folder, record, sha, version);
+      if (made) {
+        used.add(version);
+        say(`${version} 판을 발행했습니다(커밋 ${sha.slice(0, 10)})`);
+        waiting = null;
+      } else {
+        waiting ??= { version, before: last };
+      }
+    }
+    last = sha;
+  }
+  if (waiting && !used.has(waiting.version)) {
+    say(`${waiting.version} 판은 빌드에 잘못이 있어 발행하지 않았습니다. 고쳐서 올리면 발행합니다`, true);
+    return waiting.before;
+  }
+  return head;
+}
+
+// ---------------------------------------------------------------- 조립
+
+/** 정정과 철회 안내의 링크. 영향받은 판은 사이트에 있는 것으로 잇고, 전에 보관한 페이지가 없으면 GitHub의 그 커밋으로 잇는다. */
+function noticeLinks(out, record, current) {
+  const at = (dir, md) => existsSync(path(out, 'v', dir, current.pageOf(md), 'index.html')) ? `rs-top:v/${dir}/${quote(under(current.pageOf(md)), '/')}` : '';
+  return {
+    link: md => link(`rs-top:beta/${quote(under(current.pageOf(md)), '/')}`, current.title(md)),
+    version: (md, c) => at(c.slice(0, 10), md) || `https://github.com/${current.repo}/tree/${c}`,
+    edition: (md, v) => at(record.editions.find(x => x.version === v)?.dir ?? '-', md),
+  };
+}
+
+/** tree의 정식 판(version) 화면에 지금의 정정과 철회를 덧붙인다. 원문은 고치지 않는다. */
+function applyNotices(tree, list, version, current, links) {
+  const shown = list.filter(c => !c.editions.length || c.editions.includes(version));
+  const about = Map.groupBy(shown, c => current.pageOf(c.doc));
+  const detail = json(path(tree, DETAIL), null);
+  // 고정본(v/)과 베타는 저마다의 판으로 따로 다룬다.
+  for (const file of filesIn(tree).filter(f => /(^|\/)index\.(html|md)$/.test(f) && !/^(v|beta)\//.test(f))) {
+    const page = dirname(file), said = about.get(page) ?? [], at = path(tree, file), text = read(at);
+    if (!text.includes('<!--rs-corrections-->')) continue;
+    let next;
+    if (file.endsWith('.html')) {
+      next = text.replace('<!--rs-corrections-->', corrections.banner(said, links));
+      if (said.some(c => c.type === 'retraction')) next = next.replace(/(<dialog class="fb cite" id="cite"[^]*?<\/div>\s*<div>)/, `$1${RETRACTED}`);
+    } else {
+      next = text.replace('<!--rs-corrections-->', said.map(c => `> **${c.type === 'retraction' ? '철회된' : '정정한'} 문서입니다** (${c.date}). 사유: ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}\n>\n`).join(''));
+    }
+    writeFileSync(at, next);
+  }
+  const llms = path(tree, 'llms.txt'), here = shown.filter(c => !detail || detail.pages[current.pageOf(c.doc)]);
+  if (here.length && existsSync(llms)) {
+    writeFileSync(llms, `${read(llms)}\n## 정정과 철회\n\n${here.map(c => `- ${c.type === 'retraction' ? '철회' : '정정'}(${c.date}): [${current.title(c.doc)}](${current.url}_corrections/), 사유: ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}`).join('\n')}\n`);
+  }
+}
+
+/** 판본 목록, 판마다의 달라진 내용, 정정 이력 페이지를 쓴다. shell은 build.js가 준 것이다. */
+function writePages(out, record, shell, current) {
+  const editions = record.editions.toReversed();
+  write(path(out, 'versions/index.html'), shell('versions', '판본', `<h1 id="판본">판본</h1>\n<p>${link('rs-top:beta/', '베타 보기')}(연구 중인 최신 작업본)</p>\n<ul>\n${editions.map(e =>
+    `<li><strong>${link(`rs-top:v/${e.dir}/`, `${e.version} 판`)}</strong> <time datetime="${e.date}">${e.date}</time>${e.from ? ` · ${link(`rs-top:versions/${e.dir}/changes/`, `${e.from} 판과 달라진 내용`)}` : ' · 첫 판'}</li>\n`).join('')}</ul>\n`));
+  for (const [i, e] of record.editions.entries()) {
+    if (!e.from) continue;
+    const before = record.editions[i - 1], here = p => `rs-top:v/${e.dir}/${quote(under(p), '/')}`, then = p => `rs-top:v/${before.dir}/${quote(under(p), '/')}`;
+    const rows = e.rows.map(r => `<li>${{ added: '추가', changed: '수정', removed: '삭제' }[r.how]} · ${link(r.how === 'removed' ? then(r.was) : here(r.page), r.title)}`
+      + (r.how === 'changed' ? ` · ${link(then(r.was), `${e.from} 원문`)}` : '') + '</li>\n').join('');
+    const data = (e.changes ?? []).map(c => `<li>${esc(c.file)} ${c.how === 'added' ? '추가' : '수정'} · 쓴 문서: ${c.pages.map(p => link(here(p.page), p.title)).join(', ')}</li>\n`).join('');
+    write(path(out, `versions/${e.dir}/changes/index.html`), shell(`versions/${e.dir}/changes`, `${e.from} → ${e.version}`,
+      `<h1 id="달라진-내용">${esc(e.from)} → ${esc(e.version)}</h1>\n${rows ? `<h2 id="문서">문서</h2>\n<ul>\n${rows}</ul>\n` : '<p>본문은 달라지지 않았습니다.</p>\n'}`
+      + (data ? `<h2 id="데이터">데이터</h2>\n<ul>\n${data}</ul>\n<p>바뀐 값은 문서의 표와 그래프에서 데이터 수정일을 누르면 보입니다.</p>\n` : '')));
+  }
+  if (current.corrected.length) {
+    const links = noticeLinks(out, record, current);
+    const summaries = new Map(current.docs.map(d => [d.md, d.summary]));
+    const groups = [...Map.groupBy(current.corrected, c => c.doc)].filter(([md]) => !current.docs.find(d => d.md === md)?.hidden)
+      .map(([md, list]) => ({ id: corrections.anchorOf(current.pageOf(md)), title: current.docs.some(d => d.md === md) ? links.link(md) : esc(md), list }));
+    write(path(out, '_corrections/index.html'), shell('_corrections', '정정과 철회', corrections.pageBody(groups, links, md => summaries.get(md))));
+  }
+}
+
+/** 첫 발행 전: /beta/ 주소는 같은 문서의 기본 주소로 안내한다. 복사해 둔 베타 링크가 발행 뒤에도 작업본을 가리키게 한다. */
+function writeStubs(out, pages) {
+  for (const page of pages) {
+    const file = `beta/${under(page)}index.html`, to = esc(up(file) + quote(under(page), '/'));
+    write(path(out, file), `<!DOCTYPE html>\n<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=${to}"><title>베타</title></head>`
+      + `<body><p><a href="${to}">베타 문서 열기</a></p></body></html>\n`);
+  }
+}
+
+/** 비교 파일의 함께 쓰는 파일 주소를 from 폴더에서 본 것에서 to 폴더에서 본 것으로 바꾼다. */
+function relink(file, from, to) {
+  const diff = JSON.parse(read(file));
+  if (!diff.html) return;
+  diff.html = diff.html.replace(ATTR, (whole, attr, value) => {
+    const p = resolveUrl(from, value);
+    return p?.startsWith('v/_objects/') ? `${attr}="${esc(quote(relative(p, to)))}"` : whole;
+  });
+  writeFileSync(file, JSON.stringify(diff));
+}
+
+/** rs-top:으로 적어 둔 주소를 그 파일에서 사이트 맨 위로 가는 상대 주소로 바꾼다. */
+function place(out) {
+  for (const file of filesIn(out)) {
+    if (!/\.(html|json)$/.test(file) || file.startsWith('assets/')) continue;
+    const at = path(out, file), text = read(at);
+    if (text.includes('="rs-top:')) writeFileSync(at, text.replaceAll('="rs-top:', `="${up(file)}`));
+  }
+}
+
+/** 발행 뒤의 기본 색인: 마지막 판의 고정 주소를 안내한다. */
+function rootIndex(out, edition, ownLlms) {
+  const file = path(out, 'llms.txt'), base = `v/${edition.dir}/`;
+  if (ownLlms) {  // 직접 작성한 것을 우선하고, 배포하는 사본에 상태를 적는다
+    if (existsSync(file)) writeFileSync(file, read(file).replace(/^(# .*\n)/, `$1\n정식 판본 ${edition.version}. 인용 전에 정정·철회 이력을 확인해 주세요.\n`));
+    return;
+  }
+  const frozen = path(out, base, 'llms.txt');
+  if (!existsSync(frozen)) return;
+  let text = read(frozen).replace(MD_LINK, (whole, open, url) => /^[a-z][a-z0-9+.-]*:|^#/i.test(url) ? whole : open + join(base, url) + (url.endsWith('/') ? '/' : ''));
+  if (existsSync(path(out, `versions/${edition.dir}/changes/index.html`))) text += `\n## 앞 판과 비교\n\n- [${edition.from} → ${edition.version}](versions/${edition.dir}/changes/)\n`;
+  if (existsSync(path(out, '_corrections/index.html')) && !text.includes('_corrections/')) text += '- [정정과 철회](_corrections/)\n';
+  writeFileSync(file, text);
+}
+
+/** 배포할 사이트를 만든다. folder는 발행한 판과 기록을 두는 폴더다.
+ *  publish가 false면 새 판을 내지 않는다(저장할 권한이 없다). noticesOnly면 베타를 마지막으로 성공한 커밋으로 만들고, 지금의 정정과 철회만 반영한다. */
+export async function deploy({ archive, publish = true, noticesOnly = false, quiet = false, ...options }) {
+  const docs = resolve(options.docs), out = resolve(options.out), folder = resolve(archive);
+  Object.assign(options, { docs, out });
+  const head = git(docs, 'log', '-1', '--format=%H')?.toString().trim();
+  if (!head) throw new Problem('판을 관리하려면 git 저장소여야 합니다');
+  mkdirSync(folder, { recursive: true });
+  const record = { editions: [], ...json(path(folder, RECORD), {}) };
+  const notes = [], say = (text, warning = false) => {
+    notes.push(text);
+    if (warning && process.env.GITHUB_ACTIONS) console.log(`::warning::${text}`);
+    else if (!quiet || warning) console.log(text);
+  };
+
+  const now = versionAt(docs, head);
+  if (now.file) say(`판 번호: ${now.version ?? '없음'} (${now.file}${now.why ? `: ${now.why}` : ''})`);
+  if (record.editions.length && !now.version) say(`새 판의 발행을 보류합니다. ${now.why ?? ''}`, true);
+  const reused = record.editions.find(e => e.version === now.version);
+  if (reused && reused !== record.editions.at(-1)) say(`${now.version}은(는) 이미 발행한 번호입니다: v/${reused.dir}/`, true);
+
+  if (!noticesOnly) {
+    if (publish) record.scanned = await publishNew(options, folder, record, head, say) ?? undefined;
+    else if (now.version && !reused) say(`${now.version} 판을 발행하지 않았습니다. 판을 저장하려면 배포 워크플로에 contents: write 권한이 있어야 합니다`, true);
+  }
+  const latest = record.editions.at(-1);
+  let good;
+
+  if (!latest) {
+    const result = {};
+    good = await build({ ...options, quiet, result, stage: { kind: 'unpublished', betaUrl: '' } });
+    // 베타 링크의 주소는 사이트 주소가 정해진 뒤에 안다.
+    for (const file of filesIn(out).filter(f => f.endsWith('index.html'))) {
+      const at = path(out, file), text = read(at);
+      if (text.includes(' data-beta-link="')) writeFileSync(at, text.replace(/ data-beta-link="/, ` data-beta-link="${esc(result.url)}beta/`));
+    }
+    writeStubs(out, result.docs.map(d => d.page));
+    copyArchive(folder, out);
+  } else {
+    const temp = mkdtempSync(path(tmpdir(), 'rs-beta-'));
+    try {
+      const beta = path(temp, 'beta'), current = {}, tree = path(temp, 'stable');
+      // 기본 주소에 있는 문서. 베타의 「정식 판 보기」가 가리킨다.
+      const detail = json(path(folder, latest.dir, DETAIL));
+      const stage = { kind: 'beta', stable: new Set(Object.keys(detail.pages)), betaUrl: '' };
+      const from = noticesOnly && record.beta ? record.beta : head;
+      const run = dir => build({ ...options, docs: dir, out: beta, quiet: true, result: current, stage: { ...stage, ref: from === head ? 'main' : from } });
+      good = from === head ? await run(docs) : await atCommit(docs, from, run);
+      if (noticesOnly && from !== head) {  // 지금의 정정과 철회만 가져온다
+        const latestNotices = {};
+        await build({ ...options, out: path(temp, 'now'), quiet: true, stills: false, result: latestNotices, stage });
+        // 새로 쓴 사유 문서만 따로 내놓는다.
+        for (const c of latestNotices.corrected) {
+          const page = latestNotices.pageOf(c.notice);
+          if (!existsSync(path(beta, page, 'index.html'))) cpSync(path(temp, 'now', page), path(beta, page), { recursive: true });
+        }
+        Object.assign(current, { corrected: latestNotices.corrected, pageOf: latestNotices.pageOf, title: latestNotices.title, docs: latestNotices.docs });
+      }
+      current.repo = options.repo;
+      const stable = await buildStable(options, record, latest, out, { notices: current.corrected.length > 0 });
+      // 옛 원고는 고칠 수 없으므로, 그때의 잘못으로 배포를 막지 않는다.
+      if (!stable.good) say(`${latest.version} 판의 원고에 지금 빌더가 알리는 잘못이 있습니다(배포는 계속합니다)`, true);
+      cpSync(path(folder, latest.dir, DETAIL), path(out, DETAIL));
+      for (const file of filesIn(path(folder, latest.dir)).filter(f => f.endsWith('_diff.json') || f.startsWith('_data/'))) {
+        mkdirSync(dirname(path(out, file)), { recursive: true });
+        cpSync(path(folder, latest.dir, file), path(out, file));
+        // 고정본의 비교는 v/<판>/에서 본 주소이므로, 함께 쓰는 파일은 기본 주소에서 다시 잇는다.
+        if (file.endsWith('_diff.json')) relink(path(out, file), join('v', latest.dir, dirname(file)), dirname(file));
+      }
+      linkCompare(out, record.editions.at(-2)?.dir, stable.result.libs);
+      cpSync(beta, path(out, 'beta'), { recursive: true, preserveTimestamps: true });
+      for (const file of filesIn(path(out, 'beta')).filter(f => f.endsWith('index.html'))) {
+        const at = path(out, 'beta', file), text = read(at);
+        if (text.includes(' data-beta-link="')) writeFileSync(at, text.replace(/ data-beta-link="/, ` data-beta-link="${esc(current.url)}beta/`));
+      }
+      copyArchive(folder, out);
+      const links = noticeLinks(out, record, current);
+      writePages(out, record, stable.result.shell, current);
+      applyNotices(out, current.corrected, latest.version, current, links);
+      rmSync(path(out, DETAIL));
+      for (const e of record.editions) applyNotices(path(out, 'v', e.dir), current.corrected, e.version, current, links);
+      rootIndex(out, latest, stable.result.ownLlms);
+      if (!stable.result.llms) rmSync(path(out, 'llms.txt'), { force: true });
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
+  place(out);
+  if (latest && !quiet) console.log(`${latest.version} 판과 베타 → ${out}`);  // 베타를 임시 폴더에서 만들므로 여기서 알린다
+
+  if (good && !noticesOnly) record.beta = head;
+  if (publish && latest) writeFileSync(path(folder, RECORD), JSON.stringify(record, null, 1) + '\n');
+  if (publish && latest) cpSync(path(folder, RECORD), path(out, 'v', RECORD));
+  const problems = [];
+  size.report(out, true, { notice: t => say(t, true), warn: t => problems.push(t), say: quiet ? () => {} : t => console.log(t) });
+  for (const p of problems) {
+    console.error('경고:', p);
+    if (process.env.GITHUB_ACTIONS) console.log(`::error::${p}`);
+  }
+  if (process.env.GITHUB_STEP_SUMMARY && notes.length) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `## 판본\n\n${notes.map(n => `- ${esc(n)}`).join('\n')}\n\n`, { flag: 'a' });
+  return good && !problems.length;
+}

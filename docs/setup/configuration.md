@@ -27,10 +27,6 @@ nav:
   folders:                        # README 없는 폴더의 표시 이름
     cases: 사례
   order: [cases, sources]         # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
-time_machine:
-  enabled: false                  # true면 문서의 이전 판을 사이트에서 볼 수 있다
-  hide: [README.md]               # 타임머신을 만들지 않을 문서
-  hide_commits: ["1a2b3c4"]       # 보이지 않을 판. 커밋 해시 앞 7자 이상을 따옴표로 감싼다
 backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다
 corrections: []                 # 정정하거나 철회한 문서. 쓰는 법은 「정정과 철회」
 feed: true                      # false면 바뀐 문서와 데이터를 알리는 Atom 피드를 만들지 않는다
@@ -70,12 +66,12 @@ number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같�
 - 색은 `#fffdf7`처럼 여섯 자리로 적는다. 어두운 테마에서 인쇄할 때 그래프의 색을 바꾸는 데 쓴다.
 - 파일은 하나만 적는다. 글꼴과 이미지는 저장소에 두고 `url(…)`에 CSS 파일을 기준으로 한 경로로 적는다. 파일이 없거나 바깥 주소를 적으면 빌드가 실패한다. `_`나 `.`으로 시작하는 폴더에는 두지 않는다.
 - 인쇄물은 이 변수의 색을 따르지 않고 흰 바탕에 검은 글씨로 찍는다.
-- [보관한 판](../citation/archive.md)에는 그때의 CSS와 글꼴도 함께 담는다. CSS만 고쳤을 때는 새 판을 만들지 않는다. 다만 본문의 정적 그림(그래프 등)이 달라지면 만든다.
+- [발행한 판](../citation/archive.md)에는 그때의 CSS와 글꼴도 함께 담는다. CSS만 고친 것은 다음 판부터 보인다.
 - 문서에 넣은 [웹 페이지](../visuals/graph.md#웹-페이지)에는 적용하지 않는다.
 
 ## 항목별 설명
 
-[저자·DOI·라이선스](../citation/page-info.md), [참고문헌](../writing/bibliography.md), [다른 표기로 찾기](search.md#다른-표기로-찾기), [llms.txt](llms.md), [타임머신](../citation/time-machine.md), [정정과 철회](../citation/corrections.md), [CSV 표의 행 수](../visuals/csv-table.md), [캡션 번호와 절 번호](../writing/references.md)
+[저자·DOI·라이선스](../citation/page-info.md), [참고문헌](../writing/bibliography.md), [다른 표기로 찾기](search.md#다른-표기로-찾기), [llms.txt](llms.md), [정식 판본과 베타](../citation/archive.md), [정정과 철회](../citation/corrections.md), [CSV 표의 행 수](../visuals/csv-table.md), [캡션 번호와 절 번호](../writing/references.md)
 
 ---
 
