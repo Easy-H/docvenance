@@ -143,6 +143,16 @@ function collect(docs) {
   return { md, other };
 }
 
+/** 한 자리에 둘 이상을 쓰게 되면 멈춘다. 나중에 쓴 것만 남아 글이나 파일이 말없이 사라지기 때문이다. */
+function checkPages(site, mdList) {
+  const pages = Map.groupBy(mdList, md => join(site.page(md), 'index.html')), clashes = [];
+  for (const [dest, from] of pages) {
+    if (site.files.has(dest)) from.push(dest);  // 저장소에 있는 HTML 파일
+    if (from.length > 1) clashes.push([`${dest}에 둘 이상을 쓸 수 없습니다.`, ...from.map(f => `  ${f}`)].join('\n'));
+  }
+  if (clashes.length) throw new Problem(`${clashes.join('\n')}\n하나의 이름을 바꾸거나 합친 뒤 다시 빌드하세요.`);
+}
+
 /** 파일마다 마지막으로 바뀐 커밋: 경로 → {sha, date, time}. git 기록이 없거나 일부만 받았으면 비어 있다. */
 function lastCommits(docs) {
   const out = new Map();
@@ -668,6 +678,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
       site.home = null;
     }
   }
+  checkPages(site, mdList);
   if (!mdList.some(md => site.page(md) === '.')) notice('첫 화면이 없습니다. README.md를 만들거나 configure.yaml의 home에 첫 화면으로 쓸 문서를 적으세요');
   for (const [name, hide] of [['nav', cfg.nav.hide], ['time_machine', tm.hide]]) {
     for (const h of hide) if (!site.md.has(normal(h))) warn(`configure.yaml: ${name}.hide의 ${h}가 없습니다`);
