@@ -55,7 +55,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `markdown.js`, `dollarmath.js` | Markdown 문법, 상호 참조, 파일 펼치기, 수식 |
 | `jssnap.js` | 펼친 파일의 정적 그림(Chrome) |
 | `preview.js`, `server.js` | 미리보기 |
-| `timemachine.js`, `matcher.js`, `archive.js` | 이전 판 보기와 비교, 판 보관 |
+| `timemachine.js`, `matcher.js`, `datadiff.js`, `archive.js` | 이전 판 보기와 비교, 데이터에서 바뀐 값, 판 보관 |
 | `bib.js`, `csvtable.js`, `notebook.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, Jupyter 노트북, 사이트맵과 피드, 저자와 DOI |
 
 

@@ -3,7 +3,7 @@ import { esc, Problem } from './text.js';
 
 const NUMBER = /^[+\-−]?(\d[\d,]*)?\.?\d+(e[+-]?\d+)?%?$/i;
 
-function decode(data) {
+export function decode(data) {
   for (const encoding of ['utf-8', 'euc-kr']) {  // euc-kr은 CP949까지 읽는다. 한국어 엑셀이 저장한 CSV
     try {
       return new TextDecoder(encoding, { fatal: true }).decode(data);

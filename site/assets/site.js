@@ -1137,6 +1137,77 @@ window.rsRenderEmbeds = (function () {
     });
   })();
 
+  // ------------------------------------------------------------ 데이터에서 바뀐 값
+  // 데이터 수정일을 누르면 커밋마다 어느 값이 바뀌었는지 보인다. 기록(_data/)이 없거나 불러오지 못하면 링크대로 GitHub으로 간다.
+  // 보관한 판에서는 지금 사이트의 기록이 그 판보다 나중의 것일 수 있어 보이지 않는다.
+  (function () {
+    var view = null;
+    var make = function (tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
+    function build() {
+      var dialog = make('dialog', 'fb changes'), head = make('div', 'fb-head'), title = make('strong', '', '데이터에서 바뀐 값'), close = $('#cite [data-close]').cloneNode(true), list = make('div');
+      dialog.id = 'changes'; title.id = 'changes-title';
+      dialog.setAttribute('aria-labelledby', title.id);
+      head.append(title, close);
+      dialog.append(head, list);
+      body.append(dialog);
+      return { list: list, modal: modal(dialog, close) };
+    }
+    function grid(names, rows, cls) {
+      var wrap = make('div', 'changes-table'), table = make('table', cls), top = table.createTHead().insertRow(), tbody = table.createTBody();
+      wrap.tabIndex = 0;
+      names.forEach(function (n) { top.append(make('th', '', n)); });
+      rows.forEach(function (r) { var tr = tbody.insertRow(); r.forEach(function (v) { var td = tr.insertCell(); td.append(v); }); });
+      wrap.append(table);
+      return wrap;
+    }
+    var count = function (n) { return n.toLocaleString(); };
+    function section(v) {
+      var box = make('section'), h = make('h3'), link = make('a', '', v.date.slice(0, 10)), c = v.counts, col = v.columns, said = [];
+      link.href = 'https://github.com/' + REPO + '/commit/' + v.sha; link.target = '_blank'; link.rel = 'noopener';
+      h.append(link, ' ' + v.title);
+      if (c.changed) said.push('값 ' + count(c.changed) + '개 바뀜(' + count(c.rows) + '행)');
+      if (c.added) said.push(count(c.added) + '행 더함');
+      if (c.removed) said.push(count(c.removed) + '행 뺌');
+      if (col.added.length) said.push('열 더함: ' + col.added.join(', '));
+      if (col.removed.length) said.push('열 뺌: ' + col.removed.join(', '));
+      col.renamed.forEach(function (r) { said.push('열 이름 바꿈: ' + r[0] + ' → ' + r[1]); });
+      box.append(h, make('p', '', said.join(' · ') || '값은 그대로입니다(순서나 표기만 바뀜).'));
+      var part = function (total, shown, name, table) {
+        if (!total) return;
+        if (name) box.append(make('h4', '', name));
+        box.append(table);
+        if (total > shown) box.append(make('p', 'changes-note', '전체 ' + count(total) + '개 중 처음 ' + count(shown) + '개'));
+      };
+      part(c.changed, v.changed.length, '', grid(v.key.concat('열', '전', '후'), v.changed.map(function (x) {
+        return x[0].concat(x[1], make('del', '', x[2] || '(빈 칸)'), make('ins', '', x[3] || '(빈 칸)'));
+      })));
+      part(c.added, v.added.length, '더한 행', grid(v.names, v.added, 'added'));
+      part(c.removed, v.removed.length, '뺀 행', grid(v.oldNames, v.removed, 'removed'));
+      return box;
+    }
+    if ($('.old-version')) return;
+    document.querySelectorAll('.data-date a[data-changes]').forEach(function (link) {
+      link.setAttribute('aria-haspopup', 'dialog');
+      link.addEventListener('click', function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        Promise.all(link.dataset.changes.split(' ').map(function (u) { return window.rsJson(new URL(ROOT + u, location.href).href); })).then(function (files) {
+          view = view || build();
+          view.list.replaceChildren();
+          files.forEach(function (f) {
+            view.list.append(make('h2', '', f.file));
+            f.versions.forEach(function (v) { view.list.append(section(v)); });
+            if (f.more) view.list.append(make('p', 'changes-note', '그 앞의 기록은 GitHub 변경 이력에 있습니다.'));
+          });
+          var more = make('a', '', 'GitHub 변경 이력');
+          more.href = link.href; more.target = '_blank'; more.rel = 'noopener';
+          view.list.append(more);
+          view.modal.open();
+        }).catch(function (e) { console.error(e); location.href = link.href; });
+      });
+    });
+  })();
+
   // ------------------------------------------------------------ 표 정렬
   // 본문 표의 머리글을 누르면 오름차순 → 내림차순 → 원래 순서로 바뀐다.
   // 열의 값이 모두 숫자로 시작하면(예: 0.193, −0.267, 9.65(안현민), 17\~30) 숫자로, 아니면 한국어 순서로 정렬한다.

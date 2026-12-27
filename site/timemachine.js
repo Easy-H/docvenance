@@ -26,8 +26,8 @@ export function git(docs, ...args) {
 
 export const show = (docs, sha, file) => git(docs, 'show', `${sha}:./${file}`);
 
-/** 문서의 판을 최신부터. 이름이 바뀌기 전까지 따라간다. 내용이 그대로인 커밋(이름만 바꿈)은 뺀다. */
-export function history(docs, file) {
+/** 파일이 바뀐 커밋을 최신부터: {sha, date, title, path}. 이름이 바뀌기 전까지 따라간다. */
+export function revisions(docs, file) {
   const log = git(docs, 'log', '--follow', '--relative', '--name-status', '--format=%x01%H%x1f%cI%x1f%s', '--', file);
   const out = [];
   for (const part of log ? loose(log).split('\x01').slice(1) : []) {
@@ -35,9 +35,18 @@ export function history(docs, file) {
     const [sha, date, ...subject] = head.split('\x1f');
     const status = rest.find(r => r.includes('\t'));
     if (!status || status.startsWith('D')) continue;
-    const where = status.split('\t').at(-1), data = show(docs, sha, where);
+    out.push({ sha, date, title: subject.join('\x1f').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''), path: status.split('\t').at(-1) });
+  }
+  return out;
+}
+
+/** 문서의 판을 최신부터. 내용이 그대로인 커밋(이름만 바꿈)은 뺀다. */
+export function history(docs, file) {
+  const out = [];
+  for (const v of revisions(docs, file)) {
+    const data = show(docs, v.sha, v.path);
     if (!data) continue;
-    const version = { sha, date, title: subject.join('\x1f').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''), path: where, source: loose(data).replaceAll('\r\n', '\n') };
+    const version = { ...v, source: loose(data).replaceAll('\r\n', '\n') };
     if (out.at(-1)?.source === version.source) out.pop();
     out.push(version);
   }

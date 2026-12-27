@@ -19,6 +19,7 @@ import * as bib from './bib.js';
 import * as feed from './feed.js';
 import { take } from './jssnap.js';
 import { checkBlocks, fileKind, gone, linkTarget, MD, missingFootnotes, parse, plainInline, plainTitle, REMOVED, render, resolveLinks, slugger, urlsIn } from './markdown.js';
+import { recorder } from './datadiff.js';
 import * as paper from './paper.js';
 import { compare, compareAll, esc, isObject, isOutside, join, loose, normal, parent, parseYaml, Problem, quote, readText, relative, replaceOnce, sha256,
   squeeze, stripFootnoteMarks, stripTags, suffix, unesc, unquote } from './text.js';
@@ -237,15 +238,16 @@ function dataFiles(p, docs, files) {
   return /"(values|datasets)"\s*:/.test(text) ? [p] : [];
 }
 
-/** 펼친 표와 그래프의 내려받기 링크 뒤에, 데이터가 마지막으로 바뀐 날짜를 넣는다. */
-function addDataDates(text, page, site, docs, commitOf) {
+/** 펼친 표와 그래프의 내려받기 링크 뒤에, 데이터가 마지막으로 바뀐 날짜를 넣는다. changes(파일)은 바뀐 값을 담은 파일의 주소다(datadiff.js). */
+function addDataDates(text, page, site, docs, commitOf, changes) {
   return text.replace(/(<div class="file-tools">(?:<span class="csv-more">[^<]*<\/span>)?<a href="([^"]*)" download[^>]*>[^<]*<\/a>)(<\/div>)/g, (whole, start, href, end) => {
     const p = join(page, unquote(unesc(href)));
     if (!site.files.has(p)) return whole;
     const found = dataFiles(p, docs, site.files).map(f => ({ f, commit: commitOf(f) }));
     if (!found.length || found.some(x => !x.commit)) return whole;  // 커밋하지 않은 파일
-    const { f, commit } = found.reduce((a, b) => new Date(b.commit.time) > new Date(a.commit.time) ? b : a);
-    return `${start}<span class="data-date">데이터 <a href="${esc(blobUrl(site.repo, 'main', site.source(f), 'commits'))}" target="_blank" rel="noopener" title="${esc(f.split('/').at(-1))}의 변경 이력"><time datetime="${commit.date}">${commit.date}</time></a> 수정</span>${end}`;
+    const sorted = [...new Map(found.map(x => [x.f, x])).values()].sort((a, b) => new Date(b.commit.time) - new Date(a.commit.time)), { f, commit } = sorted[0];
+    const records = sorted.map(x => changes(x.f)).filter(Boolean).join(' ');
+    return `${start}<span class="data-date">데이터 <a href="${esc(blobUrl(site.repo, 'main', site.source(f), 'commits'))}" target="_blank" rel="noopener" title="${esc(f.split('/').at(-1))}의 변경 이력"${records && ` data-changes="${esc(records)}"`}><time datetime="${commit.date}">${commit.date}</time></a> 수정</span>${end}`;
   });
 }
 
@@ -779,11 +781,13 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   }
   // 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.
   const seen = new Set(), libs = { math: tagUrls(MATH_CSS + MATH_JS), mermaid: tagUrls(MERMAID_JS) }, tmHidden = tm.hide.map(normal);
+  const record = recorder(docs, out, tm.hide_commits.map(c => String(c).toLowerCase()), seen);
   for (const d of docsRead) {
     const { md, page, title, commit, info } = d, dest = path(out, page, 'index.html');
     let history = '', now = '', text = readFileSync(dest, 'utf8'), pinned = '';
     // 기록이 일부만 있으면(commits가 비면) 만들지 않는다.
-    if (tm.enabled && commits.size && !tmHidden.includes(md)) {
+    const past = tm.enabled && commits.size && !tmHidden.includes(md);  // 옛 내용을 보여도 되는 문서
+    if (past) {
       const versions = oldVersions(site, md, docs, seen, tables);
       if (versions.length) history = timemachine.write(path(out, page, '_history'), versions, libs);
       // 판이 하나뿐이어도 나중에 바뀌면 이 주소로 지금 판이 열린다.
@@ -801,7 +805,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     const version = sha ? { name: sha.slice(0, 7), url: quote(pinned || `https://github.com/${repo}/blob/${sha}/${site.source(md)}`, ':/?=%') } : { name: '', url: '' };
     text = replaceOnce(text, META_MARK, pageMeta({ source: site.source(md), repo, commit, cite, info, history, seen: version }));
     // 본문의 판을 정한 뒤에 넣는다. 날짜를 적는 것만으로는 새 판이 생기지 않는다.
-    text = addDataDates(text, page, site, docs, commitOf);
+    text = addDataDates(text, page, site, docs, commitOf, past ? record : () => '');
     if (kept?.isNew) vault.save(page, kept.version, replaceOnce(text, BACKLINKS_MARK, ''), [...d.extra, ...cssFiles]);
     // 다른 문서가 바뀌었다고 이 문서의 새 판이 생기지 않게, 판을 정하고 보관한 뒤에 넣는다.
     const others = found => (found ?? []).filter(x => x.md !== md).map(x => ({ ...x, url: site.linkTo(x.md, page) }));
@@ -811,7 +815,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   }
   if (tm.enabled && commits.size) {
     for (const c of tm.hide_commits) {
-      if (typeof c === 'string' && ![...seen].some(s => s.startsWith(c.toLowerCase()))) warn(`configure.yaml: time_machine.hide_commits의 ${c}는 문서의 판이 아닙니다`);
+      if (typeof c === 'string' && ![...seen].some(s => s.startsWith(c.toLowerCase()))) warn(`configure.yaml: time_machine.hide_commits의 ${c}는 문서나 데이터의 판이 아닙니다`);
     }
   }
   const size = vault ? vault.publish() : 0;
