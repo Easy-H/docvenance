@@ -18,6 +18,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 그래픽 카드가 없는 서버에서 3D를 그리는 테스트를 한꺼번에 돌리면 서로 느려져 정적 그림의 제한 시간을 넘긴다.
+    # 테스트 파일을 서버 세 대에 나누고, 한 대에서는 하나씩 돌린다.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,7 +32,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Chrome은 ubuntu-latest에 들어 있다.
-      - run: npm test
+      - run: node --test --test-concurrency=1 --test-force-exit --test-shard=${{ matrix.shard }}/3 tests/*.test.js
 
   # 연구 저장소가 부르는 워크플로를 이 저장소의 문서로 실제로 돌려 본다. 배포는 하지 않는다.
   workflow:
