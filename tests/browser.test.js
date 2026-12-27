@@ -154,6 +154,22 @@ browserTest('앞부분만 넣은 CSV 표는 찾은 범위를 알린다', async o
   for (const hidden of [status, inputs, page.locator('.file-tools a')]) await expect(hidden.locator('visible=true')).toHaveCount(0);
 });
 
+browserTest('theme.css로 색과 폭을 바꾸고, 인쇄는 흰 바탕으로 한다', async open => {
+  const r = await maker()({ 'README.md': '# 가\n\n글\n', 'a.css': ':root { --bg: #fffdf7; --content-width: 30rem; }\n', 'configure.yaml': 'theme: {css: a.css, accent: "#3949ab"}\n' });
+  assert.equal(r.code, 0, r.stderr);
+  const page = await open('', { network: true, colorScheme: 'light' }), at = (await serve(r.out)).replace(/repo\/$/, 'out/');
+  await page.goto(at);
+  const bg = color => expect(page.locator('body')).toHaveCSS('background-color', color);
+  const width = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--content-width').trim());
+  await bg('rgb(255, 253, 247)');
+  assert.equal(await width(), '30rem');
+  await page.click('[data-theme-toggle]');
+  await bg('rgb(15, 17, 23)');  // 따로 적지 않은 어두운 테마는 기본 색 그대로다
+  await page.click('[data-theme-toggle]');
+  await page.emulateMedia({ media: 'print' });
+  await bg('rgb(255, 255, 255)');
+});
+
 browserTest('테마를 기억한다', async open => {
   const page = await open('', { colorScheme: 'light' });
   await page.click('[data-theme-toggle]');

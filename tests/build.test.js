@@ -194,6 +194,43 @@ test('검색 색인의 절이 시작하는 곳', () => {
   assert.deepEqual(index[''].s.at(-1).slice(0, 2), ['fn1', '각주']);
 });
 
+test('theme.css: 기본 CSS 뒤에 불러오고, 판과 함께 보관한다', async () => {
+  const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
+  const kept = () => JSON.parse(read(archive, 'index.json'))['.'].map(v => v.version);
+  await make({ 'README.md': '# 가\n\n$x$\n', '나/다.md': '# 다\n', 'configure.yaml': 'theme: {css: ./꾸밈/a b.css}\n', '꾸밈/글꼴.woff2': 'f', '꾸밈/안 씀.png': 'p',
+    '꾸밈/a b.css': '@import "c.css";\n:root { --bg: #fffdf7; }\n', '꾸밈/c.css': '@font-face { font-family: x; src: url(글꼴.woff2); }\n' }, args);
+  commit(make.docs, '첫 판');
+  const r = await make({}, args), href = '%EA%BE%B8%EB%B0%88/a%20b.css?v=';
+  assert.equal(r.code, 0, r.stderr);
+  const page = r.page();
+  assert.ok(page.includes(`href="./${href}`) && r.page('나/다').includes(`href="../../${href}`));
+  for (const before of ['assets/style.css', 'katex.min.css']) assert.ok(page.indexOf(before) > 0 && page.indexOf(before) < page.indexOf(href));
+  const [first] = kept(), old = join(archive, first);
+  assert.ok(read(old, 'index.html').includes(`href="./${href}`));
+  for (const [f, there] of [['a b.css', true], ['c.css', true], ['글꼴.woff2', true], ['안 씀.png', false]]) assert.equal(existsSync(join(old, '꾸밈', f)), there, f);
+
+  const ver = s => s.match(/data-ver="(\w+)"/)[1];
+  writeFiles(make.docs, { '꾸밈/c.css': ':root { --fg: #222222; }\n' });
+  commit(make.docs, 'CSS만 고침');
+  const next = await make({}, args);
+  assert.notEqual(ver(next.page()), ver(page));  // 부른 CSS만 바뀌어도 주소가 바뀐다
+  assert.deepEqual(kept(), [first]);
+  assert.ok(read(old, '꾸밈/c.css').includes('글꼴'));  // 보관한 판의 CSS는 그대로다
+  writeFiles(make.docs, { 'README.md': '# 가\n\n바뀐 글\n' });
+  commit(make.docs, '글도 고침');
+  await make({}, args);
+  assert.equal(kept().length, 2);
+  assert.ok(read(archive, kept()[1], '꾸밈/c.css').includes('#222222'));
+});
+
+for (const value of ['없음.css', 'https://example.com/a.css', 'README.md', '[a.css]', '_a.css', 'true']) {
+  test(`잘못된 theme.css: ${value}`, async () => {
+    const r = await maker()({ 'README.md': '# 가\n', 'a.css': '', '_a.css': '', 'configure.yaml': `theme: {css: "${value}"}\n`.replace(/"(\[.*\]|true)"/, '$1') });
+    assert.equal(r.code, 1);
+    assert.ok(r.stderr.includes('theme.css'));
+  });
+}
+
 test('보관한 지난 판의 site.js가 지금 색인을 읽을 수 있다', () => {
   for (const d of JSON.parse(read(site.out, 'assets/search.json'))) assert.deepEqual([typeof d.u, typeof d.t, typeof d.x], ['string', 'string', 'string']);
 });

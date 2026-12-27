@@ -59,7 +59,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `bib.js`, `csvtable.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, 사이트맵과 피드, 저자와 DOI |
 
 
-- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
+- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 연구 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.
 
 ---

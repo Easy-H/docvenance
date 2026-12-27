@@ -21,7 +21,7 @@ import { take } from './jssnap.js';
 import { checkBlocks, fileKind, gone, linkTarget, MD, missingFootnotes, parse, plainInline, plainTitle, REMOVED, render, resolveLinks, slugger, urlsIn } from './markdown.js';
 import * as paper from './paper.js';
 import { compare, compareAll, esc, isObject, isOutside, join, loose, normal, parent, parseYaml, Problem, quote, readText, relative, replaceOnce, sha256,
-  squeeze, stripFootnoteMarks, stripTags, unesc, unquote } from './text.js';
+  squeeze, stripFootnoteMarks, stripTags, suffix, unesc, unquote } from './text.js';
 import * as timemachine from './timemachine.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -49,6 +49,7 @@ const CONFIG_KEYS = {
     content_width: null,  // 본문 폭. 예: 50rem
     default: 'auto',      // auto | light | dark
     animation: true,      // false면 애니메이션을 끈다
+    css: null,            // 기본 CSS 뒤에 불러올 저장소 안의 CSS 파일
   },
   nav: {
     hide: [],             // 목차에서 뺄 문서(페이지는 만든다)
@@ -198,7 +199,12 @@ function loadBibliography(paths, docs, warn) {
 /** 문서가 링크한 그래프와 웹 페이지가 쓰는 저장소 안의 파일. 판을 보관할 때 함께 담는다. */
 export function linkedFiles(md, source, docs, files) {
   const links = parse(source).flatMap(t => t.type === 'inline' ? t.children : []).filter(c => c.type === 'link_open').map(c => linkTarget(c.attrGet('href'), md)?.path);
-  const queue = links.filter(p => p && ['graph', 'page'].includes(fileKind(p))), seen = new Set();
+  return filesFrom(links.filter(p => p && ['graph', 'page'].includes(fileKind(p))), docs, files);
+}
+
+/** 적은 파일과, 그 파일들이 부르는 저장소 안의 파일 모두. */
+function filesFrom(paths, docs, files) {
+  const queue = [...paths], seen = new Set();
   while (queue.length) {
     const p = queue.pop();
     if (seen.has(p) || !files.has(p)) continue;
@@ -632,11 +638,21 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   for (const c of tm.hide_commits) {
     if (typeof c !== 'string' || !/^[0-9a-f]{7,40}$/i.test(c)) warn(`configure.yaml: time_machine.hide_commits에는 커밋 해시를 7자 이상, 따옴표로 감싸 적습니다: ${c}`);
   }
+  // 사용자 CSS와, 그 안에서 부르는 글꼴과 이미지. 판을 보관할 때 함께 담는다.
+  let css = null;
+  if (cfg.theme.css !== null) {
+    const given = cfg.theme.css;
+    if (typeof given !== 'string' || isOutside(given) || suffix(given) !== '.css') warn('configure.yaml: theme.css에는 저장소 안의 .css 파일 하나를 적습니다');
+    else if (!files.has(normal(given))) warn(`configure.yaml: theme.css 파일 ${given}가 없습니다(_나 .으로 시작하는 파일과 폴더는 사이트에 넣지 않습니다)`);
+    else css = normal(given);
+  }
+  const cssFiles = css ? [...filesFrom([css], docs, files)].sort(compare) : [];
   const siteName = String(cfg.title || titles.get('README.md') || repo.split('/')[1]), tree = site.tree();
   const footer = (cfg.footer ? `<div>${MD.render(cfg.footer)}</div>` : '') + POWERED_BY;
   // 배포마다 바뀌는 자산 주소(브라우저가 예전 CSS·JS를 쓰지 않게)
   const digest = createHash('sha256').update(JSON.stringify(cfg));
   for (const f of filesIn(path(HERE, 'assets')).sort(compare)) digest.update(readFileSync(path(HERE, 'assets', f)));
+  for (const f of cssFiles) digest.update(readFileSync(path(docs, f)));
   const ver = digest.digest('hex').slice(0, 10);
   let template = readFileSync(path(HERE, 'template.html'), 'utf8');
   // 접수처가 없으면 제안하기 버튼과 모달을 넣지 않는다.
@@ -704,6 +720,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
       theme_style: themeStyle(cfg.theme), default_theme: ['light', 'dark'].includes(cfg.theme.default) ? cfg.theme.default : '', html_class: cfg.theme.animation ? '' : ' no-motion',
       footer: `<footer class="site-footer">${footer}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">Atom 피드</a></p>` : ''}</footer>`,
       math_css: hasMath ? MATH_CSS : '',
+      custom_css: css ? `<link rel="stylesheet" href="${root}${esc(quote(css))}?v=${ver}">` : '',
       math_js: (hasMath ? MATH_JS : '') + (body.includes('<pre class="mermaid">') ? MERMAID_JS : '') + (body.includes('class="js-run"') ? EMBED_START : ''),
     };
     write(path(out, page, 'index.html'), template.replace(/\$(?:\{(\w+)\}|(\w+))/g, (_, a, b) => values[a ?? b]));
@@ -749,7 +766,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     const sha = now || commit?.sha;
     const version = sha ? { name: sha.slice(0, 7), url: quote(pinned || `https://github.com/${repo}/blob/${sha}/${site.source(md)}`, ':/?=%') } : { name: '', url: '' };
     text = replaceOnce(text, META_MARK, pageMeta({ source: site.source(md), repo, commit, cite, info, history, seen: version }));
-    if (kept?.isNew) vault.save(page, kept.version, replaceOnce(text, BACKLINKS_MARK, ''), d.extra);
+    if (kept?.isNew) vault.save(page, kept.version, replaceOnce(text, BACKLINKS_MARK, ''), [...d.extra, ...cssFiles]);
     // 다른 문서가 바뀌었다고 이 문서의 새 판이 생기지 않게, 판을 정하고 보관한 뒤에 넣는다.
     const others = found => (found ?? []).filter(x => x.md !== md).map(x => ({ ...x, url: site.linkTo(x.md, page) }));
     text = replaceOnce(text, BACKLINKS_MARK, backlinksHtml(others(linked.get(md))));

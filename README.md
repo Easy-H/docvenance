@@ -32,7 +32,7 @@ npx github:Easy-H/research-site-kit preview
 | 문서 | 내용 |
 | --- | --- |
 | [연구 저장소에 사이트 붙이기](docs/setup/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
-| [설정(configure.yaml)](docs/setup/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, 목차 순서 |
+| [설정(configure.yaml)](docs/setup/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, CSS, 목차 순서 |
 | [내 컴퓨터에서 미리 보기](docs/setup/preview.md) | 저장할 때마다 새로고침되는 사이트로 보며 글쓰기 |
 | [PR 검증](docs/setup/pull-request.md) | 합치기 전에 배포 없이 빌드를 확인하고 미리보기 받기 |
 | [검색](docs/setup/search.md) | 절 단위 검색, 찾은 말 칠하기, 키보드 조작 |
