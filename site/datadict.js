@@ -42,6 +42,22 @@ export function find(file, read) {
   }
 }
 
+/** 데이터의 출처(resource의 sources) [{title, path: 저장소 안의 파일}이나 {title, url}]. 열을 적지 않은 데이터도 된다. */
+export function sourcesOf(file, read) {
+  for (let dir = parent(file); ; dir = parent(dir)) {
+    const data = read(join(dir, FILE)), pack = data ? json(data) : null;
+    const found = isObject(pack) && list(pack.resources).find(r => isObject(r) && Array.isArray(r.sources) && pathsOf(r, dir).includes(file));
+    if (found) {
+      return found.sources.filter(isObject).map(s => {
+        const p = text(s.path), title = text(s.title);
+        if (/^https?:\/\//i.test(p)) return { title, url: p };
+        return p && !isOutside(p) && !p.split('/').includes('..') ? { title, path: join(dir, p) } : { title };
+      }).filter(s => s.title || s.path || s.url);
+    }
+    if (dir === '.' || dir.startsWith('..')) return [];
+  }
+}
+
 
 // ---------------------------------------------------------------- 보이기
 

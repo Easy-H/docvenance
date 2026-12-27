@@ -23,12 +23,13 @@ preview의 옵션
 build의 옵션
   --out 폴더          기본값 _build/site. 만들기 전에 비운다
   --archive 폴더      지난 판을 모아 둔 폴더. 바뀐 문서의 판을 더하고 사이트의 v/에 넣는다
+  --base 커밋         그 커밋(브랜치 이름도 된다)에서 갈라진 뒤로 바뀐 데이터를 쓴 절을 알린다
   --no-stills         인쇄용 정적 그림을 만들지 않는다(Chrome이 필요 없다)
 `;
 
 const OPTIONS = {
   preview: { port: { type: 'string', default: '8000' }, 'no-open': { type: 'boolean' } },
-  build: { out: { type: 'string' }, archive: { type: 'string' }, 'no-stills': { type: 'boolean' }, quiet: { type: 'boolean' } },
+  build: { out: { type: 'string' }, archive: { type: 'string' }, base: { type: 'string' }, 'no-stills': { type: 'boolean' }, quiet: { type: 'boolean' } },
 };
 
 /** git의 origin 주소에서 「주인/이름」을 알아낸다. */
@@ -53,7 +54,7 @@ async function main([command, ...args]) {
   if (!/^[^/]+\/[^/]+$/.test(repo)) throw new Problem('--repo에 GitHub 저장소를 주인/이름으로 적으세요');
   if (command === 'build') {
     const { build } = await import('./build.js');
-    const good = await build({ docs, repo, endpoint, out: values.out ?? '_build/site', archive: values.archive, stills: !values['no-stills'], quiet: values.quiet });
+    const good = await build({ docs, repo, endpoint, out: values.out ?? '_build/site', archive: values.archive, base: values.base, stills: !values['no-stills'], quiet: values.quiet });
     // 만든 사이트를 실수로 커밋하지 않게 한다. 직접 고른 폴더에는 넣지 않는다.
     if (!values.out && !existsSync('_build/.gitignore')) writeFileSync('_build/.gitignore', '*\n');
     return good;

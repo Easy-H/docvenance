@@ -451,6 +451,7 @@ function numberRule(state) {
       const label = add(name, kind, line, { caption });
       const box = figureOpen(name, kind === '표' ? 'csv-table' : 'fig');
       if (!name) unnamed.push({ box, kind, caption, label });
+      (env.embeds ??= []).push({ box, path: linkTarget(soleLink(next).attrGet('href'), env.md).path, label, caption });
       out.push(box, ...(top ? [...captionTokens(kids, label), inside] : [inside, ...captionTokens(kids, label)]), figureClose());
       i += 2;
       continue;

@@ -195,7 +195,7 @@ browserTest('그림이나 표 하나를 인용한다', async open => {
 
   // 인용한 주소는 보관한 판의 그 표로 간다. 「인용」이라는 글은 미리보기, 틀의 제목, 인쇄물에 섞이지 않는다.
   await expect(page.locator('.rs-page').first()).toHaveAttribute('title', /기준 바꾸기$/);
-  await page.getByRole('link', { name: '표 1', exact: true }).hover();
+  await page.locator('article').getByRole('link', { name: '표 1', exact: true }).hover();
   await expect(page.locator('.preview figcaption')).toHaveText('표 1: 값 목록');
   await page.emulateMedia({ media: 'print' });
   await expect(page.locator(':is(.file-tools > a, .fig-menu, .fig-more, .fig-list, .data-date, .cite-figure):visible')).toHaveCount(0);

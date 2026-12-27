@@ -25,6 +25,7 @@ import * as paper from './paper.js';
 import { compare, compareAll, esc, isObject, isOutside, join, loose, normal, parent, parseYaml, Problem, quote, readText, relative, replaceOnce, sha256,
   squeeze, stripFootnoteMarks, stripTags, suffix, unesc, unquote } from './text.js';
 import * as timemachine from './timemachine.js';
+import { evidence, filesFrom, report, review, scan } from './usage.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -211,33 +212,8 @@ function loadBibliography(paths, docs, warn) {
 /** 문서가 링크한 그래프와 웹 페이지가 쓰는 저장소 안의 파일. 판을 보관할 때 함께 담는다. */
 export function linkedFiles(md, source, docs, files) {
   const links = parse(source).flatMap(t => t.type === 'inline' ? t.children : []).filter(c => c.type === 'link_open').map(c => linkTarget(c.attrGet('href'), md)?.path);
-  return filesFrom(links.filter(p => p && ['graph', 'page'].includes(fileKind(p))), docs, files);
+  return filesFrom(links.filter(p => p && ['graph', 'page'].includes(fileKind(p))), p => files.has(p), p => readFileSync(path(docs, p)));
 }
-
-/** 적은 파일과, 그 파일들이 부르는 저장소 안의 파일 모두. */
-function filesFrom(paths, docs, files) {
-  const queue = [...paths], seen = new Set();
-  while (queue.length) {
-    const p = queue.pop();
-    if (seen.has(p) || !files.has(p)) continue;
-    seen.add(p);
-    if (!/\.(html?|m?js|css|json)$/i.test(p)) continue;
-    const text = loose(readFileSync(path(docs, p)));
-    let found;
-    if (fileKind(p) === 'graph') {
-      try {
-        found = urlsIn(JSON.parse(text));
-      } catch {
-        continue;
-      }
-    } else {
-      found = [...text.matchAll(/(['"`])([^'"`\n]+)\1/g)].map(m => m[2]).concat([...text.matchAll(/url\(\s*([^'"\s)]+)/g)].map(m => m[1]));
-    }
-    queue.push(...found.map(u => linkTarget(unesc(u).split(/[?#]/)[0], p)?.path).filter(Boolean));
-  }
-  return seen;
-}
-
 
 /** 펼친 표나 그래프가 보이는 데이터 파일들. 그래프는 그것이 읽는 파일이고, 값을 직접 적었으면 그래프 파일이다. 저장소 밖의 데이터를 읽으면 언제 바뀌었는지 알 수 없으므로 비어 있다. */
 function dataFiles(p, docs, files) {
@@ -724,8 +700,9 @@ function searchEntry(url, title, body) {
 
 /** 문서 폴더(docs)로 사이트를 out에 만든다. 잘못이 하나라도 있으면 false를 돌려준다.
  *  endpoint: 제안 접수처 주소. 비우면 제안하기 버튼을 넣지 않는다.  archive: 지난 판을 모아 둔 폴더. 적으면 바뀐 문서의 판을 더하고 사이트의 v/에 넣는다.
+ *  base: 견줄 커밋. 적으면 그 뒤로 바뀐 데이터를 쓴 절을 알린다.
  *  stills가 false면 인쇄용 정적 그림을 만들지 않는다.  quiet: 잘못과 알림만 적는다. */
-export async function build({ docs, repo, endpoint = '', out, archive = null, stills = true, quiet = false }) {
+export async function build({ docs, repo, endpoint = '', out, archive = null, base = null, stills = true, quiet = false }) {
   docs = resolve(docs);
   out = resolve(out);
   if (!statSync(docs, { throwIfNoEntry: false })?.isDirectory()) throw new Problem(`${docs} 폴더가 없습니다`);
@@ -766,7 +743,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     else if (!files.has(normal(given))) warn(`configure.yaml: theme.css 파일 ${given}가 없습니다(_나 .으로 시작하는 파일과 폴더는 사이트에 넣지 않습니다)`);
     else css = normal(given);
   }
-  const cssFiles = css ? [...filesFrom([css], docs, files)].sort(compare) : [];
+  const cssFiles = css ? [...filesFrom([css], p => files.has(p), p => readFileSync(path(docs, p)))].sort(compare) : [];
   const siteName = String(cfg.title || titles.get('README.md') || repo.split('/')[1]), tree = site.tree();
   const footer = (cfg.footer ? `<div>${MD.render(cfg.footer)}</div>` : '') + POWERED_BY;
   // 배포마다 바뀌는 자산 주소(브라우저가 예전 CSS·JS를 쓰지 않게)
@@ -809,6 +786,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     tables.set(md, { title, xref: env.xref });
     return { md, source, page, title, env, tokens };
   });
+  for (const d of docsRead) Object.assign(d, scan(d.tokens, d.env, p => files.has(p), read));
   const bodies = new Map();
   for (const d of docsRead) {
     resolveLinks(d.tokens, d.env);
@@ -897,7 +875,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     if (kept?.isNew) vault.save(page, kept.version, replaceOnce(text, BACKLINKS_MARK, ''), [...d.extra, ...cssFiles]);
     // 다른 문서가 바뀌었다고 이 문서의 새 판이 생기지 않게, 판을 정하고 보관한 뒤에 넣는다.
     const others = found => (found ?? []).filter(x => x.md !== md).map(x => ({ ...x, url: site.linkTo(x.md, page) }));
-    text = replaceOnce(text, BACKLINKS_MARK, backlinksHtml(others(linked.get(md))));
+    text = replaceOnce(text, BACKLINKS_MARK, evidence(d, docsRead, site, read, cfg.backlinks) + backlinksHtml(others(linked.get(md))));
     text = text.replace(/(<li id="ref-([^"]+)">.*?)(<\/li>)/g, (_, row, key, end) => row + citedByHtml(others(cited.get(unesc(key)))) + end);
     writeFileSync(dest, text);
   }
@@ -915,6 +893,8 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     writeFileSync(path(out, 'feed.xml'), feed.atom(shown.filter(d => d.commit), siteName, quote(site.url, ':/'), repo.split('/')[0]));
   }
   writeFileSync(path(out, '.nojekyll'), '');
+
+  if (base) report(review(docs, base, docsRead, { number_sections: cfg.number_sections, number_captions: captionKinds(cfg), bib: refs }), notice, s => console.log(s));
 
   const github = !!process.env.GITHUB_ACTIONS;
   for (const w of notices) console.log(github ? `::warning::${w}` : `알림: ${w}`);  // GitHub Actions에서는 실행 요약에 경고로 보인다.

@@ -9,7 +9,7 @@ const SLOW = { timeout: 30_000 };  // 라이브러리를 불러오는 시간
 const ready = (page, count) => expect(page.locator('.js-run.ready')).toHaveCount(count, SLOW);
 const boxOf = (page, name) => page.locator(`[id="${name}"] .js-run`);
 const isReady = box => expect(box).toHaveClass(/ready/, SLOW);
-const link = (page, name) => page.getByRole('link', { name, exact: true });
+const link = (page, name) => page.locator('article').getByRole('link', { name, exact: true });
 const height = async box => (await box.boundingBox()).height;
 
 browserTest('지도', async open => {
