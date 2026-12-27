@@ -42,6 +42,22 @@ export function find(file, read) {
   }
 }
 
+/** 저장소의 datapackage.json에 적은 파일들과 datapackage.json, 열을 적은 파일. {files, missing: 없는 파일, outside: 저장소 밖의 주소} */
+export function packedFiles(names, read) {
+  const files = new Set(), missing = new Set(), outside = new Set(), all = new Set(names);
+  for (const file of names.filter(f => f.split('/').at(-1) === FILE && !f.split('/').some(s => /^[._]/.test(s) || s === 'node_modules'))) {
+    const dir = parent(file), pack = json(read(file)), resources = isObject(pack) ? list(pack.resources).filter(isObject) : [];
+    for (const r of resources) {
+      const inside = pathsOf(r, dir);
+      for (const p of list(r.path)) if (typeof p === 'string' && !inside.includes(join(dir, p))) outside.add(p);
+      for (const p of inside) (all.has(p) ? files : missing).add(p);
+      if (typeof r.schema === 'string' && !isOutside(r.schema) && !r.schema.split('/').includes('..') && all.has(join(dir, r.schema))) files.add(join(dir, r.schema));
+      if (inside.some(p => all.has(p))) files.add(file);
+    }
+  }
+  return { files: [...files], missing: [...missing], outside: [...outside] };
+}
+
 /** 데이터의 출처(resource의 sources) [{title, path: 저장소 안의 파일}이나 {title, url}]. 열을 적지 않은 데이터도 된다. */
 export function sourcesOf(file, read) {
   for (let dir = parent(file); ; dir = parent(dir)) {

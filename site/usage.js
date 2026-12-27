@@ -75,6 +75,15 @@ function originsOf(file, read, seen = [file]) {
 }
 
 
+/** 여러 문서를 읽어 [{md, title, uses, sections}]로. env는 문서를 읽을 때 쓰는 것이고, 표의 내용은 만들지 않는다. */
+export function scanAll(mds, has, read, env, titleOf) {
+  return mds.map(md => {
+    const e = { ...env, md, xref: new Map(), read, csv_row_limit: 1 };
+    return { md, title: titleOf(md), ...scan(parse(frontMatter(loose(read(md)).replace(/\r\n?/g, '\n'))[1], e), e, has, read) };
+  });
+}
+
+
 // ---------------------------------------------------------------- 근거 자료
 
 /** 문서 아래에 넣는 「근거 자료」. docs는 [{md, title, page, uses}]이고, others가 false면 다른 문서에 쓰인 곳은 적지 않는다. */
@@ -111,8 +120,8 @@ function placesOf(docs, read) {
 }
 
 /** 기준 커밋(base)과 견주어, 바뀐 데이터를 쓴 절 [{file, gone: 지운 파일인가, md, title, section, what: [이름], via, lost: 이제 쓰지 않는가}].
- *  docs는 지금 문서 [{md, title, uses, sections}], env는 문서를 읽을 때 쓰는 것이다. 견줄 수 없으면 {why}. */
-export function review(folder, base, docs, env) {
+ *  docs는 지금 문서 [{md, title, uses, sections}], env는 문서를 읽을 때 쓰는 것이다. now(경로)는 지금 파일이고, 적지 않으면 폴더에서 읽는다. 견줄 수 없으면 {why}. */
+export function review(folder, base, docs, env, now = p => !p.startsWith('..') && existsSync(path(folder, p)) ? readFileSync(path(folder, p)) : null) {
   const sha = git(folder, 'merge-base', base, 'HEAD')?.toString().trim();
   if (!sha) return { why: `기준 커밋 ${base}을(를) 찾을 수 없습니다. 전체 Git 기록을 받았는지 확인하세요` };
   const list = git(folder, 'ls-tree', '-r', '-z', '--name-only', sha), names = new Set(loose(list ?? Buffer.alloc(0)).split('\0').filter(Boolean)), kept = new Map();
@@ -121,13 +130,9 @@ export function review(folder, base, docs, env) {
     if (!kept.has(p)) kept.set(p, show(folder, sha, p));
     return kept.get(p);
   };
-  const now = p => !p.startsWith('..') && existsSync(path(folder, p)) ? readFileSync(path(folder, p)) : null;
   const shown = new Map(docs.map(d => [d.md, d]));
   // 지운 문서는 다시 읽을 것이 없으므로 보지 않는다.
-  const before = [...names].filter(p => shown.has(p)).map(md => {
-    const e = { ...env, md, xref: new Map(), read: old, csv_row_limit: 1 };
-    return { md, title: shown.get(md).title, ...scan(parse(frontMatter(loose(old(md)).replace(/\r\n?/g, '\n'))[1], e), e, p => names.has(p), old) };
-  });
+  const before = scanAll([...names].filter(p => shown.has(p)), p => names.has(p), old, env, md => shown.get(md).title);
   const [was, is] = [placesOf(before, old), placesOf(docs, now)], rows = [];
   for (const file of new Set([...is.keys(), ...was.keys()])) {
     const a = old(file), b = now(file);
@@ -152,7 +157,7 @@ export function review(folder, base, docs, env) {
   return { rows };
 }
 
-const placeText = r => r.section.name ? `${r.title} › ${r.section.name}` : r.title;
+export const placeText = r => r.section.name ? `${r.title} › ${r.section.name}` : r.title;
 const useText = r => [r.lost ? '이제 이 자료를 쓰지 않음' : r.what.join(', '), r.gone ? '파일을 지움' : '', r.via ? `${basename(r.via)}의 출처` : ''].filter(Boolean).join(' · ');
 
 /** 결과를 알린다. GitHub Actions에서는 실행 요약에 표로 적는다. 단계마다 보이는 경고의 수에 한도가 있기 때문이다. */

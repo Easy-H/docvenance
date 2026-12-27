@@ -45,6 +45,7 @@ npx github:Easy-H/research-site-kit preview
 | [수식, 각주, 표, 알림 상자, 체크리스트](docs/writing/writing.md) | LaTeX 수식, 각주, 표 정렬, `> [!NOTE]`, `- [x]` |
 | [상호 참조와 미리보기](docs/writing/references.md) | 그림·표·수식·절 번호, `[@이름]`, 다른 문서 참조, 이 문서를 언급한 문서, 링크가 가리키는 문서와 파일의 미리보기 |
 | [참고문헌](docs/writing/bibliography.md) | BibTeX, `[@인용키]`, 문헌 목록 |
+| [주장과 근거 비교](docs/writing/claims.md) | 문헌마다 다른 주장과 이 연구의 판단을 표로 보이기 |
 
 ### 그림과 데이터
 
@@ -75,6 +76,7 @@ npx github:Easy-H/research-site-kit preview
 | [타임머신](docs/citation/time-machine.md) | Git 기록으로 이전 판 보기와 비교 |
 | [판 보관](docs/citation/archive.md) | 인용한 시점의 페이지를 그림까지 그대로 보관 |
 | [정정과 철회](docs/citation/corrections.md) | 고치거나 거둔 결과를 문서 위와 모은 페이지에 알리기 |
+| [버전과 자료 묶음](docs/citation/release.md) | 태그를 올리면 GitHub Release에 자료 ZIP을 붙이기, Zenodo로 DOI 받기 |
 | [인쇄와 링크 미리보기](docs/citation/print.md) | 「인쇄·PDF」 버튼, PDF로 저장할 때의 모습, 메신저 미리보기 |
 
 ### 제안 받기와 운영
@@ -85,6 +87,7 @@ npx github:Easy-H/research-site-kit preview
 | [접수처 붙이기 ↗](https://github.com/apps/research-site-relay) | GitHub 앱 페이지로 이동한다. 「Install」을 눌러 제안을 받을 저장소를 고른다. 나머지 두 단계는 [제안하기](docs/operation/feedback.md#접수처-붙이기)에 있다 |
 | [접수처 직접 만들기](docs/operation/relay-setup.md) | 자기 GitHub App과 Cloudflare Worker로 운영할 때만 |
 | [포크해서 쓰기](docs/operation/fork.md) | 빌더와 접수처를 자기 것으로 쓰기 |
+| [외부 링크 검사](docs/operation/link-check.md) | 바깥 사이트의 끊긴 주소를 필요할 때 찾기 |
 | [기능 추가 철칙](docs/operation/principles.md) | 새 기능을 넣기 전에 확인할 기준 |
 | [로컬 확인과 빌더 구조](docs/operation/development.md) | 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일 |
 
