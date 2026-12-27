@@ -62,8 +62,8 @@ export class Archive {
    *  body는 정적 그림을 넣기 전의 본문이고, incomplete는 그 그림을 다 만들지 못했다는 뜻이다. text는 페이지 전체이고, 적으면 저자 같은 정보도 견준다. */
   version(page, article, extra, { body = article, incomplete = false, text = null } = {}) {
     const digestOf = (text, files) => {
-      // 미리보기 표시(markdown.js의 resolveLinks)와 그림의 자리 표시는 본문이 아니다.
-      const hash = createHash('sha256').update(text.replace(/ data-(?:preview="\w+"|snap="\d+")|<!--\/?rs-snap:\d+-->/g, '').replace(STILL_URLS, '$1'));
+      // 미리보기 표시(markdown.js의 resolveLinks), 그림의 자리 표시, 행을 가려내는 열의 표시(csvtable.js)는 본문이 아니다.
+      const hash = createHash('sha256').update(text.replace(/ data-(?:preview="\w+"|snap="\d+"|key="[\d,]+")|<!--\/?rs-snap:\d+-->/g, '').replace(STILL_URLS, '$1'));
       for (const p of files) hash.update(p + '\0').update(createHash('sha256').update(readFileSync(path(this.out, p))).digest());
       return hash.digest('hex');
     };
@@ -86,6 +86,12 @@ export class Archive {
   sameAbout(page, version, text) {
     const file = path(this.folder, version, page, 'index.html');
     return isFile(file) && aboutOf(readFileSync(file, 'utf8')) === aboutOf(text);
+  }
+
+  /** 보관한 페이지의 HTML. */
+  html(page, version) {
+    const file = path(this.folder, version, page, 'index.html');
+    return isFile(file) ? readFileSync(file, 'utf8') : '';
   }
 
   url(page, version) {

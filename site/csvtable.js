@@ -76,8 +76,8 @@ export function table(data, file) {
   return { names, rows };
 }
 
-/** name은 파일 이름, href는 내려받을 주소. 행은 limit개까지만 넣고(false면 모두) 나머지는 내려받게 한다. hints(열 이름 → 뜻)는 머리글에 마우스를 올리면 뜬다. 읽을 수 없으면 Problem을 낸다. */
-export function render(data, name, href, limit, hints = new Map()) {
+/** name은 파일 이름, href는 내려받을 주소. 행은 limit개까지만 넣고(false면 모두) 나머지는 내려받게 한다. hints(열 이름 → 뜻)는 머리글에 마우스를 올리면 뜬다. key는 행을 가려내는 열의 자리이고, 있으면 행마다 인용할 수 있다(site.js). 읽을 수 없으면 Problem을 낸다. */
+export function render(data, name, href, limit, hints = new Map(), key = []) {
   const max = limit === false ? Infinity : limit;
   const rows = parse(decode(data), name.toLowerCase().endsWith('.tsv') ? '\t' : ',').filter(r => r.some(c => c.trim()));
   if (!rows.length) throw new Problem('내용이 없습니다');
@@ -89,6 +89,6 @@ export function render(data, name, href, limit, hints = new Map()) {
   const comma = n => n.toLocaleString('en-US');
   const more = body.length > max ? `<span class="csv-more">전체 ${comma(body.length)}행 중 처음 ${comma(max)}행</span>` : '';
   return `<div class="file-tools">${more}<a href="${esc(href)}" download="${esc(name)}">CSV 내려받기</a></div>`
-    + `<div class="csv-scroll" tabindex="0"><table class="csv-data"><thead>${line('th', top)}</thead>\n<tbody>`
+    + `<div class="csv-scroll" tabindex="0"${key.length ? ` data-key="${key.join()}"` : ''}><table class="csv-data"><thead>${line('th', top)}</thead>\n<tbody>`
     + body.slice(0, max).map(r => line('td', r)).join('\n') + '</tbody></table></div>\n';
 }

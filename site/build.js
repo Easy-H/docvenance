@@ -19,6 +19,7 @@ import * as bib from './bib.js';
 import * as feed from './feed.js';
 import { take } from './jssnap.js';
 import { checkBlocks, fileKind, gone, linkTarget, MD, missingFootnotes, parse, plainInline, plainTitle, REMOVED, render, resolveLinks, slugger, urlsIn } from './markdown.js';
+import { table } from './csvtable.js';
 import * as datadict from './datadict.js';
 import { recorder } from './datadiff.js';
 import * as corrections from './corrections.js';
@@ -67,7 +68,8 @@ const CONFIG_KEYS = {
   },
   backlinks: true,        // false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
   corrections: [],        // 정정과 철회. {doc, type, date, notice, versions, replacement}의 목록
-  feed: true,             // false면 바뀐 문서를 알리는 Atom 피드(feed.xml)를 만들지 않는다
+  feed: true,             // false면 바뀐 문서와 데이터를 알리는 Atom 피드(feed.xml, data-feed.xml)를 만들지 않는다
+  search_aliases: null,   // 같은 대상의 다른 표기를 적은 CSV. 검색에서 함께 찾는다
   csv_row_limit: 1000,    // 펼친 CSV 표에 넣을 최대 행 수(머리글 제외). false면 모두 넣는다
   number_captions: {      // 캡션 앞의 번호(표 1:, 그래프 1:, 그림 1:). true나 false 하나로 적으면 모두에 적용한다
     table: true,          // 펼친 CSV, Markdown 표
@@ -209,6 +211,23 @@ function loadBibliography(paths, docs, warn) {
     }
   }
   return refs;
+}
+
+/** 검색에서 함께 찾을 표기 [[대표 표기, 다른 표기, …]]. 첫 열은 대상의 식별자, 둘째 열은 대표 표기, 나머지는 다른 표기다. 식별자가 같은 행은 합친다. */
+function loadAliases(file, docs, warn, notice) {
+  if (file === null) return [];
+  const ok = typeof file === 'string' && !isOutside(file) && /\.(csv|tsv)$/i.test(file) && !normal(file).startsWith('..');
+  if (!ok || !statSync(path(docs, file), { throwIfNoEntry: false })?.isFile()) {
+    warn(`configure.yaml: search_aliases에는 저장소 안의 CSV 파일 하나를 적습니다: ${file}`);
+    return [];
+  }
+  const found = table(readFileSync(path(docs, file)), file), all = new Map();
+  if (!found || found.names.length < 3) warn(`${file}: 식별자, 대표 표기, 다른 표기를 차례로 적은 표여야 합니다`);
+  else found.rows.forEach(([id, ...names], i) => {
+    if (id) all.set(id, [...new Set([...(all.get(id) ?? []), ...names.map(squeeze).filter(Boolean)])]);
+    else notice(`${file}: ${i + 2}행: 식별자가 없어 뺐습니다`);
+  });
+  return [...all.values()].filter(names => names.length > 1);
 }
 
 /** 문서가 링크한 그래프와 웹 페이지가 쓰는 저장소 안의 파일. 판을 보관할 때 함께 담는다. */
@@ -575,7 +594,7 @@ function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show, site
     for (const f of ABOUT) reads.add(f);
     const info = oldInfo(rel => show(v.at, rel), ABOUT.slice(1), data);
     // key와 who는 보이는 것이 같은지 볼 때 쓴다. 본문의 주소에는 커밋이 들어 있어 뺀다.
-    return { ...v, html, reads, info, name: plainTitle(h1(text) ?? basename(v.path, '.md')), key: html.replace(/ (href|src)="[^"]*"/g, ''), who: JSON.stringify(info), codes: parse(text).filter(t => t.type === 'fence' && REMOVED.test(t.info)).map(t => t.content) };
+    return { ...v, html, reads, info, name: plainTitle(h1(text) ?? basename(v.path, '.md')), key: html.replace(/ (href|src|data-key)="[^"]*"/g, ''), who: JSON.stringify(info), codes: parse(text).filter(t => t.type === 'fence' && REMOVED.test(t.info)).map(t => t.content) };
   };
   const textOf = (sha, p) => {
     const data = show(sha, p);
@@ -629,31 +648,53 @@ function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show, site
 
 // ---------------------------------------------------------------- 역링크
 
-const PLACES = /<h([1-6]) id="([^"]*)">(.*?)<\/h\1>|<li id="(fn(\d+))"|<a\b[^>]*?\bhref="([^"]*)"/gs;
+const PLACES = /<h([1-6]) id="([^"]*)">(.*?)<\/h\1>|<li id="(fn(\d+))"|(<a class="ref-cite"[^>]*>[^<]*<\/a>)|<a\b[^>]*?\bhref="([^"]*)"/gs;
+const CITE = /<a class="ref-cite" href="#ref-([^"]*)">([^<]*)<\/a>/g;
 
-/** 완성된 본문에서 {docs: 가리킨 문서 → 절 목록, cites: 인용한 문헌의 키 → 절 목록}. 절은 {slug, name}이고 첫 제목 앞이면 둘 다 비어 있다. */
-function mentions(body, page, mdOf) {
+/** 완성된 본문에서 {docs: 가리킨 문서 → 절 목록, cites: 인용한 문헌의 키 → 인용한 자리 목록}. 절은 {slug, name}이고 첫 제목 앞이면 둘 다 비어 있다.
+ *  인용한 자리는 {id: citeIds가 붙이는 이름, name: 절 이름, at: 쪽수 같은 말}이다. yearOf(키)는 본문 인용에 나오는 연도다. */
+function mentions(body, page, mdOf, yearOf) {
   const docs = new Map(), cites = new Map(), top = { slug: '', name: '' };
   let here = top;
-  for (const [, level, id, inner, note, n, href] of body.matchAll(PLACES)) {
-    let urls = [href];
+  const cite = html => {
+    for (const [, k, text] of html.matchAll(CITE)) {
+      const key = unesc(k), said = unesc(text), year = yearOf(key), from = said.startsWith(year) ? 0 : said.indexOf(`, ${year}`) + 2;
+      if (!cites.has(key)) cites.set(key, []);
+      cites.get(key).push({ id: citeId(key, cites.get(key).length + 1), name: here.name, at: said.slice(from + year.length).replace(/^, /, '') });
+    }
+  };
+  for (const [, level, id, inner, note, n, cited, href] of body.matchAll(PLACES)) {
+    let urls = [href ?? ''];
+    if (cited) cite(cited);
     if (level) {
       here = level === '1' ? top : { slug: unesc(id), name: stripTags(stripFootnoteMarks(inner.replace(/<a class="anchor".*?<\/a>/gs, ''))).trim() };
       urls = [...inner.matchAll(/href="([^"]*)"/g)].map(m => m[1]);  // 제목 안에 건 링크도 센다.
+      cite(inner);
     } else if (note) {
       here = { slug: note, name: `각주 ${n}` };
       urls = [];
     }
     for (const url of urls.map(u => unesc(u))) {
-      const path = unquote(url.split(/[?#]/)[0]), cite = url.startsWith('#ref-');
-      if (!cite && (!path.endsWith('/') || isOutside(url))) continue;
-      const found = cite ? cites : docs, key = cite ? url.slice(5) : mdOf.get(join(page, path));
+      const path = unquote(url.split(/[?#]/)[0]);
+      if (!path.endsWith('/') || isOutside(url)) continue;
+      const key = mdOf.get(join(page, path));
       if (!key) continue;
-      if (!found.has(key)) found.set(key, []);
-      if (!found.get(key).includes(here)) found.get(key).push(here);
+      if (!docs.has(key)) docs.set(key, []);
+      if (!docs.get(key).includes(here)) docs.get(key).push(here);
     }
   }
   return { docs, cites };
+}
+
+const citeId = (key, n) => `cite-${key}-${n}`;
+
+/** 본문의 인용마다 이름을 붙인다. 번호는 mentions와 같이 문헌마다 나온 순서다. */
+function citeIds(text) {
+  const seen = new Map();
+  return text.replace(CITE, (whole, k) => {
+    seen.set(k, (seen.get(k) ?? 0) + 1);
+    return whole.replace('<a ', `<a id="${citeId(k, seen.get(k))}" `);
+  });
 }
 
 /** 이 문서를 언급한 문서 목록. found는 [{url, title, places}]. */
@@ -667,10 +708,11 @@ function backlinksHtml(found) {
   return `<section class="backlinks" aria-labelledby="backlinks-title">\n<h2 id="backlinks-title">이 문서를 언급한 문서</h2>\n<ul>\n${rows}</ul>\n</section>`;
 }
 
-function citedByHtml(found) {
-  if (!found.length) return '';
-  const links = found.map(({ url, title, places: [{ slug }] }) => `<a href="${esc(url)}${slug ? '#' + esc(quote(slug)) : ''}">${esc(title)}</a>`).join(', ');
-  return `<span class="cited-by">이 문헌을 인용한 다른 문서: ${links}</span>`;
+/** 문헌 아래에 붙는, 이 문서와 다른 문서에서 인용한 자리. */
+function citedByHtml(own, others) {
+  const links = (url, places) => places.map(({ id, name, at }) => `<a href="${esc(url)}#${esc(quote(id))}">${esc([name || '첫머리', at].filter(Boolean).join(', '))}</a>`).join(' · ');
+  return (own.length ? `<span class="cited-by">인용한 곳: ${links('', own)}</span>` : '')
+    + (others.length ? `<span class="cited-by">이 문헌을 인용한 다른 문서: ${others.map(({ url, title, places }) => `<a href="${esc(url)}">${esc(title)}</a> › ${links(url, places)}`).join(', ')}</span>` : '');
 }
 
 
@@ -746,6 +788,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
     else if (!files.has(normal(given))) warn(`configure.yaml: theme.css 파일 ${given}가 없습니다(_나 .으로 시작하는 파일과 폴더는 사이트에 넣지 않습니다)`);
     else css = normal(given);
   }
+  const aliases = loadAliases(cfg.search_aliases, docs, warn, notice), aliasText = JSON.stringify(aliases);
   const cssFiles = css ? [...filesFrom([css], p => files.has(p), p => readFileSync(path(docs, p)))].sort(compare) : [];
   const siteName = String(cfg.title || titles.get('README.md') || repo.split('/')[1]), tree = site.tree();
   const footer = (cfg.footer ? `<div>${MD.render(cfg.footer)}</div>` : '') + POWERED_BY;
@@ -790,6 +833,16 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
     return { md, source, page, title, env, tokens };
   });
   for (const d of docsRead) Object.assign(d, scan(d.tokens, d.env, p => files.has(p), read));
+  // 데이터가 바뀐 소식. 숨긴 커밋은 빼고, 목차에서 뺀 문서에만 쓰인 데이터는 알리지 않는다.
+  const changes = [], usedIn = Map.groupBy(docsRead.filter(d => !site.hidden.has(d.md)).flatMap(d => [...new Set(d.uses.map(u => u.file))].map(file => ({ file, d }))), x => x.file);
+  for (const [file, list] of hasFeed ? usedIn : []) {
+    if (!commitOf(file)) continue;  // 커밋하지 않은 파일
+    const pages = list.map(({ d }) => ({ title: d.title, url: quote(site.pageUrl(d.md), ':/') }));
+    for (const v of timemachine.revisions(docs, file)) {
+      if (v.how === 'renamed' || tm.hide_commits.some(c => v.sha.startsWith(String(c).toLowerCase()))) continue;
+      changes.push({ ...v, file: v.path, pages, url: `https://github.com/${repo}/commit/${v.sha}` });
+    }
+  }
   const bodies = new Map();
   for (const d of docsRead) {
     resolveLinks(d.tokens, d.env);
@@ -807,12 +860,14 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
 
   /** 어느 페이지나 같은 값. root는 사이트 맨 위로 가는 상대 주소다. */
   const common = root => ({
-    site_name: esc(siteName), root, ver, repo: esc(repo), endpoint: esc(endpoint.replace(/\/+$/, '')), csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
+    site_name: esc(siteName), root, ver, aliases: aliases.length ? sha256(aliasText).slice(0, 8) : '', repo: esc(repo), endpoint: esc(endpoint.replace(/\/+$/, '')), csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
     theme_style: themeStyle(cfg.theme), default_theme: ['light', 'dark'].includes(cfg.theme.default) ? cfg.theme.default : '', html_class: cfg.theme.animation ? '' : ' no-motion',
-    footer: `<footer class="site-footer">${footer}${corrected.length ? `<p class="feed-link"><a href="${root}${corrections.PAGE}/">정정과 철회</a></p>` : ''}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">Atom 피드</a></p>` : ''}</footer>`,
+    footer: `<footer class="site-footer">${footer}${corrected.length ? `<p class="feed-link"><a href="${root}${corrections.PAGE}/">정정과 철회</a></p>` : ''}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">Atom 피드</a></p>` : ''}${changes.length ? `<p class="feed-link"><a href="${root}data-feed.xml">데이터 피드</a></p>` : ''}</footer>`,
     custom_css: css ? `<link rel="stylesheet" href="${root}${esc(quote(css))}?v=${ver}">` : '',
   });
-  const feedLink = root => hasFeed ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(siteName)}" href="${root}feed.xml">` : '';
+  const feedLink = root => (hasFeed ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(siteName)}" href="${root}feed.xml">` : '')
+    + (changes.length ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(siteName)}: 데이터 변경" href="${root}data-feed.xml">` : '');
+  if (aliases.length) writeFileSync(path(out, 'assets/aliases.json'), aliasText);
   const fill = (text, values) => text.replace(/\$(?:\{(\w+)\}|(\w+))/g, (_, a, b) => values[a ?? b]);
   for (const d of docsRead) {
     const { md, page, title, body, source, env } = d, data = front.get(md), commit = d.commit = commitOf(md);
@@ -845,8 +900,10 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
   const linked = new Map(), cited = new Map();
   if (cfg.backlinks) {
     const mdOf = new Map(docsRead.map(d => [d.page, d.md]));
-    for (const d of docsRead.filter(d => !site.hidden.has(d.md))) {
-      const found = mentions(d.body, d.page, mdOf);
+    for (const d of docsRead) {
+      const found = mentions(d.body, d.page, mdOf, key => bib.year(refs.get(key)) + (d.env.suffix?.get(key) ?? ''));
+      d.cites = found.cites;
+      if (site.hidden.has(d.md)) continue;
       for (const [all, some] of [[linked, found.docs], [cited, found.cites]]) {
         for (const [key, places] of some) all.set(key, [...(all.get(key) ?? []), { md: d.md, title: d.title, places }]);
       }
@@ -868,6 +925,8 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
     const { md, page, title, commit, info } = d, dest = path(out, page, 'index.html');
     let history = '', now = '', text = readFileSync(dest, 'utf8'), pinned = '';
     // 기록이 일부만 있으면(commits가 비면) 만들지 않는다.
+    let rows = false;  // 인용한 판에서도 표의 행을 찾을 수 있는가. 이 기능이 없던 때에 보관한 판에서는 찾지 못한다
+    const rowKeys = html => (html.match(/ data-key="[\d,]+"/g) ?? []).join();
     const open = tm.enabled && commits.size && !tmHidden.includes(md);  // 옛 내용을 보여도 되는 문서
     if (open) {
       const versions = oldVersions(site, md, docs, seen, tables, line, showOnce, siteName);
@@ -875,14 +934,17 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
       if (versions.length > 1) history = timemachine.write(path(out, page, '_history'), versions, libs);
       // 판이 하나뿐이어도 나중에 바뀌면 이 주소로 지금 판이 열린다.
       now = versions[0]?.sha ?? commit?.sha ?? '';
+      rows = !!versions.length && rowKeys(versions[0].html) === rowKeys(d.body);
       if (now) pinned = `${site.pageUrl(md)}?v=${now.slice(0, 10)}`;
     }
     let kept = null;
     if (vault) {
       kept = vault.version(page, text.slice(text.indexOf('<article'), text.lastIndexOf('</article>')), d.extra, { body: d.body, incomplete: incomplete.has(page), text });
       pinned = vault.url(page, kept.version);
+      rows = kept.isNew || rowKeys(vault.html(page, kept.version)) === rowKeys(d.body);
     }
     const cite = citation({ md, source: site.source(md), title, siteName, authors: info.authors.map(a => a.name), url: site.pageUrl(md), repo, commit, doi: info.doi, version: pinned });
+    if (rows && rowKeys(d.body)) cite.parts.rows = true;
     // 문장을 골라 보낸 제안에 남길 판. 판의 주소가 없으면 GitHub의 그 커밋으로 잇는다.
     const sha = now || commit?.sha;
     const version = sha ? { name: sha.slice(0, 7), url: quote(pinned || `https://github.com/${repo}/blob/${sha}/${site.source(md)}`, ':/?=%') } : { name: '', url: '' };
@@ -895,7 +957,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
     // 다른 문서가 바뀌었다고 이 문서의 새 판이 생기지 않게, 판을 정하고 보관한 뒤에 넣는다.
     const others = found => (found ?? []).filter(x => x.md !== md).map(x => ({ ...x, url: site.linkTo(x.md, page) }));
     text = replaceOnce(text, BACKLINKS_MARK, evidence(d, docsRead, site, read, cfg.backlinks) + backlinksHtml(others(linked.get(md))));
-    text = text.replace(/(<li id="ref-([^"]+)">.*?)(<\/li>)/g, (_, row, key, end) => row + citedByHtml(others(cited.get(unesc(key)))) + end);
+    if (cfg.backlinks) text = citeIds(text).replace(/(<li id="ref-([^"]+)">.*?)(<\/li>)/g, (_, row, key, end) => row + citedByHtml(d.cites.get(unesc(key)) ?? [], others(cited.get(unesc(key)))) + end);
     writeFileSync(dest, text);
   }
   // 보관한 판이 이 페이지를 가리키므로, 판을 보관하면 알린 것이 없어도 만든다.
@@ -919,6 +981,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
   if (hasFeed && !files.has('feed.xml')) {
     writeFileSync(path(out, 'feed.xml'), feed.atom(shown.filter(d => d.commit), siteName, quote(site.url, ':/'), repo.split('/')[0]));
   }
+  if (changes.length && !files.has('data-feed.xml')) writeFileSync(path(out, 'data-feed.xml'), feed.dataAtom(changes, siteName, quote(site.url, ':/'), repo.split('/')[0]));
   writeFileSync(path(out, '.nojekyll'), '');
 
   if (base) report(review(docs, base, docsRead, { number_sections: cfg.number_sections, number_captions: captionKinds(cfg), bib: refs }), notice, s => console.log(s));

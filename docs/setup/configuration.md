@@ -33,7 +33,8 @@ time_machine:
   hide_commits: ["1a2b3c4"]       # 보이지 않을 판. 커밋 해시 앞 7자 이상을 따옴표로 감싼다
 backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다
 corrections: []                 # 정정하거나 철회한 문서. 쓰는 법은 「정정과 철회」
-feed: true                      # false면 바뀐 문서를 알리는 Atom 피드를 만들지 않는다
+feed: true                      # false면 바뀐 문서와 데이터를 알리는 Atom 피드를 만들지 않는다
+search_aliases: names.csv       # 같은 대상의 다른 표기를 적은 CSV. 검색에서 함께 찾는다. 없으면 뺀다
 csv_row_limit: 1000             # 펼친 CSV 표에 넣을 최대 행 수(머리글 제외). false면 모두 넣는다
 number_captions: true             # 캡션 앞에 「표 1:」, 「그래프 1:」, 「그림 1:」을 붙인다. 하나씩 정하려면 {table: true, graph: false, figure: true}
 number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같은 번호를 붙인다
@@ -73,7 +74,7 @@ number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같�
 
 ## 항목별 설명
 
-[저자·DOI·라이선스](../citation/page-info.md), [참고문헌](../writing/bibliography.md), [타임머신](../citation/time-machine.md), [정정과 철회](../citation/corrections.md), [CSV 표의 행 수](../visuals/csv-table.md), [캡션 번호와 절 번호](../writing/references.md)
+[저자·DOI·라이선스](../citation/page-info.md), [참고문헌](../writing/bibliography.md), [다른 표기로 찾기](search.md#다른-표기로-찾기), [타임머신](../citation/time-machine.md), [정정과 철회](../citation/corrections.md), [CSV 표의 행 수](../visuals/csv-table.md), [캡션 번호와 절 번호](../writing/references.md)
 
 ---
 

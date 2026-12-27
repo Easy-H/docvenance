@@ -29,7 +29,7 @@ export const show = (docs, sha, file) => git(docs, 'show', `${sha}:./${file}`);
 
 const titleOf = subject => subject.replace(/^[a-z]+(\([^)]*\))?!?:\s*/, '');
 
-/** 파일이 바뀐 커밋을 최신부터: {sha, date, title, path}. 이름이 바뀌기 전까지 따라간다. */
+/** 파일이 바뀐 커밋을 최신부터: {sha, date, title, path, how}. how는 'added', 'renamed'(내용은 그대로), 'changed'다. 이름이 바뀌기 전까지 따라간다. */
 export function revisions(docs, file) {
   const log = git(docs, 'log', '--follow', '--relative', '--name-status', '--format=%x01%H%x1f%cI%x1f%s', '--', file);
   const out = [];
@@ -38,7 +38,7 @@ export function revisions(docs, file) {
     const [sha, date, ...subject] = head.split('\x1f');
     const status = rest.find(r => r.includes('\t'));
     if (!status || status.startsWith('D')) continue;
-    out.push({ sha, date, title: titleOf(subject.join('\x1f')), path: status.split('\t').at(-1) });
+    out.push({ sha, date, title: titleOf(subject.join('\x1f')), path: status.split('\t').at(-1), how: status[0] === 'A' ? 'added' : /^[RC]100/.test(status) ? 'renamed' : 'changed' });
   }
   return out;
 }
@@ -150,7 +150,7 @@ class Node {
     return this.#key ??= squeeze(this.raw.replace(GONE, '<gone>')
       .replace(/<sup class="footnote-ref">.*?<\/sup>/gs, '<fn>')
       .replace(/ <a [^>]*class="footnote-backref".*?<\/a>|<a class="anchor".*?<\/a>/gs, '')
-      .replace(/ (id|aria-label|data-id)="[^"]*"/g, '')
+      .replace(/ (id|aria-label|data-id|data-key)="[^"]*"/g, '')
       .replace(/href="#[^"]*"/g, 'href="#"')
       .replace(/\/(blob|raw|tree)\/[0-9a-f]{40}\//g, '/'));
   }

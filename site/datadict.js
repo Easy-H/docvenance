@@ -247,6 +247,14 @@ function keyReader(names, schema, key) {
   return { id: r => columns.some(c => c.missing.has(r[c.i])) ? null : JSON.stringify(columns.map(c => String(c.read?.(r[c.i]) ?? r[c.i]))), at: columns.map(c => c.i) };
 }
 
+/** 행 하나를 가려내는 기본 키의 자리(왼쪽부터 0). 적지 않았거나, 전체 자료에서 비었거나 겹치는 행이 있으면 빈 목록이다. found는 표다. */
+export function keyColumns(dict, found) {
+  const key = primaryKeyOf(dict);
+  if (!key.length || !found) return [];
+  const { gone, id, at } = keyReader(found.names, dict.schema, key), ids = gone ? [null] : found.rows.map(id);
+  return ids.includes(null) || new Set(ids).size < ids.length ? [] : at;
+}
+
 /** 데이터 파일을 표로 읽는다. 볼 수 없는 형식이거나 너무 크면 undefined, 표가 아니면 null. */
 function tableOf(p, data, resource) {
   const dialect = isObject(resource.dialect) ? resource.dialect : {}, comma = /\.tsv$/i.test(p) ? '\t' : ',';
