@@ -115,7 +115,7 @@ export function bundle({ docs, repo, version, out }, notice = s => console.log(`
 
 /** Release의 설명. 앞 버전(가까운 태그) 뒤로 바뀐 자료, 그 자료를 쓴 절, 새 정정과 철회를 적는다. */
 function notes({ docs, sha, tree, files, cfg, hidden, titles, pages, env, made, bytes }) {
-  const out = [], code = p => `\`${p.replaceAll('`', '')}\``, md = s => s.replace(/[\\`*_[\]<>|]/g, '\\$&'), prev = git(docs, 'describe', '--tags', '--abbrev=0', `${sha}^`)?.toString().trim();
+  const out = [], code = p => `\`${p.replaceAll('`', '')}\``, md = s => s.replace(/[\\`*_[\]<>|]/g, '\\$&'), prev = git(docs, 'describe', '--tags', '--abbrev=0', '--exclude=edition/*', `${sha}^`)?.toString().trim();
   if (made) out.push(`## 자료 묶음\n\n${code(basename(made))}에 자료와 열 설명, 이용 조건 등 ${files.length}개 파일(${size(bytes)})과 파일 목록 ${code(MANIFEST)}이 있습니다. 커밋 ${sha.slice(0, 10)}의 내용입니다.`);
   const old = prev ? treeOf(docs, prev) : null, was = new Set(old ? packedFiles([...old.names], old.read).files : []);
   if (old) {

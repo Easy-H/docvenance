@@ -52,6 +52,8 @@ test('앞 버전 뒤로 바뀐 자료와 정정을 설명에 적는다', async (
   await make('v1');
   assert.ok(!read(out, 'notes.md').includes('바뀐 자료'));
   git(docs, 'tag', 'v1');
+  save({ 'note.txt': '판' });
+  git(docs, 'tag', 'edition/2');  // 정식 판의 태그는 자료의 앞 버전이 아니다
   save({ 'data/인구.csv': '지역,인구\n가,20\n', 'data/b.csv': 'x\n1\n', 'data/datapackage.json': pack({ path: '인구.csv' }, { path: 'b.csv' }),
     'configure.yaml': 'nav: {hide: [숨김.md]}\ncorrections:\n  - {doc: README.md, type: correction, date: 2026-01-02, notice: 사유.md}\n  - {doc: 숨김.md, type: retraction, date: 2026-01-02, notice: 사유.md}\n' });
   git(docs, 'tag', 'v2');
