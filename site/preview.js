@@ -1,9 +1,11 @@
 // 문서 폴더를 사이트로 만들어 브라우저에 띄우고, 파일을 저장할 때마다 다시 만들어 새로고침한다.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, watch } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { filesIn } from './archive.js';
 import { createServer, listen } from './server.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -37,6 +39,22 @@ function openBrowser(url) {
   spawn(command, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();  // 열 수 없으면 주소를 보고 직접 연다
 }
 
+/** 만든 판을 남겨 두는 <문서 폴더>/_build/preview/archive. 빌더나 저장소 이름이 달라졌거나 만들다 끊겼으면 비운다. */
+function cacheOf(docs, settings) {
+  const top = join(docs, '_build'), cache = join(top, 'preview'), stamp = join(cache, 'builder'), archive = join(cache, 'archive');
+  const hash = createHash('sha256').update(JSON.stringify(settings));
+  for (const file of filesIn(HERE).sort()) hash.update(file).update(readFileSync(join(HERE, file)));
+  const key = hash.digest('hex');
+  mkdirSync(cache, { recursive: true });
+  if (!existsSync(join(top, '.gitignore'))) writeFileSync(join(top, '.gitignore'), '*\n');
+  if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== key || existsSync(join(cache, 'building'))) {
+    rmSync(archive, { recursive: true, force: true });
+    rmSync(join(cache, 'building'), { force: true });
+    writeFileSync(stamp, key);
+  }
+  return { archive, building: join(cache, 'building') };
+}
+
 /** 끝내라는 신호(Ctrl+C)를 받을 때까지 돌아간다. */
 export async function preview({ docs, repo, endpoint, port, open }) {
   docs = resolve(docs);
@@ -50,21 +68,18 @@ export async function preview({ docs, repo, endpoint, port, open }) {
       return Promise.resolve();
     }
     const out = join(temp, String(++count)), start = Date.now();
-    // 커밋이 있으면 배포본처럼 판과 /beta/를 나눈다. 판은 커밋마다 한 번만 만들고, 저장할 때는 다시 쓴다.
+    // 커밋이 있으면 배포본처럼 판과 /beta/를 나눈다. 만든 판은 남겨 두고 새 판만 더 만든다.
     head = headOf(docs);
-    const archive = head && join(temp, `archive-${head}`);
-    for (const name of readdirSync(temp)) {
-      const folder = join(temp, name);
-      // 지난 커밋의 것과, 다 만들지 못한 것은 지운다.
-      if (name.startsWith('archive-') && (folder !== archive || !existsSync(join(folder, 'editions.json')))) rmSync(folder, { recursive: true, force: true });
-    }
+    const cache = head && cacheOf(docs, [repo, endpoint]);
+    if (cache) writeFileSync(cache.building, '');
     // 빌더의 코드를 고쳐도 바로 적용되게 따로 띄운다.
-    builder = spawn(process.execPath, [join(HERE, 'cli.js'), 'build', docs, '--repo', repo, '--endpoint', endpoint, '--out', out, '--no-stills', '--quiet', ...(archive ? ['--archive', archive, '--local'] : [])],
+    builder = spawn(process.execPath, [join(HERE, 'cli.js'), 'build', docs, '--repo', repo, '--endpoint', endpoint, '--out', out, '--no-stills', '--quiet', ...(cache ? ['--archive', cache.archive, '--local'] : [])],
       // 판을 만드는 작업 폴더도 끝낼 때 함께 지워지게 임시 폴더를 이 안에 둔다.
       { stdio: 'inherit', env: { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp } });
     return new Promise(done => builder.on('close', code => {
       builder = null;
       if (existsSync(join(out, '.nojekyll'))) {
+        if (cache) rmSync(cache.building, { force: true });
         const old = shown;
         shown = out;
         if (old) rmSync(old, { recursive: true, force: true });

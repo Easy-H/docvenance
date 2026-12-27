@@ -238,6 +238,17 @@ async function publishTagged(options, folder, record, say) {
   }
 }
 
+/** 로컬에서 남겨 둔 판을 그대로 써도 되는가. 아니면 처음부터 다시 만든다. */
+function reusable(docs, record, head) {
+  const tags = git(docs, 'tag', '-l', 'edition/*')?.toString().split('\n').filter(Boolean) ?? [];
+  // 배포한 적이 없으면, 첫 배포처럼 지금 커밋을 판으로 보인다.
+  if (!tags.length && record.scanned !== head) return false;
+  const made = new Map(record.editions.map(e => [`edition/${e.dir}`, e.commit]));
+  if (tags.some(t => made.get(t) !== git(docs, 'rev-parse', `${t}^{commit}`).toString().trim())) return false;
+  // 태그가 없는 판은 미리 보기가 만든 것이다. 그 커밋이 지금 기록에 없으면 버린다.
+  return record.editions.every(e => tags.includes(`edition/${e.dir}`) || git(docs, 'merge-base', '--is-ancestor', e.commit, head) !== null);
+}
+
 /** 새로 발행할 커밋을 찾아 차례로 발행한다. 마지막으로 처리한 커밋을 돌려준다. */
 async function publishNew(options, folder, record, head, say) {
   const { docs } = options, used = new Set(record.editions.map(e => e.version));
@@ -392,13 +403,18 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
   const head = git(docs, 'log', '-1', '--format=%H')?.toString().trim();
   if (!head) throw new Problem('판을 관리하려면 git 저장소여야 합니다');
   mkdirSync(folder, { recursive: true });
-  const record = { editions: [], ...json(path(folder, RECORD), {}) };
+  let record = { editions: [], ...json(path(folder, RECORD), {}) };
   const notes = [], say = (text, warning = false) => {
     notes.push(text);
     if (warning && process.env.GITHUB_ACTIONS) console.log(`::warning::${text}`);
     else if (!quiet || warning) console.log(text);
   };
 
+  if (local && record.editions.length && !reusable(docs, record, head)) {
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    record = { editions: [] };
+  }
   if (local && !record.editions.length) await publishTagged(options, folder, record, say);
 
   const now = versionAt(docs, head);
