@@ -1817,6 +1817,20 @@ window.rsRenderEmbeds = (function () {
       });
       return groups;
     }
+    // 제목 아래의 저자 줄, DOI와 라이선스, 인용문을 그 판의 것으로 바꾼다.
+    function aboutNow() {
+      var line = $('.byline', article), items = '';
+      article.querySelectorAll('.page-meta [data-about]').forEach(function (x) { items += x.outerHTML; });
+      return { byline: line ? line.outerHTML : '', items: items, cite: $('#cite p').textContent, bibtex: $('#cite pre').textContent };
+    }
+    function setAbout(a) {
+      if (!a) return;
+      article.querySelectorAll('.byline, .page-meta [data-about]').forEach(function (x) { x.remove(); });
+      $('.page-meta', article).insertAdjacentHTML('beforebegin', a.byline);
+      $('.page-meta [data-cite]', article).insertAdjacentHTML('beforebegin', a.items);
+      $('#cite p').textContent = a.cite;
+      $('#cite pre').textContent = a.bibtex;
+    }
     function release() { if (hold) hold(); hold = null; }
     function go(i) {
       release();
@@ -1869,6 +1883,7 @@ window.rsRenderEmbeds = (function () {
         clear();
         article.prepend(live.head);
         article.append(live.tail);
+        setAbout(live.about);
         current = null;
         toc();
         // 이전 판을 보는 동안 테마가 바뀌었으면 테마 색으로 그리는 것을 다시 그린다.
@@ -1890,7 +1905,7 @@ window.rsRenderEmbeds = (function () {
         release();
         found();
         if (!live) {
-          live = { head: document.createDocumentFragment(), tail: document.createDocumentFragment(), toc: ($('.toc') || {}).innerHTML || '' };
+          live = { head: document.createDocumentFragment(), tail: document.createDocumentFragment(), toc: ($('.toc') || {}).innerHTML || '', about: aboutNow() };
           liveTheme = themeNow();
           clear(live);
         } else clear();
@@ -1900,6 +1915,7 @@ window.rsRenderEmbeds = (function () {
         var titles = document.createDocumentFragment();
         for (var h1 = t.content.firstElementChild; h1 && h1.tagName === 'H1' && (!titles.children.length || h1.querySelector(':scope > del:only-child')); h1 = t.content.firstElementChild) titles.append(h1);
         article.prepend(titles);
+        setAbout(newest ? live.about : d.about);
         current = x;
         if (!bar) {
           bar = make('div', 'tm-bar');
@@ -1911,7 +1927,7 @@ window.rsRenderEmbeds = (function () {
           $('.page-meta', article).after(bar);
         }
         article.append(t.content);
-        var note = !diff ? '' : x.label === 'major' ? ' · 크게 재구성되어 변경 내용을 색칠하지 않음' : x.label === 'first' ? ' · 첫 판이라 비교할 앞 판이 없음' : d.same ? ' · 화면에 보이는 글은 앞 판과 같음' : ' · 바로 앞 판과 비교';
+        var note = !diff ? '' : x.label === 'major' ? ' · 크게 재구성되어 변경 내용을 색칠하지 않음' : x.label === 'first' ? ' · 첫 판이라 비교할 앞 판이 없음' : d.same ? ' · 본문에 보이는 글은 앞 판과 같음' : ' · 바로 앞 판과 비교';
         bar.firstChild.textContent = (newest ? '최신 판' : '이전 판을 보는 중') + ' · ' + x.date.slice(0, 10) + ' ' + x.date.slice(11, 16) + ' · ' + x.title + note;
         body.classList.toggle('tm-old', !newest);
         address(newest ? null : x.v, push);

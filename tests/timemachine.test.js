@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { filesIn } from '../site/archive.js';
 import { browserTest } from './browser.js';
-import { commit, git, maker, read, serve, writeFiles } from './helpers.js';
+import { build as runBuild, commit, git, maker, read, serve, writeFiles } from './helpers.js';
 
 const csv = n => `지역,인구\n가,${n}\n`, md = text => `# 글\n\n${text}\n\n[지역별 인구](data/a.csv)\n`;
 const BASE = { 'README.md': md('처음'), 'data/a.csv': csv(10), 'configure.yaml': 'time_machine: true\n' };
@@ -110,6 +110,38 @@ test('병합한 PR의 판에는 배포된 때의 표가 나온다', async () => 
   assert.ok(make.docs);
 });
 
+test('판마다 그때의 저자, DOI, 라이선스가 나온다', async () => {
+  const { save, build } = repo(), config = more => `time_machine: true\n${more}`, about = (r, v) => JSON.parse(read(r.out, '_history', `${v}.json`)).about;
+  const a = save({ ...BASE, 'configure.yaml': config('authors: [김연구]\n'), '딴 글.md': '---\nauthors: [임꺽정]\ndoi: 10.1000/own\nlicense: MIT\n---\n\n# 딴 글\n' });
+  assert.equal(pinned(await build()), a);
+  const b = save({ 'configure.yaml': config('authors: [이연구]\n') });
+  assert.equal(pinned(await build()), b);
+  const c = save({ 'configure.yaml': config('authors: [이연구]\ndoi: 10.1000/x\nlicense: CC-BY-4.0\n') });
+  save({ 'configure.yaml': config('license: CC-BY-4.0\n'), 'CITATION.cff': 'authors: [{family-names: 이, given-names: 연구}]\ndoi: 10.1000/x\n' });  // 적는 자리만 옮겼다
+  save({ 'configure.yaml': config('license: CC-BY-4.0\nfeed: false\n') });
+  const broken = save({ 'configure.yaml': 'authors: {가: [' });
+  const odd = save({ 'configure.yaml': config('authors: {name: 가}\n') });
+  const last = save({ 'configure.yaml': config('license: CC-BY-4.0\n'), 'data/a.csv': csv(20) });
+  const r = await build(), list = versions(r);
+  assert.deepEqual(list.map(v => [v.v, v.what]), [[last, '데이터 수정'], [odd, '저자 정보 수정'], [broken, '저자 정보 수정'], [c, '저자 정보 수정'], [b, '저자 정보 수정'], [a, undefined]]);
+  assert.deepEqual([a, b, c].map(v => about(r, v).byline.replace(/<[^>]+>/g, '').trim()), ['김연구', '이연구', '이연구']);
+  assert.ok(!about(r, b).items && about(r, c).items.includes('DOI 10.1000/x') && about(r, c).items.includes('CC BY 4.0'));
+  assert.ok(about(r, a).cite.startsWith('김연구. 「글」') && about(r, a).cite.endsWith(`(인용한 판: https://owner.github.io/repo/?v=${a})`));
+  assert.match(about(r, c).cite, /2026-01-01 수정/);  // 문서는 고치지 않았다
+  assert.ok(about(r, a).bibtex.includes('author = {김연구}'));
+  assert.equal(versions(r, '딴 글').length, 0);  // 저자 정보를 따로 적은 문서
+});
+
+test('폴더 하나만 사이트로 만들어도 저장소 맨 위의 CITATION.cff가 바뀐 것을 안다', async () => {
+  const { make, save } = repo(), cff = name => `authors: [{name: ${name}}]\n`;
+  save({ 'site-docs/README.md': '# 글\n', 'site-docs/configure.yaml': 'time_machine: true\n', 'CITATION.cff': cff('김연구') });
+  save({ 'CITATION.cff': cff('이연구') });
+  const r = await runBuild(join(make.docs, 'site-docs'), make.out, ['--no-stills']);
+  assert.equal(r.code, 0, r.stderr);
+  const list = versions({ out: make.out });
+  assert.deepEqual(list.map(v => JSON.parse(read(make.out, '_history', `${v.v}.json`)).about.byline.match(/author">(.*?)</)[1]), ['이연구', '김연구']);
+});
+
 test('PR에서 숨긴 커밋의 값은 그 PR의 다른 판에도 나오지 않는다', async () => {
   const { save, build, git } = repo();
   save(BASE);
@@ -164,4 +196,28 @@ browserTest('인용한 주소를 다시 열면 그때의 표로 가고, 열 수 
   await page.locator('.tm-list button').last().click();
   await expect(page.locator('body')).toHaveClass(/tm-old/);
   await expect(alert).toHaveCount(0);
+});
+
+browserTest('옛 판에서는 저자와 인용문도 그때의 것이고, 최신 판으로 가면 되돌린다', async open => {
+  const { save, build } = repo(), page = await open('', { network: true }), config = more => `time_machine: true\n${more}`;
+  const a = save({ ...BASE, 'configure.yaml': config('') }), b = save({ 'configure.yaml': config('authors: [김연구]\ndoi: 10.1000/old\n') });
+  save({ 'configure.yaml': config('authors: [이연구, 박연구]\nlicense: CC-BY-4.0\n') });
+  await page.goto((await serve((await build()).out)).replace(/repo\/$/, 'out/') + `?v=${b}`);
+  const names = page.locator('.byline .author'), meta = page.locator('.page-meta'), cite = page.locator('#cite p');
+  await expect(names).toHaveText(['김연구']);
+  await expect(meta).toContainText('DOI 10.1000/old');
+  await expect(meta).not.toContainText('CC BY');
+  await page.click('[data-cite]');
+  await expect(cite).toContainText(`김연구. 「글」`);
+  await expect(cite).toContainText(`?v=${b}`);
+  await page.keyboard.press('Escape');
+  await page.click('[data-tm]');
+  await page.locator(`.tm-list [data-v="${a}"]`).click();
+  await expect(names).toHaveCount(0);
+  await page.locator('.tm-bar button', { hasText: '최신 판으로' }).click();
+  await expect(names).toHaveText(['이연구', '박연구']);
+  await expect(meta).toContainText('CC BY 4.0');
+  await expect(meta).not.toContainText('DOI');
+  await expect(cite).toContainText('이연구, 박연구. 「글」');
+  assert.ok(await page.evaluate(() => document.querySelector('.byline').nextElementSibling.matches('.page-meta')));
 });

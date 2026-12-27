@@ -272,6 +272,25 @@ function loadCff(docs, notice) {
   return file ? paper.fromCff(loose(readFileSync(file)), notice) : {};
 }
 
+/** 그때의 configure.yaml과 CITATION.cff에 적힌 저자, DOI, 라이선스. read(경로)는 그때의 파일이다. 지금 고칠 수 없는 것이므로 잘못은 알리지 않는다. */
+function oldInfo(read, places, data) {
+  const quiet = () => {}, yaml = f => {
+    try {
+      const raw = parseYaml(loose(read(f) ?? Buffer.alloc(0)));
+      return isObject(raw) ? raw : {};
+    } catch {
+      return {};
+    }
+  };
+  try {
+    const { authors, doi, license } = yaml('configure.yaml'), cfg = { authors, doi, license }, cff = places.map(p => read(p)).find(Boolean);
+    for (const [k, v] of Object.entries(cff ? paper.fromCff(loose(cff), quiet) : {})) cfg[k] ??= v;
+    return paper.read({ ...cfg, authors: cfg.authors ?? [] }, data, '', quiet);
+  } catch {  // 적은 꼴이 잘못되어 그때도 사이트를 만들 수 없었다
+    return { authors: [], doi: null, license: null };
+  }
+}
+
 /** configure.yaml을 읽어 기본값과 합친다. 적지 않은 저자, DOI, 라이선스는 CITATION.cff에서 읽는다. 모르는 키는 경고만 한다. */
 function loadConfig(docs, warn, notice) {
   const file = path(docs, 'configure.yaml');
@@ -397,17 +416,20 @@ function citation({ md, source, title, siteName, authors, url, repo, commit, doi
   return { text, bibtex: `@misc{${key},\n${fields.map(([k, v]) => `  ${k} = ${v}`).join(',\n')}\n}`, parts: { ...parts, key } };
 }
 
+/** 제목 아래의 저자 줄과, 정보 줄의 DOI와 라이선스. 타임머신은 data-about이 붙은 것을 그때의 것으로 바꾼다(site.js). */
+const aboutHtml = info => ({ byline: paper.byline(info), items: paper.items(info).map(x => x.replace(/^<\w+/, '$& data-about')).join('') });
+
 /** 제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보, 인쇄 버튼. seen은 지금 판의 {name, url}이다. */
 function pageMeta({ source, repo, commit, cite, info, history, seen }) {
   const link = (kind, text) => `<a href="${esc(blobUrl(repo, 'main', source, kind))}" target="_blank" rel="noopener">${text}</a>`;
-  const items = [
+  const about = aboutHtml(info), items = [
     ...(commit ? [`<span>최종 수정 <time datetime="${commit.date}">${commit.date}</time></span>`, link('commits', '변경 이력')] : []),
     ...(history ? [`<button type="button" aria-haspopup="dialog" data-tm="${history}">타임머신</button>`] : []),
-    link('blob', '원문 보기'), ...paper.items(info),
+    link('blob', '원문 보기'), about.items,
     '<button type="button" aria-haspopup="dialog" data-cite>인용</button>', '<button type="button" data-print>인쇄·PDF</button>'];
   const copy = (extra = '') => `<button type="button" data-copy${extra}>복사</button>`;
   const close = '<button class="icon-btn" type="button" aria-label="닫기" data-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>';
-  return `${paper.byline(info)}<div class="page-meta" data-version="${esc(seen.name)}" data-version-url="${esc(seen.url)}">${items.join('')}</div>\n`
+  return `${about.byline}<div class="page-meta" data-version="${esc(seen.name)}" data-version-url="${esc(seen.url)}">${items.join('')}</div>\n`
     + `<dialog class="fb cite" id="cite" aria-labelledby="cite-title" data-parts="${esc(JSON.stringify(cite.parts))}"><div class="fb-head"><strong id="cite-title">이 문서 인용하기</strong>${close}</div>`
     + `<div><strong>인용문</strong>${copy(' autofocus')}<p>${esc(cite.text)}</p></div>`
     + `<div><strong>BibTeX</strong>${copy()}<pre>${esc(cite.bibtex)}</pre></div></dialog>\n`;
@@ -552,15 +574,16 @@ function tocHtml(toc) {
 const tagUrls = tags => Object.fromEntries([...tags.matchAll(/(?:href|src)="([^"]+)"\s+integrity="([^"]+)"/g)].map(m => [m[1], m[2]]));
 
 /** 문서의 판을 최신부터 렌더링한다. 문서가 그대로여도 펼친 표나 참고문헌이 바뀌어 보이는 글이 달라졌으면 한 판이다. seen에는 본 커밋을 모은다.
+ *  저자, DOI, 라이선스도 그때의 것을 읽고, 달라졌으면 판이다.
  *  판의 sha는 그 판을 부르는 커밋이고, at은 그것이 배포된 상태다(timemachine.js의 mainline). 표와 참고문헌은 at의 것을 읽는다. */
-function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show) {
-  const { cfg } = site, all = [];
+function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show, siteName) {
+  const { cfg } = site, all = [], up = site.place.prefix.replace(/[^/]+\//g, '../'), ABOUT = ['configure.yaml', ...new Set(['CITATION.cff', `${up}CITATION.cff`])];
   const draw = (v, before = null) => {
     const reads = new Set([v.path]), read = rel => {
       reads.add(nfc(rel));
       return show(v.at, rel);
     };
-    const blob = (p, kind) => site.github(p, v.at, kind), own = site.github(v.path, v.sha), text = paper.frontMatter(v.source)[1], refs = new Map();
+    const blob = (p, kind) => site.github(p, v.at, kind), own = site.github(v.path, v.sha), [data, text] = paper.frontMatter(v.source), refs = new Map();
     for (const f of text.includes('[@') ? list(cfg.bibliography) : []) {
       for (const [k, e] of bib.parse(loose(read(f) ?? Buffer.alloc(0)))[0]) if (!refs.has(k)) refs.set(k, e);
     }
@@ -571,8 +594,10 @@ function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show) {
     const body = addHeadingIds(render(tokens, env)).body.replace(/<img\b[^>]*>/g, m =>
       gone(own, { tag: 'span', alt: unesc(m.match(/\balt="([^"]*)"/)?.[1] ?? '').trim() }));
     const html = site.rewriteLinks(body, v.path, { page: site.page(md), missing: blob });
-    // key는 보이는 글이 같은지 볼 때 쓴다. 주소에는 커밋이 들어 있어 뺀다.
-    return { ...v, html, reads, key: html.replace(/ (href|src)="[^"]*"/g, ''), codes: parse(text).filter(t => t.type === 'fence' && REMOVED.test(t.info)).map(t => t.content) };
+    for (const f of ABOUT) reads.add(f);
+    const info = oldInfo(rel => show(v.at, rel), ABOUT.slice(1), data);
+    // key와 who는 보이는 것이 같은지 볼 때 쓴다. 본문의 주소에는 커밋이 들어 있어 뺀다.
+    return { ...v, html, reads, info, name: plainTitle(h1(text) ?? basename(v.path, '.md')), key: html.replace(/ (href|src)="[^"]*"/g, ''), who: JSON.stringify(info), codes: parse(text).filter(t => t.type === 'fence' && REMOVED.test(t.info)).map(t => t.content) };
   };
   const textOf = (sha, p) => {
     const data = show(sha, p);
@@ -583,7 +608,7 @@ function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show) {
   const hidden = cfg.time_machine.hide_commits.map(c => String(c).toLowerCase()), isHidden = sha => hidden.some(h => sha.startsWith(h));
   const closed = new Set(hidden.length ? [...stepOf].filter(([sha]) => isHidden(sha)).map(([, i]) => i) : []);
   const commits = Map.groupBy(timemachine.revisions(docs, nfc(md)).toReversed(), c => stepOf.get(c.sha));
-  let now = null;  // 앞 상태의 본문
+  let now = null, edited = '';  // 앞 상태의 본문과, 문서를 마지막으로 고친 때
   for (let i = Math.min(...commits.keys()); i < steps.length; i++) {
     const step = steps[i], own = commits.get(i) ?? [], dirty = now ? [...now.reads].filter(f => step.touched.has(f)) : [];
     if (!own.length && !dirty.length) continue;
@@ -597,21 +622,28 @@ function oldVersions(site, md, docs, seen, tables, { steps, stepOf }, show) {
         look = true;
         continue;
       }
-      now = draw({ sha, date, title, path, source, at: closed.has(i) ? sha : step.sha });
+      edited = date;
+      now = draw({ sha, date, edited, title, path, source, at: closed.has(i) ? sha : step.sha });
       all.push({ ...now });
     }
     // 데이터만 바뀌었거나, 여러 갈래가 합쳐져 커밋 하나하나와 다른 글이 되었을 수 있다.
     const source = now && look ? textOf(step.sha, now.path) : null;
     if (source === null) continue;
-    const { sha, date, title } = step, next = draw({ sha, date, title, path: now.path, source, at: sha });
-    if (next.key !== now.key) {
+    const { sha, date, title } = step, next = draw({ sha, date, edited: source === now.source ? edited : date, title, path: now.path, source, at: sha });
+    if (next.key !== now.key || next.who !== now.who) {
       seen.add(sha);
-      if (source === now.source) next.what = dirty.every(f => f.endsWith('.bib')) ? '참고문헌 수정' : '데이터 수정';
+      if (source === now.source) next.what = next.key === now.key ? '저자 정보 수정' : dirty.every(f => f.endsWith('.bib') || ABOUT.includes(f)) ? '참고문헌 수정' : '데이터 수정';
+      edited = next.edited;
       all.push({ ...next });
     }
     now = next;
   }
   const versions = all.reverse().filter((v, i) => !i || !isHidden(v.sha) && !(v.sha === steps[stepOf.get(v.sha)].sha && closed.has(stepOf.get(v.sha))));
+  for (const v of versions) {
+    const { text, bibtex } = citation({ md, source: site.source(v.path), title: v.name, siteName, authors: v.info.authors.map(a => a.name), url: site.pageUrl(md), repo: site.repo,
+      commit: { sha: v.sha, date: v.edited.slice(0, 10) }, doi: v.info.doi, version: `${site.pageUrl(md)}?v=${v.sha.slice(0, 10)}` });
+    v.about = { ...aboutHtml(v.info), cite: text, bibtex };
+  }
   // 없앤 블록이 바로 앞 판과 달라졌는지 적는다.
   return versions.map((v, i) => v.codes.length && versions[i + 1] ? { ...v, html: draw(v, versions[i + 1].codes).html } : v);
 }
@@ -836,8 +868,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   }
   // 인용 정보에는 이 본문의 판이 들어가므로, 본문이 완성된 뒤에 넣는다.
   const seen = new Set(), libs = { math: tagUrls(MATH_CSS + MATH_JS), mermaid: tagUrls(MERMAID_JS) }, tmHidden = tm.hide.map(normal);
-  const showOnce = timemachine.reader(docs);
-  let line = null;
+  const line = tm.enabled && commits.size ? timemachine.mainline(docs) : null, showOnce = line && timemachine.reader(docs, line);
   const record = recorder(docs, out, tm.hide_commits.map(c => String(c).toLowerCase()), seen);
   for (const d of docsRead) {
     const { md, page, title, commit, info } = d, dest = path(out, page, 'index.html');
@@ -845,8 +876,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     // 기록이 일부만 있으면(commits가 비면) 만들지 않는다.
     const past = tm.enabled && commits.size && !tmHidden.includes(md);  // 옛 내용을 보여도 되는 문서
     if (past) {
-      line ??= timemachine.mainline(docs);
-      const versions = oldVersions(site, md, docs, seen, tables, line, showOnce);
+      const versions = oldVersions(site, md, docs, seen, tables, line, showOnce, siteName);
       if (versions.length > 1) history = timemachine.write(path(out, page, '_history'), versions, libs);
       // 판이 하나뿐이어도 나중에 바뀌면 이 주소로 지금 판이 열린다.
       now = versions[0]?.sha ?? commit?.sha ?? '';

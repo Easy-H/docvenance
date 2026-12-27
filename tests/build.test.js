@@ -244,7 +244,7 @@ test('CITATION.cff가 잘못되어도 빌드를 막지 않는다', async () => {
     const r = await maker()({ 'README.md': '# 가\n', 'CITATION.cff': cff });
     assert.equal(r.code, 0, r.stderr);
     assert.ok(r.said.includes(said && 'CITATION.cff') && r.said.includes(said), r.said);
-    if (cff.includes('MIT')) assert.ok(r.page().includes('<span>MIT 또는 Apache-2.0</span>'));
+    if (cff.includes('MIT')) assert.ok(r.page().includes('<span data-about>MIT 또는 Apache-2.0</span>'));
   }
 });
 
