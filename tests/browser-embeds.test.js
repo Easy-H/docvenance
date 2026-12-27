@@ -1,8 +1,10 @@
 // 화면 동작: 펼친 파일(지도, 그래프, 악보, 3D 모델 등)과 밖에서 불러오는 라이브러리.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'playwright/test';
-import { browserTest, choose } from './browser.js';
+import { browserTest, choose, site } from './browser.js';
 import { maker, serve } from './helpers.js';
 
 const SLOW = { timeout: 30_000 };  // 라이브러리를 불러오는 시간
@@ -147,6 +149,23 @@ browserTest('악보, 구조식, 화학식', async open => {
   await expect(page.locator('.preview .abcjs-note').first()).toBeVisible(SLOW);
   await link(page, '구조식 파일').hover();
   await expect(page.locator('.preview .rs-mol svg')).toHaveCount(2, SLOW);
+});
+
+// 여러 판이 함께 쓰는 파일(v/_objects)이 제자리에서 열리는지 본다.
+browserTest('보관한 판의 지도와 펼친 파일', async open => {
+  const kept = JSON.parse(readFileSync(join(site.out, 'v/index.json'), 'utf8'));
+  for (const [name, draws] of [['기능', '.rs-map path[aria-label="국내성"]'], ['자료', '.rs-map path[aria-label="출발지"]']]) {
+    const page = await open('', { network: true }), missing = [], used = [];
+    page.on('response', r => {
+      if (!r.url().includes('/v/')) return;
+      (r.ok() || r.status() === 304 || r.status() === 206 ? used : missing).push(r.url());
+    });
+    await page.goto(`${page.url()}v/${kept[name].at(-1).version}/${encodeURIComponent(name)}/`);
+    await expect(page.locator(draws).first()).toBeAttached(SLOW);
+    if (name === '자료') await expect(page.locator('[id="두-쪽-문서"] canvas')).toBeAttached(SLOW);
+    assert.deepEqual(missing, []);
+    for (const f of ['site.js', 'map.js', 'land.json']) assert.ok(used.some(u => u.includes('/v/_objects/') && u.includes(`/${f}`)), f);
+  }
 });
 
 browserTest('PDF, 관계도, 지도, 소리와 영상', async open => {

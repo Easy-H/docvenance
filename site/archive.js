@@ -2,12 +2,13 @@
 //
 // - 본문이나 본문이 쓰는 파일(그림, 데이터), 인용문에 들어가는 정보(저자, DOI 등)가 지난 판과 달라졌을 때만 새 판을 만든다. 한 번 만든 판은 고치지 않는다.
 // - 판마다 그 페이지, 정적 그림(_run), 본문이 쓰는 파일, 그때의 CSS·JS를 함께 두어 나중에 사이트가 바뀌어도 그대로 열린다.
+// - 여러 판이 똑같이 쓰는 파일은 v/_objects/<내용 해시>/<이름>에 한 번만 두고 새 판의 HTML에서 바로 가리킨다. 이 방식이 생기기 전에 보관한 판은 그대로 둔다.
 // - 보관 폴더는 워크플로가 연구 저장소의 site-archive 브랜치에 저장한다. index.json에 페이지별 판 목록이 있다.
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join as path } from 'node:path';
 import { anchorOf, PAGE } from './corrections.js';
-import { compare, esc, join, quote, relative, replaceOnce, unesc, unquote } from './text.js';
+import { compare, esc, join, Problem, quote, relative, replaceOnce, sha256, suffix, unesc, unquote } from './text.js';
 
 const ASSETS = ['assets/site.js', 'assets/style.css'];
 const MAP = ['assets/map.js', 'assets/land.json'];  // 지도가 있는 페이지만
@@ -15,10 +16,16 @@ export const MAP_MARK = 'data-preview="map"';  // 지도와, 지도로 미리 �
 // 지도, 웹 페이지, PDF, 3D 모델의 정적 그림. 같은 데이터로 찍어도 눈에 보이지 않을 만큼 색이 달라지므로 판을 비교할 때 뺀다. 데이터 파일은 비교에 들어간다.
 const MAP_STILL = String.raw`(_run/(?:map|page|pdf|model)\d+-\d+-\w+\.png)`;
 const IS_MAP_STILL = new RegExp(MAP_STILL), STILL_URLS = new RegExp(`${MAP_STILL}\\?v=[0-9a-f]+`, 'g');
+const OBJECTS = '_objects';
+// 안에서 다른 파일을 상대 주소로 부르지 않는 형식만 옮긴다. SVG는 부를 수 있어 뺀다.
+const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
 const ATTR = /\b(href|src)="([^"]*)"/g;
 
 const isFile = p => existsSync(p) && statSync(p).isFile();
 const pathOf = url => url.split(/[?#]/)[0];
+
+/** 공유 폴더의 이름. files는 [[이름, 내용]]이다. 파일이 하나면 그 내용의 SHA-256이고, 여럿이면 이름과 해시를 이어 적은 글의 것이다. */
+const objectName = files => files.length === 1 ? sha256(files[0][1]) : sha256(files.map(([name, data]) => `${name}\0${sha256(data)}\n`).sort(compare).join(''));
 
 /** 폴더 안의 모든 파일. 폴더에서 본 경로로 돌려준다. */
 export const filesIn = folder => existsSync(folder) ? readdirSync(folder, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => isFile(path(folder, f))) : [];
@@ -98,12 +105,29 @@ export class Archive {
     return `${this.baseUrl}v/${version}/${page === '.' ? '' : page + '/'}`;
   }
 
+  /** 여러 판이 함께 쓰는 자리에 넣고, 사이트 맨 위에서 본 폴더를 돌려준다. */
+  share(files) {
+    const found = files.map(p => [basename(p), readFileSync(path(this.out, p))]), name = objectName(found), folder = path(this.folder, OBJECTS, name);
+    mkdirSync(folder, { recursive: true });
+    for (const [file, data] of found) if (!existsSync(path(folder, file))) writeFileSync(path(folder, file), data);
+    return join('v', OBJECTS, name);
+  }
+
+  /** extra의 파일은 그래프, 웹 페이지, CSS가 상대 주소로 읽으므로 판의 폴더에 원래 경로대로 둔다. */
   save(page, version, text, extra) {
-    const here = join('v', version, page), files = this.used(page, text, extra);
+    const here = join('v', version, page), files = this.used(page, text, extra), shared = new Map();
+    // site.js는 map.js를, map.js는 land.json을 제 옆에서 찾으므로 한 폴더에 둔다.
+    const code = files.filter(p => ASSETS.includes(p) || MAP.includes(p)), folder = code.length ? this.share(code) : '';
+    for (const p of code) shared.set(p, join(folder, basename(p)));
+    const direct = new Set([...text.matchAll(ATTR)].map(m => this.resolve(page, m[2]))), own = new Set(extra);
+    for (const p of files) if (direct.has(p) && !own.has(p) && SHARED.has(suffix(p))) shared.set(p, join(this.share([p]), basename(p)));
     text = text.replace(/[ \t]*<!-- feedback:start -->[^]*?<!-- feedback:end -->\n?/g, '').replace(ATTR, (whole, attr, value) => {
       const p = this.resolve(page, value);
-      if (p === null || this.kept(page, p)) return whole;
-      const url = unesc(value), bare = pathOf(url);  // 다른 문서는 지금 사이트의 것으로 잇는다
+      if (p === null) return whole;
+      const url = unesc(value), bare = pathOf(url);
+      if (shared.has(p)) return `${attr}="${esc(quote(relative(shared.get(p), here)) + url.slice(bare.length))}"`;
+      if (this.kept(page, p)) return whole;
+      // 다른 문서는 지금 사이트의 것으로 잇는다
       return `${attr}="${esc(quote(relative(p, here)) + (/[/.]$/.test(bare) ? '/' : '') + url.slice(bare.length))}"`;
     });
     const latest = this.baseUrl + (page === '.' ? '' : page + '/');
@@ -114,19 +138,39 @@ export class Archive {
     const base = path(this.folder, version);
     mkdirSync(path(base, page), { recursive: true });
     writeFileSync(path(base, page, 'index.html'), text);
-    for (const p of files) {
+    for (const p of files.filter(p => !shared.has(p))) {
       mkdirSync(dirname(path(base, p)), { recursive: true });
       if (!existsSync(path(base, p))) cpSync(path(this.out, p), path(base, p), { preserveTimestamps: true });
     }
   }
 
-  /** 목록을 적고 사이트의 v/에 넣는다. 보관한 크기(바이트)를 돌려준다. */
+  /** 함께 쓰는 파일이 빠졌거나 달라졌으면 멈춘다. 인용한 판이 다른 자료를 보이거나 열리지 않는 채로 배포되지 않게 한다. */
+  verify() {
+    const root = path(this.folder, OBJECTS), bad = new Set(), there = new Set();
+    for (const [name, files] of Map.groupBy(filesIn(root), f => f.split('/')[0])) {
+      for (const f of files) there.add(join('v', OBJECTS, f));
+      const found = files.map(f => [basename(f), readFileSync(path(root, f))]);
+      // 내용이 같고 이름만 다른 파일은 한 폴더에 모인다.
+      if (objectName(found) !== name && !found.every(f => objectName([f]) === name)) bad.add(`v/${OBJECTS}/${name}: 내용이 보관한 때와 다릅니다`);
+    }
+    for (const [page, versions] of Object.entries(this.index)) {
+      for (const { version } of versions) {
+        for (const [, , url] of this.html(page, version).matchAll(ATTR)) {
+          const p = this.resolve(join('v', version, page), url);
+          if (p?.startsWith(`v/${OBJECTS}/`) && !there.has(p)) bad.add(`${p}: 파일이 없습니다(v/${join(version, page)}에서 씁니다)`);
+        }
+      }
+    }
+    if (bad.size) throw new Problem(`보관한 판이 쓰는 파일이 잘못되었습니다. site-archive 브랜치의 기록에서 되살린 뒤 다시 빌드하세요.\n${[...bad].map(b => `  ${b}`).join('\n')}`);
+  }
+
+  /** 목록을 적고 사이트의 v/에 넣는다. */
   publish() {
+    this.verify();
     const sorted = Object.fromEntries(Object.entries(this.index).sort(([a], [b]) => compare(a, b))
       .map(([page, versions]) => [page, versions.map(({ commit, date, digest, source, version }) => ({ commit, date, digest, source, version }))]));
     writeFileSync(this.indexPath, JSON.stringify(sorted, null, 1) + '\n');
     const to = path(this.out, 'v');
     cpSync(this.folder, to, { recursive: true, preserveTimestamps: true, filter: f => basename(f) !== '.git' });
-    return filesIn(to).reduce((sum, f) => sum + statSync(path(to, f)).size, 0);
   }
 }

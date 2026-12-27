@@ -26,6 +26,7 @@ import * as corrections from './corrections.js';
 import * as paper from './paper.js';
 import { compare, compareAll, esc, isObject, isOutside, join, loose, normal, parent, parseYaml, Problem, quote, readText, relative, replaceOnce, sha256,
   squeeze, stripFootnoteMarks, stripTags, suffix, unesc, unquote } from './text.js';
+import * as size from './size.js';
 import * as timemachine from './timemachine.js';
 import { evidence, filesFrom, report, review, scan } from './usage.js';
 
@@ -973,8 +974,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
       if (typeof c === 'string' && ![...seen].some(s => s.startsWith(c.toLowerCase()))) warn(`configure.yaml: time_machine.hide_commits의 ${c}는 문서나 데이터의 판이 아닙니다`);
     }
   }
-  const size = vault ? vault.publish() : 0;
-  if (size > 700_000_000) notice(`보관한 판이 ${Math.floor(size / 1e6)}MB입니다. GitHub Pages 사이트는 1GB까지입니다`);
+  vault?.publish();
   writeFileSync(path(out, 'assets/search.json'), JSON.stringify(docsRead.map(d => d.search)));
   const shown = docsRead.filter(d => !site.hidden.has(d.md));
   if (!files.has('sitemap.xml')) writeFileSync(path(out, 'sitemap.xml'), feed.sitemap(shown));
@@ -983,6 +983,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, ba
   }
   if (changes.length && !files.has('data-feed.xml')) writeFileSync(path(out, 'data-feed.xml'), feed.dataAtom(changes, siteName, quote(site.url, ':/'), repo.split('/')[0]));
   writeFileSync(path(out, '.nojekyll'), '');
+  size.report(out, !!vault, { notice, warn, say: quiet ? () => {} : s => console.log(s) });
 
   if (base) report(review(docs, base, docsRead, { number_sections: cfg.number_sections, number_captions: captionKinds(cfg), bib: refs }), notice, s => console.log(s));
 
