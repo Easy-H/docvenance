@@ -52,7 +52,7 @@ npx github:Easy-H/research-site-kit preview
 
 | 보일 것 | 적는 형식 | 문서에 적는 것 |
 | --- | --- | --- |
-| [표](docs/visuals/csv-table.md) | CSV(`.csv`). 정렬, 필터, 내려받기가 붙는다 | 한 줄 링크 |
+| [표](docs/visuals/csv-table.md) | CSV(`.csv`). 정렬, 필터, 내려받기가 붙고, `datapackage.json`에 적은 열 설명을 보인다 | 한 줄 링크 |
 | [그래프](docs/visuals/graph.md) | [Vega-Lite](https://vega.github.io/vega-lite/)(`.vl.json`), Vega(`.vg.json`) | 한 줄 링크 |
 | [악보](docs/visuals/score.md) | ABC(`.abc`), MusicXML(`.musicxml`, `.mxl`) | 한 줄 링크 |
 | [화학식](docs/visuals/chemistry.md) | mhchem | 수식 안의 `\ce{…}` |

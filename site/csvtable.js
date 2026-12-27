@@ -1,9 +1,9 @@
 // CSV 파일을 표로 만든다. 정렬과 필터는 site.js가 붙인다.
-import { esc, Problem } from './text.js';
+import { esc, isObject, loose, Problem } from './text.js';
 
 const NUMBER = /^[+\-−]?(\d[\d,]*)?\.?\d+(e[+-]?\d+)?%?$/i;
 
-export function decode(data) {
+function decode(data) {
   for (const encoding of ['utf-8', 'euc-kr']) {  // euc-kr은 CP949까지 읽는다. 한국어 엑셀이 저장한 CSV
     try {
       return new TextDecoder(encoding, { fatal: true }).decode(data);
@@ -13,7 +13,7 @@ export function decode(data) {
 }
 
 /** 따옴표로 감싼 칸에는 쉼표, 줄바꿈, 겹쳐 적은 따옴표가 들 수 있다. */
-export function parse(text, comma) {
+function parse(text, comma) {
   const rows = [];
   let row = [], cell = '', quoted = false, fresh = true;  // fresh: 칸의 첫 글자
   const endCell = () => { row.push(cell); cell = ''; fresh = true; };
@@ -44,15 +44,48 @@ export function parse(text, comma) {
   return rows;
 }
 
-/** name은 파일 이름, href는 내려받을 주소. 행은 limit개까지만 넣고(false면 모두) 나머지는 내려받게 한다. 읽을 수 없으면 Problem을 낸다. */
-export function render(data, name, href, limit) {
+const cell = v => v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v).trim();
+
+/** 파일 내용을 {names: 열 이름, rows}로. 표가 아니면 null. 이름이 같은 열은 뒤의 것에 번호를 붙인다. */
+export function table(data, file) {
+  let head, rows;
+  try {
+    if (/\.json$/i.test(file)) {
+      const list = JSON.parse(loose(data));
+      if (!Array.isArray(list) || !list.length || !list.every(isObject)) return null;
+      head = [...new Set(list.flatMap(Object.keys))];
+      rows = list.map(x => head.map(k => cell(x[k])));
+    } else {
+      const all = parse(decode(data), /\.tsv$/i.test(file) ? '\t' : ',').filter(r => r.some(c => c.trim()));
+      if (!all.length) return null;
+      head = all[0];
+      const width = Math.max(...[head.length, ...new Set(all.map(r => r.length))]);
+      head = Array.from({ length: width }, (_, i) => cell(head[i]));
+      rows = all.slice(1).map(r => head.map((_, i) => cell(r[i])));
+    }
+  } catch (e) {
+    if (e instanceof Problem || e instanceof SyntaxError) return null;
+    throw e;
+  }
+  const seen = new Map(), names = head.map((name, i) => {
+    name ||= `${i + 1}번째 열`;
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return n > 1 ? `${name} (${n})` : name;
+  });
+  return { names, rows };
+}
+
+/** name은 파일 이름, href는 내려받을 주소. 행은 limit개까지만 넣고(false면 모두) 나머지는 내려받게 한다. hints(열 이름 → 뜻)는 머리글에 마우스를 올리면 뜬다. 읽을 수 없으면 Problem을 낸다. */
+export function render(data, name, href, limit, hints = new Map()) {
   const max = limit === false ? Infinity : limit;
   const rows = parse(decode(data), name.toLowerCase().endsWith('.tsv') ? '\t' : ',').filter(r => r.some(c => c.trim()));
   if (!rows.length) throw new Problem('내용이 없습니다');
   const cols = rows.reduce((n, r) => Math.max(n, r.length), 0);
   const [top, ...body] = rows.map(r => [...r, ...Array(cols - r.length).fill('')]);
   const style = top.map((_, c) => body.some(r => r[c].trim()) && body.every(r => !r[c].trim() || NUMBER.test(r[c].trim())) ? ' style="text-align:right"' : '');
-  const line = (tag, r) => `<tr>${r.map((c, i) => `<${tag}${style[i]}>${esc(c)}</${tag}>`).join('')}</tr>`;
+  const hint = c => hints.has(c.trim()) ? ` title="${esc(hints.get(c.trim()))}"` : '';
+  const line = (tag, r) => `<tr>${r.map((c, i) => `<${tag}${style[i]}${tag === 'th' ? hint(c) : ''}>${esc(c)}</${tag}>`).join('')}</tr>`;
   const comma = n => n.toLocaleString('en-US');
   const more = body.length > max ? `<span class="csv-more">전체 ${comma(body.length)}행 중 처음 ${comma(max)}행</span>` : '';
   return `<div class="file-tools">${more}<a href="${esc(href)}" download="${esc(name)}">CSV 내려받기</a></div>`

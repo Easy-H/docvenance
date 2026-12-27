@@ -56,7 +56,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `jssnap.js` | 펼친 파일의 정적 그림(Chrome) |
 | `preview.js`, `server.js` | 미리보기 |
 | `timemachine.js`, `matcher.js`, `datadiff.js`, `archive.js` | 이전 판 보기와 비교, 데이터에서 바뀐 값, 판 보관 |
-| `bib.js`, `csvtable.js`, `notebook.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, Jupyter 노트북, 사이트맵과 피드, 저자와 DOI |
+| `bib.js`, `csvtable.js`, `datadict.js`, `notebook.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, 열 설명과 값 검사, Jupyter 노트북, 사이트맵과 피드, 저자와 DOI |
 
 
 - 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 연구 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.

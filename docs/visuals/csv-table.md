@@ -26,6 +26,45 @@ CSV 파일을 가리키는 링크만 한 문단에 적으면 그 자리에 표�
 - CSV, TSV, 그리고 `[{"이름": 값}, …]` 꼴의 JSON을 견준다.
 - **지운 옛 값도 사이트에 올라간다.** 보이지 않게 하려면 그 값이 든 커밋을 모두 `time_machine.hide_commits`에 적는다. `time_machine.hide`에 적은 문서에서는 GitHub으로 간다.
 
+## 열 설명
+
+열의 뜻과 단위를 적어 두면 표 아래에 「열 설명」이 접힌 채로 붙는다. 이 데이터를 읽는 [그래프](graph.md)에도 붙는다. 머리글에 마우스를 올려도 뜻이 뜨고, 인쇄하면 펼쳐서 찍힌다. 데이터를 설명하는 공개 규격인 [Data Package](https://datapackage.org)를 쓰므로 다른 도구에서도 읽는다.
+
+데이터가 있는 폴더나 그 위 폴더에 `datapackage.json`을 둔다. 파일의 경로는 `datapackage.json`이 있는 폴더부터 적는다.
+
+```json
+{
+  "resources": [{
+    "name": "teams",
+    "path": "teams.csv",
+    "schema": {
+      "fields": [
+        {"name": "팀", "type": "string", "description": "시즌이 끝났을 때의 이름"},
+        {"name": "승률", "type": "number", "description": "승 ÷ (승 + 패). 무승부는 뺀다", "constraints": {"minimum": 0, "maximum": 1}}
+      ],
+      "primaryKey": ["팀"],
+      "missingValues": ["", "NA"]
+    }
+  }]
+}
+```
+
+- `title`이나 `description`을 적은 열이 하나라도 있어야 나온다. 자료형, 범위, 가능한 값(`enum`, `categories`)도 함께 보인다. 규격에 단위를 적는 자리가 없으므로 단위는 `description`에 적는다.
+- `schema`에는 열을 적은 다른 JSON 파일의 경로를 적어도 된다. 열은 순서가 아니라 이름으로 찾는다.
+- 설명은 사이트 검색에 넣는다. 설명을 고치면 그 표가 있는 문서의 [새 판](../citation/archive.md)이 생긴다.
+
+### 값 검사
+
+`datapackage.json`에 적은 CSV, TSV, JSON(`[{"이름": 값}, …]` 꼴)은 문서에서 링크하지 않았어도 빌드할 때마다 검사한다. 어긋난 값은 빌드 기록에 알리고, 빌드는 멈추지 않는다.
+
+```
+알림: data/teams.csv: 「승률」 열: 1보다 큰 값 1개(14행 5.49)
+```
+
+- 보는 것: 빠지거나 적지 않은 열, 자료형, `required`, `unique`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `enum`, `pattern`, `minLength`, `maxLength`, `categories`, `primaryKey`, `uniqueKeys`.
+- 보지 않는 것: `foreignKeys`, 따로 적은 날짜 꼴(`"format": "%d/%m/%Y"`), `email` 같은 글의 형식, 목록과 좌표, 쉼표 말고 다른 글자로 나눈 CSV, 20MB가 넘는 파일.
+- 행 번호는 머리글을 1행으로 센다. 빈 줄은 세지 않는다. JSON은 첫 항목이 1행이다.
+
 ---
 
 [← 기능 차례](../../README.md#문서)

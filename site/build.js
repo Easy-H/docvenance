@@ -19,6 +19,7 @@ import * as bib from './bib.js';
 import * as feed from './feed.js';
 import { take } from './jssnap.js';
 import { checkBlocks, fileKind, gone, linkTarget, MD, missingFootnotes, parse, plainInline, plainTitle, REMOVED, render, resolveLinks, slugger, urlsIn } from './markdown.js';
+import * as datadict from './datadict.js';
 import { recorder } from './datadiff.js';
 import * as paper from './paper.js';
 import { compare, compareAll, esc, isObject, isOutside, join, loose, normal, parent, parseYaml, Problem, quote, readText, relative, replaceOnce, sha256,
@@ -711,11 +712,14 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
   // 목차에서 뺀 문서는 사이트맵과 피드에도 넣지 않는다. 문서 저장소에 같은 이름의 파일이 있으면 그것을 그대로 둔다.
   const hasFeed = cfg.feed && mdList.some(md => !site.hidden.has(md) && commitOf(md));
 
+  const read = rel => files.has(rel) ? readFileSync(path(docs, rel)) : null;
+  datadict.checkAll(other, read, p => existsSync(path(docs, p)), notice);
+
   // 다른 문서의 번호를 참조할 수 있게, 모든 문서를 읽어 번호를 매긴 다음 본문을 만든다.
   const tables = new Map(), docsRead = mdList.map(md => {
     const source = sources.get(md), page = site.page(md), title = plainTitle(titles.get(md));
     const env = { xref: new Map(), docs: tables, number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, warn, notice, bib: refs,
-      read: rel => files.has(rel) ? readFileSync(path(docs, rel)) : null, has: rel => files.has(rel) || site.md.has(rel) || site.dirs.has(rel), page, md, snaps };
+      read, has: rel => files.has(rel) || site.md.has(rel) || site.dirs.has(rel), page, md, snaps };
     checkBlocks(md, source, warn);
     for (const mark of missingFootnotes(source)) warn(`${md}: 내용이 없는 각주 ${mark}`);
     const tokens = parse(source, env);

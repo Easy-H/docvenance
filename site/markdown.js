@@ -5,6 +5,7 @@ import footnotes from 'markdown-it-footnote';
 import { SaxesParser } from 'saxes';
 import * as bib from './bib.js';
 import * as csvtable from './csvtable.js';
+import * as datadict from './datadict.js';
 import dollarmath from './dollarmath.js';
 import * as notebook from './notebook.js';
 import { decode, esc, githubSlug, isObject, isOutside, join, loose, parent, parseJson, Problem, quote, relative, squeeze, stripFootnoteMarks, stripTags,
@@ -280,6 +281,12 @@ const CHECKS = {
   },
 };
 
+/** 그래프가 읽는 데이터 파일들의 「열 설명」. */
+function graphDict(data, path, env) {
+  const files = [...new Set(urlsIn(JSON.parse(decode(data))).map(url => linkTarget(url, path)?.path).filter(Boolean))];
+  return files.map(f => datadict.render(datadict.find(f, env.read), files.length > 1 ? f.split('/').at(-1) : '')).join('');
+}
+
 /** 펼칠 파일을 가리키는 문단이면 {kind: 캡션의 종류, inside: 내용}. 읽을 수 없는 파일은 알리고 링크로 둔다. */
 function openFile(inline, line, env) {
   const link = env.read ? soleLink(inline) : null;
@@ -290,7 +297,10 @@ function openFile(inline, line, env) {
   if (!data) return null;  // 없는 파일은 rewriteLinks가 알린다
   try {
     must(data.toString('latin1', 0, 23) !== 'version https://git-lfs', 'Git LFS에 둔 파일은 받지 않습니다. 저장소에 바로 올리세요');
-    if (kind === 'csv') return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href, env.csv_row_limit)) };
+    if (kind === 'csv') {
+      const dict = datadict.find(path, env.read);
+      return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href, env.csv_row_limit, datadict.hints(dict)) + datadict.render(dict)) };
+    }
     if (kind === 'notebook') {
       if (env.old) return { kind: '자료', top: true, inside: htmlBlock(gone(env.old.url) + '\n') };
       // 노트북 안의 상대 주소는 노트북이 있는 폴더를 기준으로 한다. 없는 파일이면 알리고 링크를 뺀다.
@@ -308,7 +318,8 @@ function openFile(inline, line, env) {
     CHECKS[kind]?.(data, path, env);
     must(data.length, '비어 있습니다');
     if (data.length > BIG) noticeOf(env)(`${env.md}: ${line}행: ${path}은(는) ${Math.floor(data.length / 1e6)}MB입니다. 저장소와 보관한 판마다 들어가니 줄이는 것이 좋습니다`);
-    return { kind: EMBEDS[kind][0], inside: token('embed', '', 0, { meta: { kind, href, line, size: data.length }, block: true }) };
+    const dict = kind === 'graph' && !env.old ? graphDict(data, path, env) : '';
+    return { kind: EMBEDS[kind][0], inside: token('embed', '', 0, { meta: { kind, href, line, size: data.length, dict }, block: true }) };
   } catch (e) {
     if (!(e instanceof Problem)) throw e;
     noticeOf(env)(`${env.md}: ${line}행: ${path}을(를) 펼치지 못해 링크로 둡니다: ${e.message}`);
@@ -318,7 +329,7 @@ function openFile(inline, line, env) {
 
 /** 소리와 영상은 브라우저의 재생기로, 나머지(지도, 그래프, 악보, 구조식, 3D 모델, PDF, 웹 페이지)는 스크립트로 보인다.
  *  브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 빌드가 만든다(build.js의 fillSnaps). */
-function embedBox(env, { kind, line, href = null, text = '', size = 0 }) {
+function embedBox(env, { kind, line, href = null, text = '', size = 0, dict = '' }) {
   if (env.old) return gone(env.old.url) + '\n';
   const [, what, link] = EMBEDS[kind];
   let name, tools;
@@ -341,7 +352,7 @@ function embedBox(env, { kind, line, href = null, text = '', size = 0 }) {
     attrs += ` data-snap="${n}"`;
     inner += `<!--rs-snap:${n}--><!--/rs-snap:${n}-->`;
   }
-  return `<div class="js-run"${attrs}>${inner}${tools ?? ''}</div>\n`;
+  return `<div class="js-run"${attrs}>${inner}${tools ?? ''}${dict}</div>\n`;
 }
 
 rules.embed = (tokens, idx, options, env) => embedBox(env, tokens[idx].meta);

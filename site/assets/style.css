@@ -239,6 +239,18 @@ span.tm-gone { display: inline-block; padding: .25rem .75rem; border: 1px dashed
 .csv-scroll { max-height: 32rem; overflow: auto; }
 .markdown .csv-data { display: table; margin: 0; max-width: none; overflow: visible; }
 .csv-data th { position: sticky; top: 0; z-index: 1; }
+/* 데이터 사전(datadict.js) */
+.data-dict { margin: .5rem 0; font-size: .85rem; text-align: left; }
+.data-dict summary { width: fit-content; color: var(--fg-soft); cursor: pointer; }
+.data-dict summary:hover { color: var(--accent); }
+.data-dict > p { margin: .5rem 0; }
+.data-dict dl { display: grid; grid-template-columns: minmax(4rem, max-content) 1fr; margin: .5rem 0; border-top: 1px solid var(--line); }
+.data-dict :is(dt, dd) { margin: 0; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.data-dict dt { max-width: 14rem; padding-right: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+.data-dict dt span { display: block; color: var(--fg-soft); font-weight: 400; }
+.data-dict dd p { margin: 0; }
+.data-dict .data-rule { color: var(--fg-soft); font-size: .8rem; }
+.preview .data-dict { display: none; }
 /* 저자, 참고문헌, 보관한 판 */
 .byline { display: flex; flex-wrap: wrap; gap: .1rem 1rem; margin: -.25rem 0 .75rem; }
 .byline .affiliation { color: var(--fg-soft); font-size: .9em; }
@@ -533,6 +545,9 @@ html { scroll-behavior: smooth; }
   .tm-bar { position: static; }
   .csv-scroll { max-height: none; overflow: visible; }
   .csv-data th { position: static; }
+  /* 접어 둔 열 설명도 찍는다 */
+  .data-dict::details-content { display: block; height: auto; content-visibility: visible; }
+  .data-dict :is(dt, dd) { break-inside: avoid; }
   .rs-graph { overflow: visible; }
   .rs-graph svg { max-width: 100%; height: auto; }
   .js-snap.run-light { display: block !important; }

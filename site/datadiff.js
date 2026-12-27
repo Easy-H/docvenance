@@ -1,45 +1,13 @@
 // 표와 그래프의 데이터가 커밋마다 어떻게 바뀌었는지 견준다. 결과는 _data/<파일>.json에 두고, 독자가 데이터 수정일을 누르면 내려받는다.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join as path } from 'node:path';
-import { decode, parse } from './csvtable.js';
-import { isObject, loose, Problem, sha256 } from './text.js';
+import { table } from './csvtable.js';
+import { sha256 } from './text.js';
 import * as timemachine from './timemachine.js';
 
 const VERSIONS = 10;  // 최근에 바뀐 것을 이만큼 보인다
 const SHOWN = 100;    // 한 번에 바뀐 값, 더한 행, 뺀 행을 저마다 이만큼 담는다
 const BIG = 2_000_000;  // 이보다 큰 파일은 견주지 않는다
-
-const cell = v => v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v).trim();
-
-/** 파일 내용을 {names: 열 이름, rows}로. 표가 아니면 null. 이름이 같은 열은 뒤의 것에 번호를 붙인다. */
-function table(data, file) {
-  let head, rows;
-  try {
-    if (/\.json$/i.test(file)) {
-      const list = JSON.parse(loose(data));
-      if (!Array.isArray(list) || !list.length || !list.every(isObject)) return null;
-      head = [...new Set(list.flatMap(Object.keys))];
-      rows = list.map(x => head.map(k => cell(x[k])));
-    } else {
-      const all = parse(decode(data), /\.tsv$/i.test(file) ? '\t' : ',').filter(r => r.some(c => c.trim()));
-      if (!all.length) return null;
-      head = all[0];
-      const width = Math.max(...[head.length, ...new Set(all.map(r => r.length))]);
-      head = Array.from({ length: width }, (_, i) => cell(head[i]));
-      rows = all.slice(1).map(r => head.map((_, i) => cell(r[i])));
-    }
-  } catch (e) {
-    if (e instanceof Problem || e instanceof SyntaxError) return null;
-    throw e;
-  }
-  const seen = new Map(), names = head.map((name, i) => {
-    name ||= `${i + 1}번째 열`;
-    const n = (seen.get(name) ?? 0) + 1;
-    seen.set(name, n);
-    return n > 1 ? `${name} (${n})` : name;
-  });
-  return { names, rows };
-}
 
 /** 표기만 다른 수(1과 1.0)는 같은 값이다. */
 const same = (a, b) => a === b || a !== '' && b !== '' && /^[+-]?[\d.]/.test(a) && Number(a) === Number(b);
