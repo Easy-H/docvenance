@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
-import { browserTest } from './browser.js';
+import { browserTest, choose } from './browser.js';
 import { check } from '../site/datadict.js';
 import { commit, maker, read, serve, writeFiles } from './helpers.js';
 
@@ -102,7 +102,7 @@ test('잘못 적은 datapackage.json도 빌드를 막지 않는다', async () =>
   assert.equal(said.match(/알림:/g).length, 2, said);
 });
 
-browserTest('열 설명은 접혀 있고, 옛 판에서는 그때의 설명을 보이며, 인쇄하면 펼친다', async open => {
+browserTest('열 설명은 접혀 있고, 옛 판에서는 그때의 설명을 보이며, 펼쳐 둔 것만 인쇄한다', async open => {
   const make = maker(), files = title => ({ 'README.md': DOC + title, 'g.vl.json': GRAPH, 'data/a.csv': CSV, 'configure.yaml': 'time_machine: true\n',
     'data/datapackage.json': pack({ path: 'a.csv', schema: { fields: [FIELDS[0], { ...FIELDS[1], title }] } }) });
   for (const title of ['옛 이름', '새 이름']) { writeFiles(make.docs, files(title)); commit(make.docs, title); }
@@ -112,10 +112,15 @@ browserTest('열 설명은 접혀 있고, 옛 판에서는 그때의 설명을 �
   await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
   const dict = page.locator('article .csv-table .data-dict');
   await expect(dict.locator('dl')).toBeHidden();
-  await dict.locator('summary').click();
+  await expect(dict).toBeHidden();  // 설명 옆의 메뉴에서 편다
+  await choose(page.locator('figure.csv-table'), '열 설명');
   await expect(dict.locator('dl')).toContainText('새 이름');
   await dict.locator('summary').click();
   await expect(dict.locator('dl')).toBeHidden();
+  await page.emulateMedia({ media: 'print' });
+  await expect(dict).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await choose(page.locator('figure.csv-table'), '열 설명');
   await page.emulateMedia({ media: 'print' });
   await expect.poll(() => dict.locator('dl').evaluate(e => e.checkVisibility({ contentVisibilityAuto: true }) && e.getBoundingClientRect().height > 20)).toBe(true);
 });

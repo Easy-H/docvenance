@@ -582,12 +582,12 @@ window.rsRenderEmbeds = (function () {
     });
   };
   // 펼친 파일: 종류 → 결과 칸에 그리고, 치우는 함수를 돌려주는 함수
-  var fileOf = function (box) { return box.querySelector('.file-tools a').href; };
+  var fileOf = function (box) { return box.rsFile || box.querySelector('.file-tools a').href; }; // rsFile은 링크를 메뉴로 옮길 때 적어 둔다
   var titleOf = function (box) { 
     var c = box.parentNode.querySelector('figcaption');
     if (!c) return '';
     c = c.cloneNode(true);
-    c.querySelectorAll('.cite-figure').forEach(function (x) { x.remove(); });
+    c.querySelectorAll('.cite-figure, .fig-menu').forEach(function (x) { x.remove(); });
     return c.textContent;
   };
   var EMBEDS = {
@@ -775,6 +775,73 @@ window.rsRenderEmbeds = (function () {
   }); }
   setupFilters();
 
+  // ------------------------------------------------------------ 그림의 메뉴
+  // 펼친 파일에 딸린 것(데이터 보기, 열 설명, 인용, 내려받기, 데이터 수정일)을 설명 옆의 「⋯」 하나에 모은다.
+  // 「⋯」는 그림에 마우스를 올리거나 키보드로 옮겨 갔을 때만 보이고(마우스가 없는 화면에서는 늘 보인다), 인쇄하지 않는다.
+  // 본문의 HTML을 바꾸면 보관하는 문서마다 새 판이 생기므로 여기서 옮긴다. 스크립트가 없으면 빌더가 넣은 자리에 그대로 보인다.
+  var openMenu = null;
+  function closeMenu(refocus) {
+    if (!openMenu) return;
+    openMenu.list.hidden = true;
+    openMenu.more.setAttribute('aria-expanded', 'false');
+    if (refocus) openMenu.more.focus();
+    openMenu = null;
+  }
+  document.addEventListener('click', function (e) { if (openMenu && !openMenu.root.contains(e.target)) closeMenu(); });
+  document.addEventListener('focusin', function (e) { if (openMenu && !openMenu.root.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && openMenu) closeMenu(true); });
+
+  function newMenu(caption) {
+    var root = document.createElement('span'), more = document.createElement('button'), list = document.createElement('span'), number = $('.cap-n', caption);
+    root.className = 'fig-menu'; more.className = 'fig-more'; list.className = 'fig-list'; list.hidden = true;
+    more.type = 'button'; more.textContent = '⋯'; more.title = '더 보기';
+    more.setAttribute('aria-label', (number ? number.textContent.replace(/:$/, '') : caption.textContent.trim()) + ' 더 보기');
+    more.setAttribute('aria-expanded', 'false');
+    var menu = { root: root, more: more, list: list };
+    more.addEventListener('click', function () {
+      if (openMenu === menu) return closeMenu();
+      closeMenu();
+      openMenu = menu;
+      list.hidden = false; list.style.left = '';
+      more.setAttribute('aria-expanded', 'true');
+      var over = list.getBoundingClientRect().right + 8 - document.documentElement.clientWidth;
+      if (over > 0) list.style.left = -over + 'px'; // 좁은 화면에서 오른쪽으로 넘치지 않게
+    });
+    // 누른 것이 창을 열기 전에 닫아야, 그 창을 닫았을 때 「⋯」로 돌아온다.
+    list.addEventListener('click', function (e) { if (e.target.closest('button, a')) closeMenu(true); }, true);
+    root.append(more, list);
+    caption.append(root);
+    return menu;
+  }
+  /** 메뉴에 넣는다. 없으면 만든다. rank가 작은 것이 위에 온다: 0 데이터 보기, 1 열 설명, 2 인용, 3 내려받기, 4 데이터 수정일 */
+  function addToMenu(figure, node, rank) {
+    var menu = figure.rsMenu = figure.rsMenu || newMenu($('figcaption', figure));
+    node.rsRank = rank;
+    menu.list.insertBefore(node, Array.prototype.filter.call(menu.list.children, function (x) { return x.rsRank > rank; })[0] || null);
+  }
+  function setupMenus() { document.querySelectorAll('.markdown figure').forEach(function (figure) {
+    var tools = $('.file-tools', figure), caption = $('figcaption', figure);
+    if (figure.rsMenu || !tools || !caption) return;
+    var run = $('.js-run', figure), link = $('.file-tools > a', figure), date = $('.data-date', tools);
+    if (run && link) run.rsFile = link.href;
+    if (link) addToMenu(figure, link, 3);
+    if (date) addToMenu(figure, date, 4);
+    figure.querySelectorAll('.data-dict').forEach(function (dict) {
+      var button = document.createElement('button');
+      button.type = 'button'; button.textContent = $('summary', dict).textContent;
+      button.setAttribute('aria-expanded', String(dict.open));
+      dict.addEventListener('toggle', function () { button.setAttribute('aria-expanded', String(dict.open)); });
+      button.addEventListener('click', function () {
+        dict.open = !dict.open;
+        if (dict.open) dict.scrollIntoView({ block: 'nearest' });
+      });
+      addToMenu(figure, button, 1);
+      if (run) figure.append(dict); // 펼쳐도 설명이 그림에서 떨어지지 않게 설명 아래에 둔다
+    });
+    figure.classList.add('has-menu');
+  }); }
+  setupMenus();
+
   // ------------------------------------------------------------ 미리보기
   // 각주 번호, [@이름] 참조, 저장소 안의 문서나 파일을 가리키는 링크에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
   // 다른 문서와 파일은 그때 받아 온다. 링크의 종류(data-preview)는 빌더가 붙인다(markdown.js의 resolveLinks).
@@ -803,7 +870,7 @@ window.rsRenderEmbeds = (function () {
       });
       // 지도와 웹 페이지, 3D 모델은 복사해서 쓸 수 없으므로 정적 그림을 보인다.
       copy.querySelectorAll('.js-run:is(:has(.rs-map), [data-preview="page"], [data-preview="model"]):has(> .run-fallback)').forEach(function (x) { x.classList.remove('ready'); x.querySelector('.run-out').remove(); });
-      copy.querySelectorAll('.graph-data, .graph-data-button, .cite-figure, .footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
+      copy.querySelectorAll('.graph-data, .fig-menu, .cite-figure, .footnote-backref, .anchor, iframe, script, .run-note, .cited-by').forEach(function (x) { x.remove(); });
       return copy;
     }
 
@@ -1133,7 +1200,7 @@ window.rsRenderEmbeds = (function () {
         box.hint.textContent = '본문에는 \\cite[' + label + ']{' + parts.key + '}처럼 적습니다.';
         box.modal.open();
       });
-      caption.append(button);
+      addToMenu(caption.parentNode, button, 2);
     });
   })();
 
@@ -1355,22 +1422,26 @@ window.rsRenderEmbeds = (function () {
   }
 
   document.querySelectorAll('.js-run[data-preview="graph"]').forEach(function (box) {
-    var tools = $('.file-tools', box), url = $('a', tools).href;
+    var figure = box.closest('figure'), url = box.rsFile || $('.file-tools a', box).href;
     window.rsJson(url).then(function (spec) {
       var found = graphSources(spec, url);
       if (!found.list.length) return;
       var button = document.createElement('button'), panel = null;
       button.type = 'button'; button.className = 'graph-data-button'; button.textContent = '데이터 보기'; button.setAttribute('aria-expanded', 'false');
+      var say = function (open) {
+        button.setAttribute('aria-expanded', String(open));
+        button.textContent = open ? '데이터 닫기' : '데이터 보기';
+      };
       button.addEventListener('click', function () {
         if (panel) {
           panel.hidden = !panel.hidden;
-          button.setAttribute('aria-expanded', String(!panel.hidden));
+          say(!panel.hidden);
           return;
         }
         var mine = panel = document.createElement('div');
         panel.className = 'graph-data';
-        button.setAttribute('aria-expanded', 'true');
-        box.append(panel);
+        say(true);
+        (figure && figure.rsMenu ? figure : box).append(panel);
         var note = function (text) {
           var p = document.createElement('p');
           p.className = 'graph-data-note'; p.setAttribute('role', 'status'); p.textContent = text;
@@ -1385,13 +1456,13 @@ window.rsRenderEmbeds = (function () {
           setupSort();
         }).catch(function (e) {
           console.error(e);
-          mine.replaceChildren(note('데이터를 읽지 못했습니다. 단추를 다시 누르면 다시 불러옵니다.'));
+          mine.replaceChildren(note('데이터를 읽지 못했습니다. 「데이터 보기」를 다시 누르면 다시 불러옵니다.'));
           panel = null;
-          button.setAttribute('aria-expanded', 'false');
+          say(false);
           button.addEventListener('click', function () { mine.remove(); }, { once: true });
         });
       });
-      tools.prepend(button);
+      if (figure && figure.rsMenu) addToMenu(figure, button, 0); else $('.file-tools', box).prepend(button);
     }).catch(function () { /* 그래프를 그리는 쪽이 오류를 알린다 */ });
   });
 
@@ -1575,7 +1646,7 @@ window.rsRenderEmbeds = (function () {
     var article = $('article.markdown'), terms = split(q || ''), nodes = [], text = '';
     clearFind();
     var walk = document.createTreeWalker(article, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
-      return n.parentElement.closest('.anchor, .page-meta, .byline, .cited-by, .cite-figure, dialog, script, style, svg, .math, .mermaid, [hidden]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      return n.parentElement.closest('.anchor, .page-meta, .byline, .cited-by, .cite-figure, .fig-menu, dialog, script, style, svg, .math, .mermaid, [hidden]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     } });
     while (walk.nextNode()) { nodes.push({ node: walk.currentNode, at: text.length }); text += walk.currentNode.data; }
     var k = 0;
@@ -1750,6 +1821,7 @@ window.rsRenderEmbeds = (function () {
       }));
     }
     function decorate() {
+      setupMenus();
       setupFilters();
       setupSort();
       if ($('.math:not(.rendered)', article)) (window.katex ? Promise.resolve() : library('math')).then(window.rsRenderMath);
@@ -2059,7 +2131,7 @@ window.rsRenderEmbeds = (function () {
   function plain(node, pre) {
     if (node.nodeType === 3) return pre ? node.data : node.data.replace(/\s+/g, ' ');
     if (node.nodeType === 1) {
-      if (node.matches('.anchor, .cited-by, .cite-figure, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input:not(.task input), select, textarea')) return '';
+      if (node.matches('.anchor, .cited-by, .cite-figure, .fig-menu, .footnote-ref, .footnote-backref, .byline, .page-meta, .tm-bar, .old-version, dialog, del, script, style, svg, input:not(.task input), select, textarea')) return '';
       if (node.matches('.task input')) return node.checked ? '[x] ' : '[ ] ';
       if (node.matches('br')) return '\n';
       if (node.matches('.katex')) {

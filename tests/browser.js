@@ -30,6 +30,12 @@ export function browserTest(name, run) {
   });
 }
 
+/** 그림의 「⋯」 메뉴에서 하나를 누른다. */
+export async function choose(figure, name) {
+  await figure.locator('.fig-more').click();
+  await figure.locator('.fig-list').getByRole('button', { name }).click();
+}
+
 export const address = page => decodeURIComponent(page.url());
 export const SEARCH = '[data-search]', RESULTS = '.search-results li';
 
