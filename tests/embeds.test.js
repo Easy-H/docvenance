@@ -20,6 +20,8 @@ function figure(page, name, kind = 'fig') {
 }
 /** 그 페이지를 보관한 판의 폴더 */
 const keptWith = page => join(site.out, 'v', readdirSync(join(site.out, 'v')).find(v => existsSync(join(site.out, 'v', v, page))));
+/** 보관한 페이지가 가리키는, 여러 판이 함께 쓰는 파일의 이름들 */
+const sharedWith = page => [...read(keptWith(page), page, 'index.html').matchAll(/(?:href|src)="(?:\.\.\/)+(_objects\/[^"?#]+)/g)].map(m => decodeURIComponent(m[1])).filter(f => existsSync(join(site.out, 'v', f))).map(f => f.split('/').at(-1));
 
 test('문단에 혼자 있는 파일을 펼친다', () => {
   const page = site.page('기능');
@@ -29,7 +31,8 @@ test('문단에 혼자 있는 파일을 펼친다', () => {
   assert.equal(count(place, 'class="js-snap'), 2);
   has(page, 'data-preview="map">지도 파일</a>');
   assert.ok(existsSync(join(site.out, 'assets/map.js')));
-  for (const f of ['data/유적.geojson', 'assets/map.js']) assert.ok(existsSync(join(keptWith('기능'), f)), f);
+  assert.ok(existsSync(join(keptWith('기능'), 'data/유적.geojson')));
+  assert.ok(sharedWith('기능').includes('site.js'));
 });
 
 test('그래프와 웹 페이지', () => {
@@ -73,7 +76,8 @@ test('관계도, 지도, 3D 모델, PDF, 소리와 영상', () => {
     has(shown, `<${tag} controls preload="metadata"`, `src="../files/${file}"`);
     assert.ok(!shown.includes('js-run'));
   }
-  for (const f of ['files/두 쪽.pdf', 'files/소리.mp3', 'files/영상.mp4', 'files/관계.dot', 'files/걸은 길.gpx', 'files/탑.glb', 'assets/map.js']) assert.ok(existsSync(join(keptWith('자료'), f)), f);
+  for (const f of ['files/소리.mp3', 'files/영상.mp4', 'files/관계.dot', 'files/걸은 길.gpx', 'files/탑.glb']) assert.ok(existsSync(join(keptWith('자료'), f)), f);
+  for (const name of [/^두 쪽\.pdf$/, /^pdf\d+-1-dark\.png$/]) assert.ok(sharedWith('자료').some(f => name.test(f)), String(name));
 });
 
 test('큰 3D 모델은 누를 때 불러온다', async () => {

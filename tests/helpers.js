@@ -34,7 +34,7 @@ export function writeFiles(dir, files) {
 
 /** 명령을 실행한다: {code, stdout, stderr, said(둘 다)} */
 export function run(args, env = {}, cwd = ROOT) {
-  const { GITHUB_ACTIONS, ...clean } = process.env;
+  const { GITHUB_ACTIONS, GITHUB_STEP_SUMMARY, ...clean } = process.env;
   const child = spawn(process.execPath, [CLI, ...args], { cwd, env: { ...clean, ...env } });
   let stdout = '', stderr = '';
   child.stdout.setEncoding('utf8').on('data', s => { stdout += s; });
