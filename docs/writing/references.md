@@ -31,7 +31,7 @@ graph LR; 수집 --> 정리 --> 분석
 | 이미지 | 한 문단에 `![설명](그림.png)`만 적으면 대괄호 안의 글이 설명이 되고, 그 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | 그림 1 |
 | `mermaid` | 머리글에 `id=이름 caption="설명"`. `caption`이 있어야 번호가 붙는다 | 그림 1. `xychart`와 `pie`는 그래프 1 |
 | Markdown 표 | 표 다음에 한 줄을 비우고 `: 설명 {#이름}` | 표 1 |
-| 한 줄로 적은 [CSV](csv-table.md), [지도](map.md), [Vega-Lite, Vega, HTML](graph.md), [악보](score.md), [SMILES](chemistry.md#구조식), [Graphviz](graphviz.md), [3D](model.md), [PDF, 소리, 영상](media.md) 링크 | 따로 붙이지 않아도 링크의 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | CSV는 표 1, Vega-Lite, Vega, HTML은 그래프 1, PDF, 소리, 영상은 「설명」, 나머지는 그림 1 |
+| 한 줄로 적은 [CSV](../visuals/csv-table.md), [지도](../visuals/map.md), [Vega-Lite, Vega, HTML](../visuals/graph.md), [악보](../visuals/score.md), [SMILES](../visuals/chemistry.md#구조식), [Graphviz](../visuals/graphviz.md), [3D](../visuals/model.md), [PDF, 소리, 영상](../visuals/media.md) 링크 | 따로 붙이지 않아도 링크의 글로 이름이 생긴다. 직접 정하려면 끝에 `{#이름}` | CSV는 표 1, Vega-Lite, Vega, HTML은 그래프 1, PDF, 소리, 영상은 「설명」, 나머지는 그림 1 |
 | 수식 | `$$ … $$ (이름)`이나 ```` ```math id=이름 ```` | 식 (1) |
 | 절(H2부터) | 제목 끝에 `{#이름}`. 이 이름이 절의 주소(`#이름`)가 된다 | 「절 제목」. `number_sections: true`면 1.2절 |
 
@@ -43,7 +43,7 @@ graph LR; 수집 --> 정리 --> 분석
 
 ## 캡션의 번호 끄기
 
-설명 앞에는 「표 1: 번트 기록」, 「그래프 1: 득점 추이」, 「그림 1: 구장 위치」처럼 번호가 붙는다. 번호는 종류마다 따로 센다. [`configure.yaml`](configuration.md)에서 모두 또는 하나씩 끄면 「번트 기록」처럼 설명만 나온다.
+설명 앞에는 「표 1: 번트 기록」, 「그래프 1: 득점 추이」, 「그림 1: 구장 위치」처럼 번호가 붙는다. 번호는 종류마다 따로 센다. [`configure.yaml`](../setup/configuration.md)에서 모두 또는 하나씩 끄면 「번트 기록」처럼 설명만 나온다.
 
 ```yaml
 number_captions: false      # 모두 끈다
@@ -71,11 +71,11 @@ number_captions:            # 하나씩 정한다. 적지 않은 것은 true
 다른 문서가 링크로 이 문서를 가리키면, 문서 아래에 「이 문서를 언급한 문서」와 언급한 절이 자동으로 나온다. [참고문헌](bibliography.md) 목록에는 같은 문헌을 인용한 다른 문서가 나온다.
 
 - `configure.yaml`의 `nav.hide`로 목차에서 뺀 문서가 언급한 것은 세지 않는다. 모두 끄려면 `backlinks: false`를 적는다.
-- 인쇄물과 [보관한 판](archive.md)에는 넣지 않는다. 다른 문서가 이 문서를 언급해도 새 판이 생기지 않는다.
+- 인쇄물과 [보관한 판](../citation/archive.md)에는 넣지 않는다. 다른 문서가 이 문서를 언급해도 새 판이 생기지 않는다.
 
 ## 미리보기
 
-저장소 안을 가리키는 링크, 각주 번호, `[@이름]`에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용이 그 자리에 뜬다. 따로 적을 것은 없다. Esc로 닫는다. 이런 파일의 링크를 한 문단에 홀로 적으면 본문에 [표](csv-table.md), [지도](map.md), [그래프, 웹 페이지](graph.md), [악보](score.md), [구조식](chemistry.md#구조식), [관계도](graphviz.md), [3D 모델](model.md), [PDF, 소리, 영상](media.md)으로 펼쳐진다.
+저장소 안을 가리키는 링크, 각주 번호, `[@이름]`에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용이 그 자리에 뜬다. 따로 적을 것은 없다. Esc로 닫는다. 이런 파일의 링크를 한 문단에 홀로 적으면 본문에 [표](../visuals/csv-table.md), [지도](../visuals/map.md), [그래프, 웹 페이지](../visuals/graph.md), [악보](../visuals/score.md), [구조식](../visuals/chemistry.md#구조식), [관계도](../visuals/graphviz.md), [3D 모델](../visuals/model.md), [PDF, 소리, 영상](../visuals/media.md)으로 펼쳐진다.
 
 | 링크가 가리키는 것 | 미리보기 |
 | --- | --- |
@@ -100,4 +100,4 @@ number_captions:            # 하나씩 정한다. 적지 않은 것은 true
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 기능 차례](../../README.md#문서)

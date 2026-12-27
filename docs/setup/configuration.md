@@ -37,8 +37,8 @@ number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같�
 
 모르는 설정이나 없는 문서를 적으면 빌드가 경고를 내고 실패한다.
 
-항목별 설명: [저자·DOI·라이선스](page-info.md), [참고문헌](bibliography.md), [타임머신](time-machine.md), [캡션 번호와 절 번호](references.md)
+항목별 설명: [저자·DOI·라이선스](../citation/page-info.md), [참고문헌](../writing/bibliography.md), [타임머신](../citation/time-machine.md), [캡션 번호와 절 번호](../writing/references.md)
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 기능 차례](../../README.md#문서)

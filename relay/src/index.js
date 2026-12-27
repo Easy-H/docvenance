@@ -124,7 +124,7 @@ const base64url = (bytes) => btoa(String.fromCharCode(...bytes))
 async function appJwt(env) {
   const pem = env.GITHUB_APP_PRIVATE_KEY;
   if (!pem.includes('BEGIN PRIVATE KEY')) {
-    throw new Error('GITHUB_APP_PRIVATE_KEY가 PKCS#8 형식이 아닙니다(docs/relay-setup.md의 openssl 명령으로 변환).');
+    throw new Error('GITHUB_APP_PRIVATE_KEY가 PKCS#8 형식이 아닙니다(docs/operation/relay-setup.md의 openssl 명령으로 변환).');
   }
   const der = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\\n|\s/g, '')), (c) => c.charCodeAt(0));
   const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };

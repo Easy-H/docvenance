@@ -9,7 +9,7 @@
 #       with:
 #         feedback_endpoint: https://….workers.dev   # 없으면 제안하기 버튼이 나오지 않는다
 #
-# PR에서는 with: { deploy: false }로 호출하면 배포 없이 빌드만 확인한다(docs/pull-request.md).
+# PR에서는 with: { deploy: false }로 호출하면 배포 없이 빌드만 확인한다(docs/setup/pull-request.md).
 
 name: 문서 사이트
 

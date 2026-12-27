@@ -9,12 +9,17 @@
 site/                        사이트 빌더(명령 cli.js, build.js와 기능별 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 docs/                        기능별 문서
+  setup/                     시작과 설정
+  writing/                   글쓰기
+  visuals/                   그림과 데이터
+  citation/                  인용과 이전 판
+  operation/                 제안 받기와 운영
 tests/                       빌더 테스트
 ```
 
-처음이라면 [연구 저장소에 사이트 붙이기](docs/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
+처음이라면 [연구 저장소에 사이트 붙이기](docs/setup/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
 
-배포하기 전에 내 컴퓨터에서 바로 볼 수도 있다. 연구 저장소 폴더에서 실행한다([자세히](docs/preview.md)).
+배포하기 전에 내 컴퓨터에서 바로 볼 수도 있다. 연구 저장소 폴더에서 실행한다([자세히](docs/setup/preview.md)).
 
 ```sh
 npx github:Easy-H/research-site-kit preview
@@ -26,20 +31,20 @@ npx github:Easy-H/research-site-kit preview
 
 | 문서 | 내용 |
 | --- | --- |
-| [연구 저장소에 사이트 붙이기](docs/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
-| [설정(configure.yaml)](docs/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, 목차 순서 |
-| [내 컴퓨터에서 미리 보기](docs/preview.md) | 저장할 때마다 새로고침되는 사이트로 보며 글쓰기 |
-| [PR 검증](docs/pull-request.md) | 합치기 전에 배포 없이 빌드를 확인하고 미리보기 받기 |
-| [검색](docs/search.md) | 절 단위 검색, 찾은 말 칠하기, 키보드 조작 |
-| [사이트맵과 피드](docs/feed.md) | `sitemap.xml`, 바뀐 문서를 알리는 Atom 피드 |
+| [연구 저장소에 사이트 붙이기](docs/setup/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
+| [설정(configure.yaml)](docs/setup/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, 목차 순서 |
+| [내 컴퓨터에서 미리 보기](docs/setup/preview.md) | 저장할 때마다 새로고침되는 사이트로 보며 글쓰기 |
+| [PR 검증](docs/setup/pull-request.md) | 합치기 전에 배포 없이 빌드를 확인하고 미리보기 받기 |
+| [검색](docs/setup/search.md) | 절 단위 검색, 찾은 말 칠하기, 키보드 조작 |
+| [사이트맵과 피드](docs/setup/feed.md) | `sitemap.xml`, 바뀐 문서를 알리는 Atom 피드 |
 
 ### 글쓰기
 
 | 문서 | 내용 |
 | --- | --- |
-| [수식, 각주, 표, 알림 상자, 체크리스트](docs/writing.md) | LaTeX 수식, 각주, 표 정렬, `> [!NOTE]`, `- [x]` |
-| [상호 참조와 미리보기](docs/references.md) | 그림·표·수식·절 번호, `[@이름]`, 다른 문서 참조, 이 문서를 언급한 문서, 링크가 가리키는 문서와 파일의 미리보기 |
-| [참고문헌](docs/bibliography.md) | BibTeX, `[@인용키]`, 문헌 목록 |
+| [수식, 각주, 표, 알림 상자, 체크리스트](docs/writing/writing.md) | LaTeX 수식, 각주, 표 정렬, `> [!NOTE]`, `- [x]` |
+| [상호 참조와 미리보기](docs/writing/references.md) | 그림·표·수식·절 번호, `[@이름]`, 다른 문서 참조, 이 문서를 언급한 문서, 링크가 가리키는 문서와 파일의 미리보기 |
+| [참고문헌](docs/writing/bibliography.md) | BibTeX, `[@인용키]`, 문헌 목록 |
 
 ### 그림과 데이터
 
@@ -47,34 +52,34 @@ npx github:Easy-H/research-site-kit preview
 
 | 보일 것 | 적는 형식 | 문서에 적는 것 |
 | --- | --- | --- |
-| [표](docs/csv-table.md) | CSV(`.csv`). 정렬, 필터, 내려받기가 붙는다 | 한 줄 링크 |
-| [그래프](docs/graph.md) | [Vega-Lite](https://vega.github.io/vega-lite/)(`.vl.json`), Vega(`.vg.json`) | 한 줄 링크 |
-| [악보](docs/score.md) | ABC(`.abc`), MusicXML(`.musicxml`, `.mxl`) | 한 줄 링크 |
-| [화학식](docs/chemistry.md) | mhchem | 수식 안의 `\ce{…}` |
-| [분자 구조식](docs/chemistry.md#구조식) | SMILES(`.smi`) | 한 줄 링크 |
-| [관계도](docs/graphviz.md) | Graphviz(`.dot`, `.gv`) | 한 줄 링크 |
-| [3D 모델과 분자의 입체 구조](docs/model.md) | glTF(`.glb`), STL(`.stl`), PDB(`.pdb`) | 한 줄 링크 |
-| [PDF, 소리, 영상](docs/media.md) | `.pdf`, `.mp3`, `.mp4` 등 | 한 줄 링크 |
-| [지도](docs/map.md) | GeoJSON(`.geojson`), TopoJSON, KML, GPX | 한 줄 링크나 `geojson` 블록 |
-| [순서도와 간단한 차트](docs/mermaid.md) | [Mermaid](https://mermaid.js.org) | `mermaid` 블록 |
-| [선언으로 안 되는 화면](docs/graph.md#웹-페이지) | HTML(`.html`) | 한 줄 링크 |
+| [표](docs/visuals/csv-table.md) | CSV(`.csv`). 정렬, 필터, 내려받기가 붙는다 | 한 줄 링크 |
+| [그래프](docs/visuals/graph.md) | [Vega-Lite](https://vega.github.io/vega-lite/)(`.vl.json`), Vega(`.vg.json`) | 한 줄 링크 |
+| [악보](docs/visuals/score.md) | ABC(`.abc`), MusicXML(`.musicxml`, `.mxl`) | 한 줄 링크 |
+| [화학식](docs/visuals/chemistry.md) | mhchem | 수식 안의 `\ce{…}` |
+| [분자 구조식](docs/visuals/chemistry.md#구조식) | SMILES(`.smi`) | 한 줄 링크 |
+| [관계도](docs/visuals/graphviz.md) | Graphviz(`.dot`, `.gv`) | 한 줄 링크 |
+| [3D 모델과 분자의 입체 구조](docs/visuals/model.md) | glTF(`.glb`), STL(`.stl`), PDB(`.pdb`) | 한 줄 링크 |
+| [PDF, 소리, 영상](docs/visuals/media.md) | `.pdf`, `.mp3`, `.mp4` 등 | 한 줄 링크 |
+| [지도](docs/visuals/map.md) | GeoJSON(`.geojson`), TopoJSON, KML, GPX | 한 줄 링크나 `geojson` 블록 |
+| [순서도와 간단한 차트](docs/visuals/mermaid.md) | [Mermaid](https://mermaid.js.org) | `mermaid` 블록 |
+| [선언으로 안 되는 화면](docs/visuals/graph.md#웹-페이지) | HTML(`.html`) | 한 줄 링크 |
 
 ### 인용과 이전 판
 
 | 문서 | 내용 |
 | --- | --- |
-| [수정일, 인용, 저자 정보](docs/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스 |
-| [타임머신](docs/time-machine.md) | Git 기록으로 이전 판 보기와 비교 |
-| [판 보관](docs/archive.md) | 인용한 시점의 페이지를 그림까지 그대로 보관 |
-| [인쇄와 링크 미리보기](docs/print.md) | 「인쇄·PDF」 버튼, PDF로 저장할 때의 모습, 메신저 미리보기 |
+| [수정일, 인용, 저자 정보](docs/citation/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스 |
+| [타임머신](docs/citation/time-machine.md) | Git 기록으로 이전 판 보기와 비교 |
+| [판 보관](docs/citation/archive.md) | 인용한 시점의 페이지를 그림까지 그대로 보관 |
+| [인쇄와 링크 미리보기](docs/citation/print.md) | 「인쇄·PDF」 버튼, PDF로 저장할 때의 모습, 메신저 미리보기 |
 
 ### 제안 받기와 운영
 
 | 문서 | 내용 |
 | --- | --- |
-| [제안하기](docs/feedback.md) | 제안이 이슈가 되는 흐름, 연락처 처리, 악용 방지 |
-| [접수처 붙이기 ↗](https://github.com/apps/research-site-relay) | GitHub 앱 페이지로 이동한다. 「Install」을 눌러 제안을 받을 저장소를 고른다. 나머지 두 단계는 [제안하기](docs/feedback.md#접수처-붙이기)에 있다 |
-| [접수처 직접 만들기](docs/relay-setup.md) | 자기 GitHub App과 Cloudflare Worker로 운영할 때만 |
-| [포크해서 쓰기](docs/fork.md) | 빌더와 접수처를 자기 것으로 쓰기 |
-| [기능 추가 철칙](docs/principles.md) | 새 기능을 넣기 전에 확인할 기준 |
-| [로컬 확인과 빌더 구조](docs/development.md) | 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일 |
+| [제안하기](docs/operation/feedback.md) | 제안이 이슈가 되는 흐름, 연락처 처리, 악용 방지 |
+| [접수처 붙이기 ↗](https://github.com/apps/research-site-relay) | GitHub 앱 페이지로 이동한다. 「Install」을 눌러 제안을 받을 저장소를 고른다. 나머지 두 단계는 [제안하기](docs/operation/feedback.md#접수처-붙이기)에 있다 |
+| [접수처 직접 만들기](docs/operation/relay-setup.md) | 자기 GitHub App과 Cloudflare Worker로 운영할 때만 |
+| [포크해서 쓰기](docs/operation/fork.md) | 빌더와 접수처를 자기 것으로 쓰기 |
+| [기능 추가 철칙](docs/operation/principles.md) | 새 기능을 넣기 전에 확인할 기준 |
+| [로컬 확인과 빌더 구조](docs/operation/development.md) | 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일 |

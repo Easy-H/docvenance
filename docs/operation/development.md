@@ -21,7 +21,7 @@ npm install
 npm run dev   # http://localhost:8787
 ```
 
-`npm link`를 한 번 실행하면 어느 폴더에서나 고치고 있는 빌더를 `research-site`로 부를 수 있다. 명령과 옵션은 [내 컴퓨터에서 미리 보기](preview.md)에 있다.
+`npm link`를 한 번 실행하면 어느 폴더에서나 고치고 있는 빌더를 `research-site`로 부를 수 있다. 명령과 옵션은 [내 컴퓨터에서 미리 보기](../setup/preview.md)에 있다.
 
 ## 테스트
 
@@ -64,4 +64,4 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 기능 차례](../../README.md#문서)

@@ -35,7 +35,7 @@
 | `docs_dir` | 비어 있음 | 사이트로 만들 폴더. 비우면 저장소 전체([폴더 하나만 사이트로 만들기](#폴더-하나만-사이트로-만들기)) |
 | `site_repository` | `Easy-H/research-site-kit` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
 | `site_ref` | `main` | 빌더의 브랜치나 태그 |
-| `archive_versions` | `false` | 인용한 시점의 페이지를 보관한다([판 보관](archive.md)) |
+| `archive_versions` | `false` | 인용한 시점의 페이지를 보관한다([판 보관](../citation/archive.md)) |
 | `deploy` | `true` | `false`면 배포와 판 보관 없이 빌드만 확인한다([PR 검증](pull-request.md)) |
 
 ## 폴더 하나만 사이트로 만들기
@@ -49,7 +49,7 @@
 
 - [설정](configuration.md) 파일 `configure.yaml`도 그 폴더에 두고, 설정 안의 경로는 그 폴더를 기준으로 적는다.
 - 첫 화면은 그 폴더의 `README.md`다. 다른 문서로 하려면 `configure.yaml`의 `home`에 적는다.
-- `../src/main.py`처럼 폴더 밖의 파일을 가리키는 링크는 GitHub의 그 파일로 이어진다. 밖의 파일은 [펼치거나](graph.md) 미리 볼 수 없으므로, 그래프와 데이터는 문서 폴더 안에 둔다.
+- `../src/main.py`처럼 폴더 밖의 파일을 가리키는 링크는 GitHub의 그 파일로 이어진다. 밖의 파일은 [펼치거나](../visuals/graph.md) 미리 볼 수 없으므로, 그래프와 데이터는 문서 폴더 안에 둔다.
 - `check.yml`([PR 검증](pull-request.md))에도 같은 값을 적는다.
 
 ## 목차 규칙
@@ -66,4 +66,4 @@
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 기능 차례](../../README.md#문서)

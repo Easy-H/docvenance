@@ -6,8 +6,8 @@
 - 결과를 누르면 그 절로 가고, 찾은 말을 본문에서 칠한다. 접힌 「코드 보기」 안에만 있으면 펴서 보인다. Esc를 누르면 칠한 것이 사라진다.
 - `↑`, `↓`로 결과를 고르고 Enter로 연다. 고르지 않고 Enter를 누르면 첫 결과를 연다.
 - 칠하기는 CSS Custom Highlight를 지원하는 브라우저에서만 된다. 지원하지 않으면 절로 이동만 한다.
-- 각주도 찾는다. [CSV 표](csv-table.md)의 내용과 [이전 판](time-machine.md)은 찾지 않는다.
+- 각주도 찾는다. [CSV 표](../visuals/csv-table.md)의 내용과 [이전 판](../citation/time-machine.md)은 찾지 않는다.
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 기능 차례](../../README.md#문서)

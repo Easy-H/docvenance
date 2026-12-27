@@ -15,8 +15,8 @@
 
 ## 넣지 않는 것
 
-`nav.hide`로 목차에서 뺀 문서와 [보관한 판](archive.md)은 둘 다에 넣지 않는다. 연구 저장소 맨 위에 `sitemap.xml`이나 `feed.xml`을 직접 두면 그 파일을 그대로 쓴다.
+`nav.hide`로 목차에서 뺀 문서와 [보관한 판](../citation/archive.md)은 둘 다에 넣지 않는다. 연구 저장소 맨 위에 `sitemap.xml`이나 `feed.xml`을 직접 두면 그 파일을 그대로 쓴다.
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 기능 차례](../../README.md#문서)
