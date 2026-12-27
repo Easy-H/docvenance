@@ -244,7 +244,7 @@ test('CITATION.cff가 잘못되어도 빌드를 막지 않는다', async () => {
     const r = await maker()({ 'README.md': '# 가\n', 'CITATION.cff': cff });
     assert.equal(r.code, 0, r.stderr);
     assert.ok(r.said.includes(said && 'CITATION.cff') && r.said.includes(said), r.said);
-    if (cff.includes('MIT')) assert.ok(r.page().includes('<span>MIT 또는 Apache-2.0</span>'));
+    if (cff.includes('MIT')) assert.ok(r.page().includes('<span data-about>MIT 또는 Apache-2.0</span>'));
   }
 });
 
@@ -415,6 +415,45 @@ test('바뀐 문서의 판만 늘어난다', async () => {
   for (const old of filesIn(join(top, 'out/v')).filter(f => f.endsWith('index.html'))) {
     assert.doesNotMatch(read(top, 'out/v', old), /class="(backlinks|cited-by)"/);
   }
+});
+
+test('저자, DOI, 라이선스, 사이트 이름을 고치면 표시가 달라진 문서만 새 판이 생긴다', async () => {
+  const make = maker(), archive = join(make.top, 'archive'), own = '---\nauthors: [임꺽정]\ndoi: 10.1000/own\nlicense: MIT\n---\n\n';
+  const step = async (config, ...args) => {
+    writeFiles(make.docs, { 'configure.yaml': config });
+    commit(make.docs, config);
+    const r = await make({}, ['--archive', archive, '--no-stills', ...args]);
+    assert.equal(r.code, 0, r.stderr);
+    const [version] = JSON.parse(read(archive, 'index.json'))['.'].slice(-1).map(v => v.version);
+    assert.ok(r.page().includes(`인용한 판: ${SITE}v/${version}/`));
+    return { counts: versions(archive), kept: read(archive, version, 'index.html') };
+  };
+  writeFiles(make.docs, { 'README.md': '# 가\n', '나.md': `${own}# 나\n` });
+  const first = await step('title: 이름\nauthors: [김연구, 박연구]\n');
+  assert.deepEqual(first.counts, { '.': 1, 나: 1 });
+
+  const second = await step('title: 이름\nauthors: [이연구, 박연구]\n');
+  assert.deepEqual(second.counts, { '.': 2, 나: 1 });  // 저자를 따로 적은 문서는 그대로다
+  assert.match(first.kept, /class="author">김연구</);
+  assert.match(second.kept, /class="author">이연구</);
+  assert.doesNotMatch(second.kept, /김연구/);
+  assert.ok(filesIn(archive).some(f => f.endsWith('/index.html') && read(archive, f) === first.kept));  // 앞의 판은 고치지 않는다
+
+  let n = 2;
+  for (const config of [
+    'authors: [박연구, 이연구]\n',  // 순서
+    'authors: [박연구, {name: 이연구, affiliation: 대학}]\n',
+    'authors: [박연구, 이연구]\ndoi: 10.1000/a\n',
+    'authors: [박연구, 이연구]\ndoi: 10.1000/a\nlicense: CC-BY-4.0\n',
+  ]) assert.deepEqual((await step(`title: 이름\n${config}`)).counts, { '.': ++n, 나: 1 }, config);
+
+  // 표시가 같으면 다시 만들거나 적는 자리를 옮겨도 늘지 않는다.
+  const same = 'title: 이름\nlicense: CC BY 4.0\n';
+  writeFiles(make.docs, { 'CITATION.cff': 'authors: [{name: 박연구}, {name: 이연구}]\ndoi: 10.1000/a\n' });
+  const moved = await step(same);
+  assert.equal(moved.counts.나, 1);
+  assert.deepEqual((await step(`${same}# 주석\n`)).counts, moved.counts);
+  assert.deepEqual((await step(same.replace('이름', '새 이름'))).counts, { '.': moved.counts['.'] + 1, 나: 2 });
 });
 
 

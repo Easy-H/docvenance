@@ -1,6 +1,6 @@
 // 버전 고정 인용: 인용한 시점의 페이지를 v/<커밋>/<페이지>/에 그대로 보관한다.
 //
-// - 본문이나 본문이 쓰는 파일(그림, 데이터)이 지난 판과 달라졌을 때만 새 판을 만든다. 한 번 만든 판은 고치지 않는다.
+// - 본문이나 본문이 쓰는 파일(그림, 데이터), 인용문에 들어가는 정보(저자, DOI 등)가 지난 판과 달라졌을 때만 새 판을 만든다. 한 번 만든 판은 고치지 않는다.
 // - 판마다 그 페이지, 정적 그림(_run), 본문이 쓰는 파일, 그때의 CSS·JS를 함께 두어 나중에 사이트가 바뀌어도 그대로 열린다.
 // - 보관 폴더는 워크플로가 연구 저장소의 site-archive 브랜치에 저장한다. index.json에 페이지별 판 목록이 있다.
 import { createHash } from 'node:crypto';
@@ -21,6 +21,14 @@ const pathOf = url => url.split(/[?#]/)[0];
 
 /** 폴더 안의 모든 파일. 폴더에서 본 경로로 돌려준다. */
 export const filesIn = folder => existsSync(folder) ? readdirSync(folder, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => isFile(path(folder, f))) : [];
+
+/** 페이지에 적힌 제목, 사이트 이름, 저자(순서, ORCID, 소속), DOI, 라이선스. 보관한 페이지에서도 읽으므로 판 목록에는 따로 적지 않는다.
+ *  날짜는 넣지 않는다. 화면이 그대로인 커밋에도 바뀌기 때문이다. */
+function aboutOf(text) {
+  const head = text.slice(0, text.indexOf('</head>')), og = name => head.match(new RegExp(`<meta property="og:${name}" content="([^"]*)">`))?.[1] ?? '';
+  const { author, identifier, license } = JSON.parse(head.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)?.[1] ?? '{}');
+  return JSON.stringify([og('title'), og('site_name'), author ?? [], identifier ?? '', license ?? '']);
+}
 
 export class Archive {
   /** head는 지금 커밋의 {sha, date}, files는 사이트에 넣은 문서가 아닌 파일들. */
@@ -50,8 +58,8 @@ export class Archive {
   }
 
   /** {version: 이 본문의 판, isNew: 새로 만든 판인가}
-   *  body는 정적 그림을 넣기 전의 본문이고, incomplete는 그 그림을 다 만들지 못했다는 뜻이다. */
-  version(page, article, extra, { body = article, incomplete = false } = {}) {
+   *  body는 정적 그림을 넣기 전의 본문이고, incomplete는 그 그림을 다 만들지 못했다는 뜻이다. text는 페이지 전체이고, 적으면 저자 같은 정보도 견준다. */
+  version(page, article, extra, { body = article, incomplete = false, text = null } = {}) {
     const digestOf = (text, files) => {
       // 미리보기 표시(markdown.js의 resolveLinks)와 그림의 자리 표시는 본문이 아니다.
       const hash = createHash('sha256').update(text.replace(/ data-(?:preview="\w+"|snap="\d+")|<!--\/?rs-snap:\d+-->/g, '').replace(STILL_URLS, '$1'));
@@ -62,7 +70,7 @@ export class Archive {
     const digest = digestOf(article, files.filter(p => !IS_MAP_STILL.test(p))), source = digestOf(body, files.filter(p => !p.startsWith(run)));
     const versions = this.index[page] ??= [], last = versions.at(-1);
     // 그림을 만들지 못한 것은 내용이 바뀐 것이 아니므로, 그때는 그림을 빼고 견준다.
-    if (last && (last.digest === digest || incomplete && last.source === source)) {
+    if (last && (last.digest === digest || incomplete && last.source === source) && (text === null || this.sameAbout(page, last.version, text))) {
       last.source ??= source;  // 이 값이 없던 때에 보관한 판
       return { version: last.version, isNew: false };
     }
@@ -71,6 +79,12 @@ export class Archive {
     for (let n = 2; existsSync(path(this.folder, version, page, 'index.html')); n++) version = `${name}-${n}`;
     versions.push({ version, commit: this.head.sha, date: this.head.date, digest, source });
     return { version, isNew: true };
+  }
+
+  /** 보관한 판에 적힌 저자 같은 정보가 text와 같은가. 보관한 페이지가 없으면 알 수 없으므로 다르다고 본다. */
+  sameAbout(page, version, text) {
+    const file = path(this.folder, version, page, 'index.html');
+    return isFile(file) && aboutOf(readFileSync(file, 'utf8')) === aboutOf(text);
   }
 
   url(page, version) {

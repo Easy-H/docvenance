@@ -1172,6 +1172,10 @@ window.rsRenderEmbeds = (function () {
       if (col.removed.length) said.push('열 뺌: ' + col.removed.join(', '));
       col.renamed.forEach(function (r) { said.push('열 이름 바꿈: ' + r[0] + ' → ' + r[1]); });
       box.append(h, make('p', '', said.join(' · ') || '값은 그대로입니다(순서나 표기만 바뀜).'));
+      var how = [];
+      if (v.key.length) how.push(v.key.join(', ') + ' 기준으로 비교' + (v.declared ? '' : '(자동으로 고른 열)'));
+      if (v.note) how.push(v.note);
+      if (how.length) box.append(make('p', 'changes-note', how.join(' · ')));
       var part = function (total, shown, name, table) {
         if (!total) return;
         if (name) box.append(make('h4', '', name));
@@ -1703,8 +1707,21 @@ window.rsRenderEmbeds = (function () {
   (function () {
     var opener = $('[data-tm]');
     var wanted = new URLSearchParams(location.search).get('v');
-    if (!opener) return;
     var article = $('article.markdown');
+    // 인용한 판을 열 수 없으면 지금 보이는 것이 그 판이 아니라는 것을 계속 알린다.
+    var missing = function (v) {
+      var p = document.createElement('p');
+      p.className = 'tm-bar'; p.setAttribute('role', 'alert');
+      p.textContent = '주소에 적힌 판(' + v.slice(0, 10) + ')이 없어 최신 판을 보입니다. 사이트에서 뺐거나 Git 기록이 바뀐 판입니다. 인용한 때와 내용이 다를 수 있습니다.';
+      found();
+      $('.page-meta', article).after(p);
+    };
+    var found = function () { document.querySelectorAll('.tm-bar[role="alert"]').forEach(function (x) { x.remove(); }); };
+    if (!opener) {
+      var only = ($('.page-meta', article) || { dataset: {} }).dataset.version;
+      if (wanted && only && wanted.toLowerCase().indexOf(only) !== 0) missing(wanted);
+      return;
+    }
     var KEEP = '.byline, .page-meta, .cite, .tm-bar, .old-version';
     var RECENT = 30; // 목록에는 최근 판과 첫 판만 보인다. 나머지도 주소로는 열린다
     var LABEL = { major: '크게 재구성됨', minor: '작은 수정', first: '첫 판' };
@@ -1800,6 +1817,20 @@ window.rsRenderEmbeds = (function () {
       });
       return groups;
     }
+    // 제목 아래의 저자 줄, DOI와 라이선스, 인용문을 그 판의 것으로 바꾼다.
+    function aboutNow() {
+      var line = $('.byline', article), items = '';
+      article.querySelectorAll('.page-meta [data-about]').forEach(function (x) { items += x.outerHTML; });
+      return { byline: line ? line.outerHTML : '', items: items, cite: $('#cite p').textContent, bibtex: $('#cite pre').textContent };
+    }
+    function setAbout(a) {
+      if (!a) return;
+      article.querySelectorAll('.byline, .page-meta [data-about]').forEach(function (x) { x.remove(); });
+      $('.page-meta', article).insertAdjacentHTML('beforebegin', a.byline);
+      $('.page-meta [data-cite]', article).insertAdjacentHTML('beforebegin', a.items);
+      $('#cite p').textContent = a.cite;
+      $('#cite pre').textContent = a.bibtex;
+    }
     function release() { if (hold) hold(); hold = null; }
     function go(i) {
       release();
@@ -1845,12 +1876,14 @@ window.rsRenderEmbeds = (function () {
     function restore(push) {
       turn++;
       release();
+      found();
       changes = [];
       address(null, push);
       if (live) {
         clear();
         article.prepend(live.head);
         article.append(live.tail);
+        setAbout(live.about);
         current = null;
         toc();
         // 이전 판을 보는 동안 테마가 바뀌었으면 테마 색으로 그리는 것을 다시 그린다.
@@ -1870,8 +1903,9 @@ window.rsRenderEmbeds = (function () {
       return getJson(x.v + '.json?h=' + x.h).then(function (d) {
         if (mine !== turn) return;
         release();
+        found();
         if (!live) {
-          live = { head: document.createDocumentFragment(), tail: document.createDocumentFragment(), toc: ($('.toc') || {}).innerHTML || '' };
+          live = { head: document.createDocumentFragment(), tail: document.createDocumentFragment(), toc: ($('.toc') || {}).innerHTML || '', about: aboutNow() };
           liveTheme = themeNow();
           clear(live);
         } else clear();
@@ -1881,6 +1915,7 @@ window.rsRenderEmbeds = (function () {
         var titles = document.createDocumentFragment();
         for (var h1 = t.content.firstElementChild; h1 && h1.tagName === 'H1' && (!titles.children.length || h1.querySelector(':scope > del:only-child')); h1 = t.content.firstElementChild) titles.append(h1);
         article.prepend(titles);
+        setAbout(newest ? live.about : d.about);
         current = x;
         if (!bar) {
           bar = make('div', 'tm-bar');
@@ -1892,7 +1927,7 @@ window.rsRenderEmbeds = (function () {
           $('.page-meta', article).after(bar);
         }
         article.append(t.content);
-        var note = !diff ? '' : x.label === 'major' ? ' · 크게 재구성되어 변경 내용을 색칠하지 않음' : x.label === 'first' ? ' · 첫 판이라 비교할 앞 판이 없음' : d.same ? ' · 화면에 보이는 글은 앞 판과 같음' : ' · 바로 앞 판과 비교';
+        var note = !diff ? '' : x.label === 'major' ? ' · 크게 재구성되어 변경 내용을 색칠하지 않음' : x.label === 'first' ? ' · 첫 판이라 비교할 앞 판이 없음' : d.same ? ' · 본문에 보이는 글은 앞 판과 같음' : ' · 바로 앞 판과 비교';
         bar.firstChild.textContent = (newest ? '최신 판' : '이전 판을 보는 중') + ' · ' + x.date.slice(0, 10) + ' ' + x.date.slice(11, 16) + ' · ' + x.title + note;
         body.classList.toggle('tm-old', !newest);
         address(newest ? null : x.v, push);
@@ -1942,6 +1977,7 @@ window.rsRenderEmbeds = (function () {
         b.type = 'button'; b.dataset.v = x.v;
         b.append(make('time', '', x.date.slice(11, 16)), x.title);
         if (i === 0) b.append(make('span', 'tm-tag', '최신'));
+        if (x.what) b.append(make('span', 'tm-tag', x.what));
         if (LABEL[x.label]) b.append(make('span', 'tm-tag', LABEL[x.label]));
         b.addEventListener('click', function () { view(x, true); });
         li.append(b); ul.append(li);
@@ -1980,7 +2016,7 @@ window.rsRenderEmbeds = (function () {
           if (h) { h.style.scrollMarginTop = bar.offsetHeight + 'px'; h.scrollIntoView(); }
         });
         restore(false);
-        message('주소에 적힌 판(' + v.slice(0, 10) + ')이 없어 최신 판을 보입니다.');
+        missing(v);
       }).catch(function () { message('판 목록을 불러오지 못했습니다.'); });
     }
     addEventListener('popstate', function () {

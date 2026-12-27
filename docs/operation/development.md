@@ -38,6 +38,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `build.test.js` | 만든 파일과 명령 |
 | `embeds.test.js` | 펼친 파일과 정적 그림 |
 | `browser.test.js`, `browser-embeds.test.js` | Chrome에서 본 화면 동작 |
+| `timemachine.test.js` | 이전 판과 인용한 주소 |
 | `preview.test.js` | 미리보기 |
 
 - `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. 이때 연구 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.

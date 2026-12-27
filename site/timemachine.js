@@ -5,7 +5,7 @@
 // - 비교는 HTML을 나무로 읽어 문단, 목록 항목, 표의 행끼리 짝을 짓고, 짝끼리는 낱말로 견준다.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join as path } from 'node:path';
+import { join as path, posix } from 'node:path';
 import { opcodes } from './matcher.js';
 import { loose, sha256, squeeze, unesc, words } from './text.js';
 
@@ -15,16 +15,19 @@ const MINOR = 30;   // 더하고 뺀 글자가 이만큼 이하면 「작은 수
 
 // ---------------------------------------------------------------- Git 기록
 
-/** git의 출력. git이 없거나 실패하면 null. */
+/** git의 출력. git이 없거나 실패하면 null. 첫 인자로 {input}을 적으면 git에 넘긴다. */
 export function git(docs, ...args) {
+  const input = typeof args[0] === 'object' ? args.shift().input : undefined;
   try {
-    return execFileSync('git', ['-C', docs, '-c', 'core.quotepath=off', ...args], { maxBuffer: 2 ** 30, stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('git', ['-C', docs, '-c', 'core.quotepath=off', ...args], { input, maxBuffer: 2 ** 30, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'] });
   } catch {
     return null;
   }
 }
 
 export const show = (docs, sha, file) => git(docs, 'show', `${sha}:./${file}`);
+
+const titleOf = subject => subject.replace(/^[a-z]+(\([^)]*\))?!?:\s*/, '');
 
 /** 파일이 바뀐 커밋을 최신부터: {sha, date, title, path}. 이름이 바뀌기 전까지 따라간다. */
 export function revisions(docs, file) {
@@ -35,22 +38,71 @@ export function revisions(docs, file) {
     const [sha, date, ...subject] = head.split('\x1f');
     const status = rest.find(r => r.includes('\t'));
     if (!status || status.startsWith('D')) continue;
-    out.push({ sha, date, title: subject.join('\x1f').replace(/^[a-z]+(\([^)]*\))?!?:\s*/, ''), path: status.split('\t').at(-1) });
+    out.push({ sha, date, title: titleOf(subject.join('\x1f')), path: status.split('\t').at(-1) });
   }
   return out;
 }
 
-/** 문서의 판을 최신부터. 내용이 그대로인 커밋(이름만 바꿈)은 뺀다. */
-export function history(docs, file) {
-  const out = [];
-  for (const v of revisions(docs, file)) {
-    const data = show(docs, v.sha, v.path);
-    if (!data) continue;
-    const version = { ...v, source: loose(data).replaceAll('\r\n', '\n') };
-    if (out.at(-1)?.source === version.source) out.pop();
-    out.push(version);
+/** 사이트에 차례로 배포된 상태(기본 브랜치에 바로 놓인 커밋)와, 커밋마다 그것이 처음 들어간 상태.
+ *  PR의 커밋은 그 무렵의 데이터가 아니라 병합된 때의 데이터와 함께 배포되므로, 문서와 데이터를 이 순서로 맞춘다.
+ *  {steps: 오래된 것부터 [{sha, date, title, merge, touched: 바뀐 파일}], stepOf: 커밋 → steps의 자리, touches: 파일 → 그것을 바꾼 steps의 자리들} */
+export function mainline(docs) {
+  const log = git(docs, 'log', '--format=%x01%H%x1f%P%x1f%cI%x1f%s%x1f%b'), all = new Map();
+  for (const part of log ? loose(log).split('\x01').slice(1) : []) {
+    const [sha, parents, date, subject, body] = part.split('\x1f'), line = body.trim().split('\n')[0];
+    all.set(sha, { sha, parents: parents.split(' ').filter(Boolean), date, subject, title: titleOf(/^Merge pull request #\d+ /.test(subject) && line || subject) });
   }
-  return out;
+  const steps = [];
+  for (let c = all.values().next().value; c;) {
+    // 원격의 같은 브랜치를 당겨 온(git pull) 병합이면, 이미 배포된 쪽은 둘째 부모다.
+    const pulled = c.subject.match(/^Merge (?:branch '([^']+)' of \S+|remote-tracking branch '[^/']+\/([^']+)')(?: into (\S+))?$/), name = pulled?.[1] ?? pulled?.[2];
+    const before = c.parents[name && (pulled[3] ? name === pulled[3] : /^(main|master)$/.test(name)) ? 1 : 0];
+    steps.push({ sha: c.sha, date: c.date, title: c.title, merge: c.parents.length > 1, before, touched: new Set() });
+    c = all.get(before);
+  }
+  steps.reverse();
+  const stepOf = new Map();
+  steps.forEach((s, i) => {
+    for (const queue = [s.sha]; queue.length;) {
+      const sha = queue.pop();
+      if (stepOf.has(sha) || !all.has(sha)) continue;
+      stepOf.set(sha, i);
+      queue.push(...all.get(sha).parents);
+    }
+  });
+  // 문서 폴더 밖의 파일(저장소 맨 위의 CITATION.cff)도 보므로 --relative를 쓰지 않고 '../…'로 적는다.
+  const prefix = loose(git(docs, 'rev-parse', '--show-prefix') ?? Buffer.alloc(0)).trim() || '.', touches = new Map();
+  const changed = git(docs, { input: steps.map(s => [s.sha, s.before].filter(Boolean).join(' ') + '\n').join('') }, 'diff-tree', '--stdin', '--root', '-r', '-z', '--no-renames', '--name-only');
+  let at = -1;
+  for (const row of changed ? loose(changed).split(/[\0\n]/).filter(Boolean) : []) {
+    if (/^[0-9a-f]{40}$/.test(row) && steps[stepOf.get(row)]?.sha === row) {
+      at = stepOf.get(row);
+      continue;
+    }
+    const file = posix.relative(prefix, row).normalize('NFC');
+    steps[at].touched.add(file);
+    if (!touches.has(file)) touches.set(file, []);
+    touches.get(file).push(at);
+  }
+  return { steps, stepOf, touches: changed && touches };
+}
+
+/** show와 같다. 여러 문서와 판이 같은 파일을 쓰므로, 그 파일이 마지막으로 바뀐 커밋을 찾아 한 번만 읽는다. */
+export function reader(docs, { steps, stepOf, touches }) {
+  const kept = new Map();
+  return (sha, file) => {
+    const i = stepOf.get(sha);
+    if (touches && steps[i]?.sha === sha) {
+      const last = touches.get(file.normalize('NFC'))?.findLast(n => n <= i);
+      if (last === undefined) return null;
+      sha = steps[last].sha;
+    }
+    const key = `${sha}:${file}`;
+    if (kept.has(key)) return kept.get(key);
+    const data = show(docs, sha, file);
+    if (!data || data.length < 1_000_000) kept.set(key, data);
+    return data;
+  };
 }
 
 
@@ -265,21 +317,21 @@ export class Diff {
 
 // ---------------------------------------------------------------- 판 데이터
 
-/** versions: 최신부터 {sha, date, title, html, codes}. 목록 파일의 해시를 돌려준다. */
+/** versions: 최신부터 {sha, date, title, html, codes, what, about}. about은 제목 아래와 인용 창에 보일 그때의 저자 정보이고, what은 문서는 그대로이고 바뀐 것이 따로 있을 때 그 이름이다. 목록 파일의 해시를 돌려준다. */
 export function write(folder, versions, libs) {
   mkdirSync(folder, { recursive: true });
   const index = versions.map((v, i) => {
-    const data = { html: v.html }, before = versions[i + 1];
+    const data = { html: v.html, about: v.about }, before = versions[i + 1];
     let label = 'first';
     if (before) {
       const d = new Diff(before.html, v.html), sameCode = before.codes.join('\0') === v.codes.join('\0');
-      label = d.ratio > MAJOR ? 'major' : d.chars <= MINOR && sameCode ? 'minor' : '';
+      label = d.ratio > MAJOR ? 'major' : d.chars <= MINOR && sameCode && !v.what ? 'minor' : '';
       if (label !== 'major') data.diff = d.html;
       if (d.same && sameCode) data.same = true;
     }
     const text = JSON.stringify(data);
     writeFileSync(path(folder, `${v.sha.slice(0, 10)}.json`), text);
-    return { v: v.sha.slice(0, 10), date: v.date, title: v.title, label, h: sha256(text).slice(0, 8) };
+    return { v: v.sha.slice(0, 10), date: v.date, title: v.title, label, ...(v.what && { what: v.what }), h: sha256(text).slice(0, 8) };
   });
   const text = JSON.stringify({ versions: index, libs });
   writeFileSync(path(folder, 'index.json'), text);

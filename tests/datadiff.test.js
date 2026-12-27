@@ -37,6 +37,29 @@ test('순서와 표기만 바뀐 것은 값이 바뀐 것이 아니다. 열을 �
   assert.deepEqual([d.columns, d.counts.changed], [{ added: ['d'], removed: ['c'], renamed: [['b', '점수']] }, 0]);
 });
 
+const RANKS = ['순위,팀,승률\n1,가,0.7\n2,나,0.6', '순위,팀,승률\n1,나,0.8\n2,가,0.7'];
+test('기본 키를 적으면 그 열로 짝짓는다', () => {
+  const keyed = (a, b, ...keys) => compareTables(table(a), table(b), keys);
+  let d = keyed(...RANKS, ['팀'], ['팀']);
+  assert.deepEqual([d.key, d.declared, d.note, d.counts.changed], [['팀'], true, '', 3]);
+  assert.ok(d.changed.every(c => c[1] !== '팀'));
+  assert.deepEqual(keyed(...RANKS, [], ['팀']).counts, d.counts);  // 적기 전의 기록에도 쓴다
+  d = diff(...RANKS);
+  assert.deepEqual([d.key, d.declared, d.counts.changed], [['순위'], false, 4]);
+
+  d = keyed('값,연도,팀\n1,2024,가\n2,2025,가', '값,연도,팀\n2,2024,가\n1,2025,가', ['연도', '팀'], ['연도', '팀']);
+  assert.deepEqual([d.key, d.counts.changed, d.counts.added], [['연도', '팀'], 2, 0]);
+
+  // 겹치거나 빈 키가 있는 행만 더하고 뺀 행으로 본다.
+  d = keyed('팀,승\n가,1\n나,1\n나,2\n,5', '팀,승\n가,2\n나,1\n나,3\n,6', ['팀'], ['팀']);
+  assert.deepEqual([d.changed, d.added, d.removed], [[[['가'], '승', '1', '2']], [['나', '3'], ['', '6']], [['나', '2'], ['', '5']]]);
+  assert.match(d.note, /겹치는 행/);
+
+  assert.match(keyed(...RANKS, ['순위'], ['팀']).note, /기본 키가 바뀜: 순위 → 팀/);
+  d = keyed('이름,승\n가,1', '팀,승\n가,1', ['이름'], ['팀']);
+  assert.deepEqual([d.declared, /두 판에 모두 있지 않음: 팀/.test(d.note)], [false, true]);
+});
+
 const linkOf = page => page.match(/data-changes="([^"]*)"/)?.[1];
 const DOC = { 'README.md': '# 가\n\n[표](a.csv)\n\n[그래프](a.vl.json)\n', 'a.vl.json': '{"data": {"url": "a.csv"}, "mark": "bar"}', 'configure.yaml': 'time_machine: true\n' };
 /** a.csv를 차례로 고쳐 커밋한 사이트 */
@@ -74,6 +97,16 @@ test('첫 판뿐이거나 표가 아니면 만들지 않고, 많으면 줄인다
   const rows = n => 'a,b\n' + Array.from({ length: 150 }, (_, i) => `${i},${n}\n`).join('');
   const { r } = await site(Array.from({ length: 13 }, (_, n) => rows(n))), data = JSON.parse(read(r.out, linkOf(r.page()).split('?')[0]));
   assert.deepEqual([data.versions.length, data.more, data.versions[0].counts.changed, data.versions[0].changed.length], [10, true, 150, 100]);
+});
+
+browserTest('무엇을 기준으로 견주었는지 적는다', async open => {
+  const pack = JSON.stringify({ resources: [{ path: 'a.csv', schema: { fields: [], primaryKey: ['팀'] } }] }), page = await open('', { network: true });
+  for (const [more, said] of [[{ 'datapackage.json': pack }, '팀 기준으로 비교'], [{}, '순위 기준으로 비교(자동으로 고른 열)']]) {
+    const { r } = await site(RANKS.map(t => t + '\n'), more);
+    await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
+    await page.locator('[id="표"] .data-date a').click();
+    await expect(page.locator('#changes .changes-note').first()).toHaveText(said);
+  }
 });
 
 browserTest('데이터 수정일을 누르면 바뀐 값이 뜬다', async open => {

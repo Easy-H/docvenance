@@ -26,6 +26,9 @@ function schemaOf(resource, dir, read) {
   return { ...schema, fields: schema.fields.filter(f => isObject(f) && typeof f.name === 'string') };
 }
 
+/** 기본 키(primaryKey)로 적은 열 이름. 없으면 빈 목록 */
+export const primaryKeyOf = dict => list(dict?.schema.primaryKey).map(n => String(n).trim());
+
 /** 데이터 파일을 설명한 {resource, schema}. 그 폴더부터 위로 올라가며 가장 가까운 것을 쓴다. read(경로)는 파일의 내용이나 null이다. */
 export function find(file, read) {
   for (let dir = parent(file); ; dir = parent(dir)) {
