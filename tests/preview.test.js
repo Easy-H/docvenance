@@ -72,6 +72,18 @@ test('사이트를 만들 수 없으면 앞의 것을 그대로 보인다', asyn
   await p.stop();
 });
 
+test('가장 큰 포트가 쓰이고 있으면 아무 포트나 쓴다', async t => {
+  const docs = tempDir();
+  writeFiles(docs, DOCS);
+  const other = http.createServer().listen(65_535, '127.0.0.1');
+  t.after(() => other.close());
+  await new Promise(done => { other.on('listening', done); other.on('error', done); });  // 다른 프로그램이 이미 쓰고 있어도 된다
+  const p = await start(t, docs, '--port', '65535');
+  assert.notEqual(new URL(p.url).port, '65535');
+  assert.ok((await p.text()).includes('첫 글'));
+  await p.stop();
+});
+
 test('포트가 쓰이고 있으면 다음 것을 쓰고, 나눠 받기와 바깥 경로를 바르게 다룬다', async t => {
   const docs = tempDir();
   writeFiles(docs, DOCS);

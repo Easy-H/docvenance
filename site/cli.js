@@ -59,7 +59,7 @@ async function main([command, ...args]) {
     return good;
   }
   const port = Number(values.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65_000) throw new Problem(`--port의 값이 잘못되었습니다: ${values.port}`);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Problem(`--port의 값이 잘못되었습니다: ${values.port}`);
   const { preview } = await import('./preview.js');
   await preview({ docs, repo, endpoint, port, open: !values['no-open'] });
   return null;  // Ctrl+C를 누를 때까지 돌아간다

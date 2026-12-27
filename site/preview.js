@@ -13,7 +13,7 @@ const RELOAD = `<script>new EventSource('${EVENTS}').onmessage = () => location.
 const ignored = file => file.split(/[\\/]/).some(part => /^[._]|~$/.test(part) || part === 'node_modules');
 
 async function freePort(server, port) {
-  for (let p = port; p < port + 20; p++) {
+  for (let p = port; p < port + 20 && p <= 65_535; p++) {
     try {
       return await listen(server, p);
     } catch (e) {
