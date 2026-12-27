@@ -65,6 +65,8 @@ npx github:Easy-H/research-site-kit preview
 | [순서도와 간단한 차트](docs/visuals/mermaid.md) | [Mermaid](https://mermaid.js.org) | `mermaid` 블록 |
 | [선언으로 안 되는 화면](docs/visuals/graph.md#웹-페이지) | HTML(`.html`) | 한 줄 링크 |
 
+데이터를 쓴 문서 아래에는 [근거 자료와 출처](docs/visuals/data-usage.md)가 나온다.
+
 ### 인용과 이전 판
 
 | 문서 | 내용 |
@@ -72,6 +74,7 @@ npx github:Easy-H/research-site-kit preview
 | [수정일, 인용, 저자 정보](docs/citation/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스, `CITATION.cff` |
 | [타임머신](docs/citation/time-machine.md) | Git 기록으로 이전 판 보기와 비교 |
 | [판 보관](docs/citation/archive.md) | 인용한 시점의 페이지를 그림까지 그대로 보관 |
+| [정정과 철회](docs/citation/corrections.md) | 고치거나 거둔 결과를 문서 위와 모은 페이지에 알리기 |
 | [인쇄와 링크 미리보기](docs/citation/print.md) | 「인쇄·PDF」 버튼, PDF로 저장할 때의 모습, 메신저 미리보기 |
 
 ### 제안 받기와 운영

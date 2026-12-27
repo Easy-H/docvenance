@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join as path } from 'node:path';
+import { anchorOf, PAGE } from './corrections.js';
 import { compare, esc, join, quote, relative, replaceOnce, unesc, unquote } from './text.js';
 
 const ASSETS = ['assets/site.js', 'assets/style.css'];
@@ -103,7 +104,7 @@ export class Archive {
     text = replaceOnce(text, /data-root="[^"]*"/, `data-root="${relative('.', here)}/"`);
     text = replaceOnce(text, '</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(quote(latest, ':/'))}">\n</head>`);
     text = replaceOnce(text, '<article class="markdown">\n', '<article class="markdown">\n<p class="old-version" role="note">'
-      + `${this.head.date}에 보관한 판(${version.slice(0, 7)})입니다. <a href="${esc(quote(relative(page, here) + '/'))}">최신 판 보기</a></p>\n`);
+      + `${this.head.date}에 보관한 판(${version.slice(0, 7)})입니다. <a href="${esc(quote(relative(page, here) + '/'))}">최신 판 보기</a> · <a href="${esc(quote(relative(PAGE, here)))}/#${esc(quote(anchorOf(page)))}">정정 이력</a></p>\n`);
     const base = path(this.folder, version);
     mkdirSync(path(base, page), { recursive: true });
     writeFileSync(path(base, page, 'index.html'), text);

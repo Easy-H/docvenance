@@ -1146,8 +1146,9 @@ window.rsRenderEmbeds = (function () {
   }
 
   // ------------------------------------------------------------ 인용 정보
-  $('[data-cite]').addEventListener('click', modal($('#cite'), $('#cite [data-close]')).open);
-  $('[data-print]').addEventListener('click', function () { window.print(); });
+  // 정정과 철회를 모은 페이지에는 인용과 인쇄 버튼이 없다.
+  if ($('[data-cite]')) $('[data-cite]').addEventListener('click', modal($('#cite'), $('#cite [data-close]')).open);
+  if ($('[data-print]')) $('[data-print]').addEventListener('click', function () { window.print(); });
   function setupCopy(root) { root.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', function () {
       var source = button.nextElementSibling;
@@ -1165,6 +1166,7 @@ window.rsRenderEmbeds = (function () {
 
   // 그림이나 표 하나의 인용. 단추는 여기서 붙인다(본문의 HTML이 바뀌면 보관하는 문서마다 새 판이 생긴다). 창은 문서의 인용 창을 본떠 처음 누를 때 만든다.
   (function () {
+    if (!$('#cite')) return;
     var box = null, parts = JSON.parse($('#cite').dataset.parts);
     function build() {
       var dialog = $('#cite').cloneNode(true), at = document.createElement('div'), name = document.createElement('strong'), url = document.createElement('p');

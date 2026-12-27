@@ -279,6 +279,10 @@ figure:hover > figcaption .fig-more, .fig-more:focus-visible, .fig-more[aria-exp
 :is(.backlinks, .data-used) span { color: var(--fg-soft); }
 .preview .references li, .preview { text-indent: 0; }
 .old-version { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
+.markdown .correction p { margin: .15rem 0; }
+.markdown .correction { margin: 0 0 1rem; border-left-color: #9a6700; }
+.markdown .correction.retracted { border-left-color: #cf222e; }
+.cite .retracted { margin: 0 0 .75rem; padding: .5rem .75rem; border-left: .25rem solid #cf222e; background: var(--bg-soft); }
 /* 각주 번호와 참조에 올리면 그 자리에서 보이는 미리보기(site.js) */
 .preview { position: absolute; z-index: 30; width: max-content; max-width: min(36rem, calc(100vw - 2rem)); max-height: min(24rem, 60vh); overflow: auto; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--bg); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .18); font-size: .9rem; line-height: 1.6; animation: none; }
 .preview > :first-child, .preview > :first-child > :first-child { margin-top: 0; }
