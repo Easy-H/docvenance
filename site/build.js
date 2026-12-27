@@ -716,7 +716,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
       link_preview: linkPreview(title, siteName, d.summary, d.url) + paper.head(d.info, title, d.url, commit?.date)
         + (hasFeed ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(siteName)}" href="${root}feed.xml">` : ''),
       content: body.slice(0, cut) + META_MARK + body.slice(cut),
-      repo: esc(repo), endpoint: esc(endpoint.replace(/\/+$/, '')), doc_path: esc(site.source(md)), repo_url: esc(`https://github.com/${repo}`),
+      repo: esc(repo), endpoint: esc(endpoint.replace(/\/+$/, '')), doc_path: esc(site.source(md)), csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
       theme_style: themeStyle(cfg.theme), default_theme: ['light', 'dark'].includes(cfg.theme.default) ? cfg.theme.default : '', html_class: cfg.theme.animation ? '' : ' no-motion',
       footer: `<footer class="site-footer">${footer}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">Atom 피드</a></p>` : ''}</footer>`,
       math_css: hasMath ? MATH_CSS : '',

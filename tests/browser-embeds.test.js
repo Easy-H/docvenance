@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'playwright/test';
 import { browserTest } from './browser.js';
+import { maker, serve } from './helpers.js';
 
 const SLOW = { timeout: 30_000 };  // 라이브러리를 불러오는 시간
 const ready = (page, count) => expect(page.locator('.js-run.ready')).toHaveCount(count, SLOW);
@@ -42,6 +43,51 @@ browserTest('그래프', async open => {
   await page.emulateMedia({ media: 'print' });
   await page.evaluate(() => { document.querySelector('article').style.width = '500px'; });  // 종이는 화면보다 좁다
   assert.ok((await box.locator('.run-out svg').first().boundingBox()).width <= 500);
+});
+
+browserTest('그래프의 데이터 보기', async open => {
+  const page = await open('기능/'), box = boxOf(page, '이름별-값'), button = box.getByRole('button', { name: '데이터 보기' });  // 그래프 라이브러리를 불러오지 못해도 된다
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(box.locator('.graph-data tbody tr')).toHaveCount(3);
+  await expect(box.locator('.graph-data th')).toHaveText(['이름', '값']);
+  await expect(box.locator('.graph-data-note')).toHaveCount(0);
+  await expect(box.locator('.graph-data a')).toHaveAttribute('download', '표.csv');
+  await box.locator('.graph-data input').fill('나');
+  await expect(box.locator('.graph-data tbody tr:visible')).toHaveCount(1);
+  await page.click('[data-theme-toggle]');  // 그래프를 다시 그려도 표는 그대로다
+  await expect(box.locator('.graph-data tbody tr:visible')).toHaveCount(1);
+  await link(page, '그래프 1').hover();
+  await expect(page.locator('.preview')).toBeVisible();
+  await expect(page.locator('.preview :is(.graph-data, .graph-data-button)')).toHaveCount(0);
+  await button.click();
+  await expect(box.locator('.graph-data')).toBeHidden();
+});
+
+browserTest('그래프의 데이터: 직접 적은 값, 여러 파일, 행 수, 오류', async open => {
+  const r = await maker()({ 'configure.yaml': 'csv_row_limit: 2\n', 'README.md': '# 가\n\n[하나](c/a.vl.json)\n\n[둘](c/b.vg.json)\n\n[셋](c/c.vl.json)\n', 'd/긴 표.csv': '\ufeffx,y\n1,"a,b"\n2,c\n3,d\n', 'd/e.json': '{"rows": [{"p": 1}, {"p": null, "q": {"r": 2}}]}',
+    'c/a.vl.json': JSON.stringify({ layer: [{ data: { url: '../d/긴 표.csv' }, mark: 'bar', encoding: { x: { aggregate: 'sum', field: 'x' } } }, { data: { values: [{ 값: '<b>' }, { 값: 0 }] }, mark: 'rule' }, { data: { url: '../d/긴 표.csv' }, mark: 'line' }] }),
+    'c/b.vg.json': JSON.stringify({ data: [{ name: 'k', url: '../d/e.json', format: { type: 'json', property: 'rows' } }], marks: [] }),
+    'c/c.vl.json': JSON.stringify({ data: { sequence: { start: 0, stop: 3 } }, mark: 'point' }) }, ['--no-stills']);
+  assert.equal(r.code, 0, r.stderr);
+  const page = await open('', { network: true });
+  await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
+  const cells = box => box.locator('.graph-data tbody tr').evaluateAll(rows => rows.map(tr => [...tr.cells].map(c => c.textContent)));
+  const [one, two, three] = ['하나', '둘', '셋'].map(name => boxOf(page, name));
+  await one.getByRole('button', { name: '데이터 보기' }).click();
+  await expect(one.locator('.graph-data table')).toHaveCount(2);  // 같은 파일은 한 번만
+  assert.deepEqual(await cells(one), [['1', 'a,b'], ['2', 'c'], ['<b>'], ['0']]);
+  await expect(one.locator('.csv-more')).toHaveText('전체 3행 중 처음 2행');
+  await expect(one.locator('.graph-data-note')).toContainText('계산한 값');
+  await page.route('**/e.json', route => route.abort());
+  await two.getByRole('button', { name: '데이터 보기' }).click();
+  await expect(two.locator('.graph-data')).toContainText('읽지 못했습니다');
+  await page.unroute('**/e.json');
+  await two.getByRole('button', { name: '데이터 보기' }).click();
+  await expect(two.locator('.graph-data table')).toHaveCount(1);
+  assert.deepEqual(await cells(two), [['1', ''], ['', '{"r":2}']]);
+  await expect(two.locator('.graph-data')).toHaveCount(1);
+  await expect(three.getByRole('button', { name: '데이터 보기' })).toHaveCount(0);  // 표로 보일 데이터가 없다
 });
 
 browserTest('틀 안의 웹 페이지', async open => {

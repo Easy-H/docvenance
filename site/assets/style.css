@@ -434,6 +434,8 @@ html { scroll-behavior: smooth; }
 .js-run.ready > .run-fallback { display: none; }
 .js-run:not(.ready):has(> .run-fallback) > .run-out { height: 0; overflow: hidden; visibility: hidden; }
 .js-snap svg { max-width: 100%; height: auto; }
+.graph-data .csv-table { margin: .75rem 0; }
+.graph-data-note { margin: .5rem 0; color: var(--fg-soft); font-size: .8rem; }
 .rs-graph { display: block; width: 100%; overflow-x: auto; }
 .rs-graph svg { display: block; }
 .rs-draw { overflow-x: auto; font-family: inherit; }
