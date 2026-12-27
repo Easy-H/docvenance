@@ -54,17 +54,16 @@ jobs:
           repository: ${{ inputs.site_repository }}
           ref: ${{ inputs.site_ref }}
           path: builder
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-node@v7
         with:
-          python-version: '3.12'
-      - run: pip install -r builder/site/requirements.txt
+          node-version: 24
+      - run: npm ci --omit=dev --prefix builder
       - name: 펼친 파일의 정적 그림 준비
         # 인쇄용 정적 그림을 미리 만들 때 쓴다. 펼칠 수 있는 파일의 링크도 찾는다. Chrome은 ubuntu-latest에 들어 있고, 없을 때만 Chromium을 내려받는다.
         run: |
           if grep -rqiE --include='*.md' -e '^[[:space:]]*(```|~~~)[[:space:]]*geojson' -e '\](\(|:[[:space:]]*)<?[^:]*\.(geojson|topojson|kml|gpx|vl\.json|vg\.json|dot|gv|abc|musicxml|mxl|smi|stl|glb|pdb|pdf|html?)([^[:alnum:]]|$)' docs; then
             fc-list | grep -q 'Noto Sans CJK' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; }
-            pip install 'playwright>=1.49,<2'
-            command -v google-chrome > /dev/null || playwright install --with-deps chromium
+            command -v google-chrome > /dev/null || (cd builder && npx playwright-core install --with-deps chromium)
           fi
       - name: 지난 판 가져오기
         if: inputs.deploy && inputs.archive_versions
@@ -75,8 +74,7 @@ jobs:
           fi
       - name: 사이트 만들기
         run: >
-          python builder/site/build.py
-          --docs docs
+          node builder/site/cli.js build docs
           --repo "${{ github.repository }}"
           --endpoint "${{ inputs.feedback_endpoint }}"
           --out _site

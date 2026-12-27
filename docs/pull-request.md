@@ -29,7 +29,7 @@ jobs:
 ## 결과 보기
 
 - 실패한 까닭은 검사의 실행 요약(Summary)에 문서 이름과 함께 오류로 나온다.
-- 통과하면 실행 요약의 Artifacts에 `site-preview`가 7일 동안 남는다. 내려받아 압축을 풀고, 그 폴더에서 `python3 -m http.server`를 실행한 뒤 http://localhost:8000 을 연다.
+- 통과하면 실행 요약의 Artifacts에 `site-preview`가 7일 동안 남는다. 내려받아 압축을 풀고, 그 폴더에서 `npx serve`를 실행한 뒤 나오는 주소를 연다.
 - 미리보기에는 제안하기 버튼과 보관한 판(`v/`)이 없다. `archive_versions`를 함께 적어도 판을 저장하지 않는다.
 
 ## 외부에서 온 PR

@@ -1,8 +1,5 @@
 _build/
-.venv/
 node_modules/
-__pycache__/
-.pytest_cache/
 .DS_Store
 .wrangler/
 .dev.vars

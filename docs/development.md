@@ -4,12 +4,16 @@
 
 ## 로컬에서 확인
 
+Node.js 22 이상과 Chrome이 필요하다.
+
 ```sh
-# 사이트(--endpoint를 빼면 제안하기 버튼 없이 만든다)
-pip install -r site/requirements.txt
-pip install playwright                # 펼친 파일(지도, 그래프, 악보 등)의 정적 그림을 만들 때(Chrome 필요)
-python3 site/build.py --docs ../manchurian-expansion --repo Easy-H/manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
-python3 -m http.server -d _build/site   # http://localhost:8000
+npm install
+
+# 연구 저장소의 문서로 본다. 문서뿐 아니라 이 저장소의 site/를 고쳐도 다시 만들어 새로고침한다
+node site/cli.js preview ../manchurian-expansion
+
+# 정적 그림까지 배포본과 똑같이 만든다(--endpoint를 빼면 제안하기 버튼 없이 만든다)
+node site/cli.js build ../manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
 
 # 접수처(이슈를 만들지 않고 만들 내용을 응답으로 돌려준다)
 cd relay
@@ -17,22 +21,43 @@ npm install
 npm run dev   # http://localhost:8787
 ```
 
+`npm link`를 한 번 실행하면 어느 폴더에서나 고치고 있는 빌더를 `research-site`로 부를 수 있다. 명령과 옵션은 [내 컴퓨터에서 미리 보기](preview.md)에 있다.
+
 ## 테스트
 
 ```sh
-pip install -r tests/requirements.txt   # Chrome도 필요하다
-python3 -m pytest tests                 # 30초쯤 걸린다
-python3 -m pytest tests -k search       # 이름에 search가 든 것만
+npm test                                              # 1분 30초쯤 걸린다
+node --test tests/build.test.js                       # 파일 하나
+node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 든 것만
 ```
 
-- `tests/_docs/`의 예제 문서로 사이트를 한 번 만들어 두고 검사한다. `test_build.py`는 만든 파일을, `test_browser.py`는 Chrome에서 화면 동작을 본다. 기능을 더하면 예제 문서와 테스트도 더한다.
+- `tests/_docs/`의 예제 문서로 사이트를 만들어 두고 검사한다. 기능을 더하면 예제 문서와 테스트도 더한다.
+
+| 파일 | 보는 것 |
+| --- | --- |
+| `build.test.js` | 만든 파일과 명령 |
+| `embeds.test.js` | 펼친 파일과 정적 그림 |
+| `browser.test.js`, `browser-embeds.test.js` | Chrome에서 본 화면 동작 |
+| `preview.test.js` | 미리보기 |
+
 - `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. 이때 연구 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.
 - 바깥 주소는 막고 돌리지만, KaTeX, Vega, PDF, 3D 같은 라이브러리를 불러오는 테스트는 인터넷을 쓴다. 이것들만 실패하면 CDN이 잠시 멈춘 것일 수 있다.
 - 연구 저장소는 `main`의 빌더를 바로 쓴다. 테스트가 실패해도 이미 push한 것은 되돌려지지 않으므로, 큰 변경은 PR로 확인한 뒤 합친다.
 
 ## 빌더 구조
 
-사이트 생성기(MkDocs 등)를 쓰지 않고 `site/build.py`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it-py`, 수식 문법용 `mdit-py-plugins`, 설정 파일용 `pyyaml`이다(`site/requirements.txt`).
+사이트 생성기를 쓰지 않고 `site/build.js`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it`과 각주 확장, 설정 파일용 `yaml`, XML 검사용 `saxes`, HTML 글자 참조용 `entities`, 정적 그림용 `playwright-core`다.
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `cli.js` | 명령과 옵션 |
+| `build.js` | 설정, 목차, 페이지, 역링크, 검색 색인 |
+| `markdown.js`, `dollarmath.js` | Markdown 문법, 상호 참조, 파일 펼치기, 수식 |
+| `jssnap.js` | 펼친 파일의 정적 그림(Chrome) |
+| `preview.js`, `server.js` | 미리보기 |
+| `timemachine.js`, `matcher.js`, `archive.js` | 이전 판 보기와 비교, 판 보관 |
+| `bib.js`, `csvtable.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, 사이트맵과 피드, 저자와 DOI |
+
 
 - 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.

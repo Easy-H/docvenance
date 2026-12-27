@@ -38,7 +38,7 @@
 
 ## 목차 규칙
 
-목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.py`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
+목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.js`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
 
 ## 배포 흐름
 

@@ -3,7 +3,7 @@ window.rsRenderMath = function () {
   if (!window.katex) return;
   var chem = window.rsRenderMath;
   document.querySelectorAll('.math:not(.rendered)').forEach(function (el) {
-    // 화학식(\\ce, \\pu)은 KaTeX의 mhchem 확장이 있어야 한다. 처음 나올 때 불러오고, 그 뒤에 그린다. 버전은 build.py의 KATEX와 맞춘다.
+    // 화학식(\\ce, \\pu)은 KaTeX의 mhchem 확장이 있어야 한다. 처음 나올 때 불러오고, 그 뒤에 그린다. 버전은 build.js의 KATEX와 맞춘다.
     if (chem.state !== 'done' && /\\(ce|pu)\s*\{/.test(el.textContent)) {
       if (chem.state) return;
       chem.state = 'loading';
@@ -213,7 +213,7 @@ window.rsRenderEmbeds = (function () {
           if (!svg.hasAttribute('viewBox')) svg.setAttribute('viewBox', '0 0 ' + parseFloat(svg.getAttribute('width')) + ' ' + parseFloat(svg.getAttribute('height')));
         });
         boxes.forEach(function (box) { box.removeAttribute('style'); });
-        if (wrong.length) out.dataset.warn = wrong[0].replace(/<[^>]*>/g, ''); // 빌드(jssnap.py)가 알린다
+        if (wrong.length) out.dataset.warn = wrong[0].replace(/<[^>]*>/g, ''); // 빌드(jssnap.js)가 알린다
       });
     }
     return Promise.all([fetched(url).then(function (r) { return type === 'mxl' ? r.blob() : r.text(); }), library(OSMD, '악보')]).then(function (got) {
@@ -621,7 +621,7 @@ window.rsRenderEmbeds = (function () {
       box.rsClear = null;
       out.replaceChildren();
       box.classList.remove('ready');
-      delete box.dataset.error; // 빌드(jssnap.py)가 ready와 이 값으로 끝났는지 안다
+      delete box.dataset.error; // 빌드(jssnap.js)가 ready와 이 값으로 끝났는지 안다
       box.querySelectorAll('.run-note').forEach(function (n) { n.remove(); });
       EMBEDS[box.dataset.preview](box, out)
         .then(function (clear) {
@@ -769,7 +769,7 @@ window.rsRenderEmbeds = (function () {
 
   // ------------------------------------------------------------ 미리보기
   // 각주 번호, [@이름] 참조, 저장소 안의 문서나 파일을 가리키는 링크에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
-  // 다른 문서와 파일은 그때 받아 온다. 링크의 종류(data-preview)는 빌더가 붙인다(build.py의 resolve_links).
+  // 다른 문서와 파일은 그때 받아 온다. 링크의 종류(data-preview)는 빌더가 붙인다(markdown.js의 resolveLinks).
   // 터치 화면에서는 한 번 누르면 미리보기, 미리보기의 「본문에서 보기」나 한 번 더 누르면 그 자리로 간다. 문서 링크는 바로 그 문서로 간다.
   (function () {
     var cleanup = null; // 미리보기에 그린 것을 치우는 함수
@@ -914,7 +914,7 @@ window.rsRenderEmbeds = (function () {
       model: function (url) {
         return fetch(url, { method: 'HEAD' }).then(function (r) {
           var size = Number(r.headers.get('content-length'));
-          if (size > 5e6) return [note(Math.round(size / 1e6) + 'MB 파일이라 미리 보이지 않습니다.')]; // build.py의 WAIT와 같은 값
+          if (size > 5e6) return [note(Math.round(size / 1e6) + 'MB 파일이라 미리 보이지 않습니다.')]; // markdown.js의 WAIT와 같은 값
           return drawn(function (div) { return window.rsModel(url, div, '미리보기', 240); });
         });
       },

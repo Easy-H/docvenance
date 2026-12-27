@@ -6,13 +6,19 @@
 
 ```
 .github/workflows/build.yml  재사용 워크플로. 연구 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
-site/                        사이트 빌더(build.py와 기능별 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
+site/                        사이트 빌더(명령 cli.js, build.js와 기능별 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 docs/                        기능별 문서
 tests/                       빌더 테스트
 ```
 
 처음이라면 [연구 저장소에 사이트 붙이기](docs/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
+
+배포하기 전에 내 컴퓨터에서 바로 볼 수도 있다. 연구 저장소 폴더에서 실행한다([자세히](docs/preview.md)).
+
+```sh
+npx github:Easy-H/research-site-kit preview
+```
 
 ## 문서
 
@@ -22,6 +28,7 @@ tests/                       빌더 테스트
 | --- | --- |
 | [연구 저장소에 사이트 붙이기](docs/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
 | [설정(configure.yaml)](docs/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, 목차 순서 |
+| [내 컴퓨터에서 미리 보기](docs/preview.md) | 저장할 때마다 새로고침되는 사이트로 보며 글쓰기 |
 | [PR 검증](docs/pull-request.md) | 합치기 전에 배포 없이 빌드를 확인하고 미리보기 받기 |
 | [검색](docs/search.md) | 절 단위 검색, 찾은 말 칠하기, 키보드 조작 |
 | [사이트맵과 피드](docs/feed.md) | `sitemap.xml`, 바뀐 문서를 알리는 Atom 피드 |
@@ -70,4 +77,4 @@ tests/                       빌더 테스트
 | [접수처 직접 만들기](docs/relay-setup.md) | 자기 GitHub App과 Cloudflare Worker로 운영할 때만 |
 | [포크해서 쓰기](docs/fork.md) | 빌더와 접수처를 자기 것으로 쓰기 |
 | [기능 추가 철칙](docs/principles.md) | 새 기능을 넣기 전에 확인할 기준 |
-| [로컬 확인과 빌더 구조](docs/development.md) | 로컬에서 빌드하기, 테스트, 빌더와 디자인 파일 |
+| [로컬 확인과 빌더 구조](docs/development.md) | 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일 |

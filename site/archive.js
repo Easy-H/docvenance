@@ -1,0 +1,104 @@
+// 버전 고정 인용: 인용한 시점의 페이지를 v/<커밋>/<페이지>/에 그대로 보관한다.
+//
+// - 본문이나 본문이 쓰는 파일(그림, 데이터)이 지난 판과 달라졌을 때만 새 판을 만든다. 한 번 만든 판은 고치지 않는다.
+// - 판마다 그 페이지, 정적 그림(_run), 본문이 쓰는 파일, 그때의 CSS·JS를 함께 두어 나중에 사이트가 바뀌어도 그대로 열린다.
+// - 보관 폴더는 워크플로가 연구 저장소의 site-archive 브랜치에 저장한다. index.json에 페이지별 판 목록이 있다.
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join as path } from 'node:path';
+import { compare, esc, join, quote, relative, replaceOnce, unesc, unquote } from './text.js';
+
+const ASSETS = ['assets/site.js', 'assets/style.css'];
+const MAP = ['assets/map.js', 'assets/land.json'];  // 지도가 있는 페이지만
+export const MAP_MARK = 'data-preview="map"';  // 지도와, 지도로 미리 보일 링크에 붙는 속성
+// 지도, 웹 페이지, PDF, 3D 모델의 정적 그림. 같은 데이터로 찍어도 눈에 보이지 않을 만큼 색이 달라지므로 판을 비교할 때 뺀다. 데이터 파일은 비교에 들어간다.
+const MAP_STILL = String.raw`(_run/(?:map|page|pdf|model)\d+-\d+-\w+\.png)`;
+const IS_MAP_STILL = new RegExp(MAP_STILL), STILL_URLS = new RegExp(`${MAP_STILL}\\?v=[0-9a-f]+`, 'g');
+const ATTR = /\b(href|src)="([^"]*)"/g;
+
+const isFile = p => existsSync(p) && statSync(p).isFile();
+const pathOf = url => url.split(/[?#]/)[0];
+
+/** 폴더 안의 모든 파일. 폴더에서 본 경로로 돌려준다. */
+export const filesIn = folder => existsSync(folder) ? readdirSync(folder, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => isFile(path(folder, f))) : [];
+
+export class Archive {
+  /** head는 지금 커밋의 {sha, date}, files는 사이트에 넣은 문서가 아닌 파일들. */
+  constructor(folder, out, head, baseUrl, files) {
+    Object.assign(this, { folder, out, head, baseUrl, files, indexPath: path(folder, 'index.json') });
+    mkdirSync(folder, { recursive: true });
+    this.index = existsSync(this.indexPath) ? JSON.parse(readFileSync(this.indexPath, 'utf8')) : {};
+  }
+
+  /** 페이지 안의 상대 주소 → 사이트 맨 위에서 본 경로. 바깥 주소면 null. */
+  resolve(page, url) {
+    url = unesc(url);
+    return !url || /^([a-z][a-z0-9+.-]*:|#|\/)/i.test(url) ? null : join(page, unquote(pathOf(url)));
+  }
+
+  kept(page, p) {
+    return this.files.has(p) || ASSETS.includes(p) || p.startsWith(join(page, '_run') + '/');
+  }
+
+  /** 이 페이지가 쓰는 파일. extra는 펼친 그래프와 웹 페이지가 읽는 파일이다. */
+  used(page, text, extra) {
+    const found = new Set([...text.matchAll(ATTR)].map(m => this.resolve(page, m[2])).filter(p => p && this.kept(page, p)));
+    for (const f of filesIn(path(this.out, page, '_run'))) found.add(join(page, '_run', f));
+    if (text.includes(MAP_MARK)) for (const f of MAP) found.add(f);
+    for (const f of extra) if (this.files.has(f)) found.add(f);
+    return [...found].filter(p => isFile(path(this.out, p))).sort(compare);
+  }
+
+  /** {version: 이 본문의 판, isNew: 새로 만든 판인가} */
+  version(page, article, extra) {
+    // 미리보기 표시(markdown.js의 resolveLinks)는 본문이 아니다.
+    const hash = createHash('sha256').update(article.replace(/ data-preview="\w+"/g, '').replace(STILL_URLS, '$1'));
+    for (const p of this.used(page, article, extra)) {
+      if (IS_MAP_STILL.test(p)) continue;
+      hash.update(p + '\0').update(createHash('sha256').update(readFileSync(path(this.out, p))).digest());
+    }
+    const digest = hash.digest('hex'), versions = this.index[page] ??= [];
+    if (versions.at(-1)?.digest === digest) return { version: versions.at(-1).version, isNew: false };
+    const name = this.head.sha.slice(0, 10);
+    let version = name;
+    for (let n = 2; existsSync(path(this.folder, version, page, 'index.html')); n++) version = `${name}-${n}`;
+    versions.push({ version, commit: this.head.sha, date: this.head.date, digest });
+    return { version, isNew: true };
+  }
+
+  url(page, version) {
+    return `${this.baseUrl}v/${version}/${page === '.' ? '' : page + '/'}`;
+  }
+
+  save(page, version, text, extra) {
+    const here = join('v', version, page), files = this.used(page, text, extra);
+    text = text.replace(/[ \t]*<!-- feedback:start -->[^]*?<!-- feedback:end -->\n?/g, '').replace(ATTR, (whole, attr, value) => {
+      const p = this.resolve(page, value);
+      if (p === null || this.kept(page, p)) return whole;
+      const url = unesc(value), bare = pathOf(url);  // 다른 문서는 지금 사이트의 것으로 잇는다
+      return `${attr}="${esc(quote(relative(p, here)) + (/[/.]$/.test(bare) ? '/' : '') + url.slice(bare.length))}"`;
+    });
+    const latest = this.baseUrl + (page === '.' ? '' : page + '/');
+    text = replaceOnce(text, /data-root="[^"]*"/, `data-root="${relative('.', here)}/"`);
+    text = replaceOnce(text, '</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(quote(latest, ':/'))}">\n</head>`);
+    text = replaceOnce(text, '<article class="markdown">\n', '<article class="markdown">\n<p class="old-version" role="note">'
+      + `${this.head.date}에 보관한 판(${version.slice(0, 7)})입니다. <a href="${esc(quote(relative(page, here) + '/'))}">최신 판 보기</a></p>\n`);
+    const base = path(this.folder, version);
+    mkdirSync(path(base, page), { recursive: true });
+    writeFileSync(path(base, page, 'index.html'), text);
+    for (const p of files) {
+      mkdirSync(dirname(path(base, p)), { recursive: true });
+      if (!existsSync(path(base, p))) cpSync(path(this.out, p), path(base, p), { preserveTimestamps: true });
+    }
+  }
+
+  /** 목록을 적고 사이트의 v/에 넣는다. 보관한 크기(바이트)를 돌려준다. */
+  publish() {
+    const sorted = Object.fromEntries(Object.entries(this.index).sort(([a], [b]) => compare(a, b))
+      .map(([page, versions]) => [page, versions.map(({ commit, date, digest, version }) => ({ commit, date, digest, version }))]));
+    writeFileSync(this.indexPath, JSON.stringify(sorted, null, 1) + '\n');
+    const to = path(this.out, 'v');
+    cpSync(this.folder, to, { recursive: true, preserveTimestamps: true, filter: f => basename(f) !== '.git' });
+    return filesIn(to).reduce((sum, f) => sum + statSync(path(to, f)).size, 0);
+  }
+}

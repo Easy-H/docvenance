@@ -1,0 +1,173 @@
+// 화면 동작: 검색, 참조와 역링크의 미리보기, 표, 테마, 제안하기, 이전 판. 펼친 파일은 browser-embeds.test.js에서 본다.
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect } from 'playwright/test';
+import { address, browserTest, RESULTS, search, SEARCH, site } from './browser.js';
+
+// 칠한 말이 화면(상단 막대 아래)에 보이는가
+const FOUND = () => [...(CSS.highlights.get('rs-find') || [])].some(r => {
+  const b = r.getBoundingClientRect();
+  return b.height && b.top >= 52 && b.bottom <= innerHeight;
+});
+
+
+// ---------------------------------------------------------------- 검색
+
+browserTest('검색한 절로 가서 칠한다', async open => {
+  const page = await open('긴 글/');
+  await search(page, '여진족');
+  await expect(page.locator(RESULTS + ' .sec').first()).toHaveText('자료');
+  await page.press(SEARCH, 'Enter');
+  await page.waitForFunction(FOUND);
+  assert.ok(address(page).endsWith('/긴 글/#자료'));  // 검색어가 주소에 남지 않는다
+  await page.keyboard.press('Escape');
+  assert.ok(!await page.evaluate(() => CSS.highlights.has('rs-find')));
+});
+
+browserTest('키보드로 골라 다른 문서로 간다', async open => {
+  const page = await open();
+  await search(page, '여진족');
+  for (const id of ['search-0', 'search-1']) {
+    await page.press(SEARCH, 'ArrowDown');
+    await expect(page.locator(SEARCH)).toHaveAttribute('aria-activedescendant', id);
+  }
+  await page.press(SEARCH, 'Enter');
+  await page.waitForURL(/#/);
+  await page.waitForFunction(FOUND);
+  assert.ok(address(page).endsWith('/긴 글/#특수--절'));
+});
+
+browserTest('떨어진 낱말과 없는 말', async open => {
+  const page = await open();
+  await search(page, '𠀁 홍타이지');
+  await expect(page.locator(RESULTS)).toHaveCount(1);
+  await search(page, '없는말없는말');
+  await expect(page.locator(RESULTS)).toHaveText('찾은 문서가 없습니다.');
+});
+
+browserTest('접어 둔 글을 펼친다', async open => {
+  const page = await open('긴 글/');
+  await search(page, '숨은코드말');
+  await page.press(SEARCH, 'Enter');
+  await page.waitForFunction(FOUND);
+});
+
+browserTest('좁은 화면의 검색', async open => {
+  const page = await open('긴 글/', { viewport: { width: 390, height: 750 } });
+  await page.click('[data-search-open]');
+  await search(page, '여진족');
+  await page.locator(RESULTS + ' a').first().click();
+  await page.waitForFunction(FOUND);
+  await expect(page.locator(SEARCH)).toBeHidden();
+});
+
+
+// ---------------------------------------------------------------- 참조와 역링크
+
+for (const [name, text] of [['fig-map', '그림 1: 지도'], ['tbl-a', '표 설명'], ['eq-e', '(1)'], ['sec-d', '돌아간다'],
+  ['fig-s', '정적 그림'], ['fig-m', '그 문서에서 볼 수 있습니다'], ['sec-c', '비교']]) {
+  browserTest(`참조 미리보기: ${name}`, async open => {
+    const page = await open();
+    await page.locator(`article.markdown p a[href$="#${name}"]`).first().hover();
+    await expect(page.locator('.preview')).toContainText(text);
+    if (name === 'fig-map') await page.waitForFunction(() => document.querySelector('.preview img').naturalWidth > 0);
+    if (name === 'fig-s') {
+      await expect(page.locator('.preview .run-light')).toBeVisible();
+      await expect(page.locator('.preview .run-dark')).toBeHidden();
+    }
+  });
+}
+
+browserTest('문서 미리보기', async open => {
+  const page = await open();
+  await page.getByRole('link', { name: '문서', exact: true }).first().hover();
+  await expect(page.locator('.preview')).toContainText('건주 여진 & 부');
+  await expect(page.locator('.preview')).toContainText('돌아간다');  // 첫 문단
+});
+
+for (const [name, texts] of [['표', ['이름', '10']], ['옛 표', ['행0', '전체 12행 중 처음 8행']], ['코드', ['x14 = 14', '처음 15줄']], ['그림', []]]) {
+  browserTest(`파일 미리보기: ${name}`, async open => {
+    const page = await open(), preview = page.locator('.preview');
+    await page.getByRole('article').getByRole('link', { name, exact: true }).hover();
+    await expect(preview).toBeVisible();
+    for (const text of texts) await expect(preview).toContainText(text);
+    if (name === '그림') await page.waitForFunction(() => document.querySelector('.preview img').naturalWidth > 0);
+    if (name === '코드') await expect(preview).not.toContainText('x15');
+  });
+}
+
+browserTest('손가락으로 누르면 파일은 미리 보이고 문서는 연다', async open => {
+  const page = await open('', { hasTouch: true });
+  await page.getByRole('link', { name: '코드', exact: true }).tap();
+  await expect(page.locator('.preview')).toContainText('x0 = 0');
+  await expect(page.locator('.preview-go')).toHaveText('파일 열기');
+  await page.locator('a[href$="#fig-map"]').first().tap();
+  await page.waitForURL(/#fig-map/);
+});
+
+browserTest('미리 볼 수 없으면 그 파일을 연다', async open => {
+  const page = await open('', { hasTouch: true });
+  await page.route('**/*.svg', r => r.request().resourceType() === 'image' ? r.abort() : r.continue());
+  await page.getByRole('link', { name: '그림', exact: true }).tap();
+  await page.waitForURL(/\.svg$/);
+});
+
+browserTest('역링크는 그 절을 열고, 인쇄하지 않는다', async open => {
+  const page = await open('cases/건주 여진/');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.backlinks')).toBeHidden();
+  await expect(page.locator('.cited-by').first()).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await page.locator('.backlinks li span a').first().click();
+  await page.waitForURL(/#sec-c/);
+});
+
+
+// ---------------------------------------------------------------- 그 밖의 화면
+
+browserTest('CSV 표의 정렬과 필터', async open => {
+  const page = await open('기능/'), first = page.locator('.csv-data tbody tr').first(), button = page.locator('.csv-data th .sort-button').nth(1);
+  const value = async () => (await first.innerText()).split(/\s+/)[1];
+  await button.click();
+  const before = await value();
+  await button.click();
+  assert.deepEqual(new Set([before, await value()]), new Set(['1', '10']));  // 글자가 아니라 수로 정렬한다
+  await page.fill('.file-tools input', '나');
+  await expect(page.locator('.csv-data tbody tr:visible')).toHaveCount(1);
+});
+
+browserTest('테마를 기억한다', async open => {
+  const page = await open('', { colorScheme: 'light' });
+  await page.click('[data-theme-toggle]');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+browserTest('고른 문장으로 제안한다', async open => {
+  const page = await open();
+  await page.locator('article.markdown p', { hasText: '주석이 있다' }).click({ clickCount: 3 });
+  await page.locator('button.pick').click();
+  await expect(page.locator('[data-fb-quote] blockquote')).toContainText('주석이 있다.');
+});
+
+browserTest('타임머신', async open => {
+  const page = await open(), article = page.locator('article');
+  await expect(article).toContainText('둘째 판에서 더한 말');
+  await page.click('[data-tm]');
+  await page.locator('.tm-list button, .tm-list a').last().click();
+  await expect(page.locator('body')).toHaveClass(/tm-old/);
+  await expect(article).not.toContainText('둘째 판에서 더한 말');
+  await expect(page.locator('article a[href$="#fig-map"]').first()).toContainText('그림 1');
+});
+
+browserTest('보관한 지난 판', async open => {
+  const old = readdirSync(join(site.out, 'v')).find(v => existsSync(join(site.out, 'v', v, 'index.html')));
+  const page = await open(`v/${old}/`);
+  await expect(page.locator('.old-version')).toBeVisible();
+  await page.locator('a[href$="#fig-map"]').first().hover();
+  await expect(page.locator('.preview')).toContainText('지도');
+  await search(page, '홍타이지');
+  await page.press(SEARCH, 'Enter');
+  await page.waitForURL(/\/repo\/(?!v\/).*#/);
+});
