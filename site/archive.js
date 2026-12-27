@@ -1,4 +1,4 @@
-// 발행한 판을 모아 두는 폴더. 워크플로가 연구 저장소의 site-archive 브랜치에 저장하고, 사이트의 v/에 넣는다.
+// 발행한 판을 모아 두는 폴더. 워크플로가 연구 저장소의 Release에 저장하고(store.js), 사이트의 v/에 넣는다.
 //
 // - <판>/ 에는 발행 당시의 사이트 한 벌이 있다. 한 번 만든 것은 고치지 않는다(editions.js).
 // - 여러 판이 똑같이 쓰는 파일은 _objects/<내용 해시>/<이름>에 한 번만 둔다.
@@ -49,7 +49,7 @@ export function verify(folder) {
       if (p?.startsWith(`v/${OBJECTS}/`) && !there.has(p)) bad.add(`${p}: 파일이 없습니다(v/${file}에서 씁니다)`);
     }
   }
-  if (bad.size) throw new Problem(`보관한 판이 쓰는 파일이 잘못되었습니다. site-archive 브랜치의 기록에서 되살린 뒤 다시 빌드하세요.\n${[...bad].map(b => `  ${b}`).join('\n')}`);
+  if (bad.size) throw new Problem(`보관한 판이 쓰는 파일이 잘못되었습니다. 보관 ZIP을 올린 Release를 확인하세요.\n${[...bad].map(b => `  ${b}`).join('\n')}`);
 }
 
 /** 보관 폴더를 사이트의 v/에 넣는다. */

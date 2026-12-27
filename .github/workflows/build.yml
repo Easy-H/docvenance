@@ -10,7 +10,7 @@
 #       with:
 #         feedback_endpoint: https://….workers.dev   # 없으면 제안하기 버튼이 나오지 않는다
 #
-# CITATION.cff의 version을 새 값으로 올리면 정식 판을 발행하고 site-archive 브랜치에 저장한다(docs/citation/archive.md).
+# CITATION.cff의 version을 새 값으로 올리면 정식 판을 발행하고 그 판의 GitHub Release에 저장한다(docs/citation/archive.md).
 # 그때 contents: write 권한이 필요하다. 없으면 배포는 하되 새 판은 내지 않는다.
 #
 # PR에서는 with: { deploy: false }로 호출하면 배포 없이 빌드만 확인한다(docs/setup/pull-request.md).
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@v7
       - id: probe
         run: |
-          if git push --dry-run -q origin HEAD:refs/heads/site-archive-probe; then echo can_write=true; else echo can_write=false; fi >> "$GITHUB_OUTPUT"
+          if git push --dry-run -q origin HEAD:refs/heads/write-probe; then echo can_write=true; else echo can_write=false; fi >> "$GITHUB_OUTPUT"
 
   build:
     needs: permission
@@ -89,15 +89,14 @@ jobs:
             fc-list | grep -q 'Noto Sans CJK' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; }
             command -v google-chrome > /dev/null || (cd builder && npx playwright-core install --with-deps chromium)
           fi
-      # 발행한 판의 기록을 읽지 못하면 배포하지 않는다. 빈 기록으로 배포하면 지난 판의 주소가 사라진다.
+      # 발행한 판을 읽지 못하면 배포하지 않는다. 빈 기록으로 배포하면 지난 판의 주소가 사라진다.
       - name: 발행한 판 가져오기
         if: inputs.deploy
-        shell: bash  # 파이프 앞의 실패도 잡는다
-        run: |
-          mkdir archive
-          if git -C docs rev-parse -q --verify refs/remotes/origin/site-archive > /dev/null; then
-            git -C docs archive refs/remotes/origin/site-archive | tar -x -C archive
-          fi
+        working-directory: docs
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node ../builder/site/store.js restore ../archive
       - name: 사이트 만들기
         run: >
           node builder/site/cli.js build "docs/${{ inputs.docs_dir }}"
@@ -130,7 +129,7 @@ jobs:
           overwrite: true  # 한 워크플로에서 두 번 부르면 나중 것이 남는다
           retention-days: 7
 
-  # 인용한 주소가 사라지지 않게, 배포하기 전에 판을 브랜치에 저장한다. 문서의 HTML은 이 작업에서 열지 않는다.
+  # 인용한 주소가 사라지지 않게, 배포하기 전에 새 판을 Release에 저장한다. 문서의 HTML은 이 작업에서 열지 않는다.
   archive:
     needs: [permission, build]
     if: ${{ inputs.deploy && !cancelled() && needs.build.result == 'success' && needs.permission.outputs.can_write == 'true' }}
@@ -140,33 +139,23 @@ jobs:
         with:
           path: repo
           fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.site_repository }}
+          ref: ${{ inputs.site_ref }}
+          path: builder
       - uses: actions/download-artifact@v8
         with:
           name: site-archive
-      - name: site-archive 브랜치에 저장
+      - name: 새 판을 Release에 저장
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          mkdir archive
+          tar -xf site-archive.tar -C archive
           cd repo
-          if git rev-parse -q --verify refs/remotes/origin/site-archive > /dev/null; then
-            git switch -q -C site-archive refs/remotes/origin/site-archive
-          else
-            git switch -q --orphan site-archive
-          fi
-          tar -xf ../site-archive.tar
-          git add -A
-          if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -q -m "판 보관: ${GITHUB_SHA::10}"
-            git push -q origin site-archive
-          fi
-          # 기본 주소는 마지막 판의 커밋을 다시 만든 것이다. 기록이 다시 쓰여도 그 커밋이 남게 태그를 붙인다.
-          [ -f editions.json ] || exit 0
-          jq -r '.editions[] | "\(.dir) \(.commit)"' editions.json | while read -r dir commit; do
-            tag="edition/$dir"
-            git check-ref-format "refs/tags/$tag" || { echo "::warning::$tag 태그는 만들 수 없는 이름입니다"; continue; }
-            git rev-parse -q --verify "refs/tags/$tag" > /dev/null && continue
-            git tag "$tag" "$commit"
-            git push -q origin "refs/tags/$tag"
-          done
+          node ../builder/site/store.js save ../archive
 
   deploy:
     needs: [build, archive]

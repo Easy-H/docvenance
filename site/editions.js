@@ -57,7 +57,7 @@ export function versionAt(docs, sha) {
 
 /** 판의 폴더 이름. 주소에 쓸 수 없거나 겹치면 판 번호의 해시를 쓴다. 커밋 해시 꼴은 전에 보관한 페이지와 겹치므로 피한다. */
 function dirName(version, folder) {
-  const plain = /^[0-9A-Za-z][0-9A-Za-z._-]{0,60}$/.test(version) && !/^[0-9a-f]{7,}(-\d+)?$/.test(version) && !existsSync(path(folder, version));
+  const plain = /^[0-9A-Za-z][0-9A-Za-z._-]{0,60}$/.test(version) && !/\.\.|\.$|\.lock$/.test(version) && !/^[0-9a-f]{7,}(-\d+)?$/.test(version) && !existsSync(path(folder, version));
   return plain ? version : `v-${sha256(version).slice(0, 10)}`;
 }
 
@@ -358,6 +358,17 @@ function rootIndex(out, edition, ownLlms) {
   writeFileSync(file, text);
 }
 
+/** 지금 공개된 사이트가 마지막으로 베타를 만든 커밋. 읽지 못하면 null. */
+async function liveBeta(docs, url) {
+  try {
+    const answer = await fetch(`${url}v/${RECORD}`, { signal: AbortSignal.timeout(10_000), cache: 'no-store' });
+    const sha = answer.ok ? (await answer.json()).beta : null;
+    return typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) && git(docs, 'cat-file', '-e', `${sha}^{commit}`) !== null ? sha : null;
+  } catch {
+    return null;
+  }
+}
+
 /** 배포할 사이트를 만든다. folder는 발행한 판과 기록을 두는 폴더다.
  *  publish가 false면 새 판을 내지 않는다(저장할 권한이 없다). noticesOnly면 베타를 마지막으로 성공한 커밋으로 만들고, 지금의 정정과 철회만 반영한다. */
 export async function deploy({ archive, publish = true, noticesOnly = false, quiet = false, ...options }) {
@@ -403,19 +414,26 @@ export async function deploy({ archive, publish = true, noticesOnly = false, qui
       // 기본 주소에 있는 문서. 베타의 「정식 판 보기」가 가리킨다.
       const detail = json(path(folder, latest.dir, DETAIL));
       const stage = { kind: 'beta', stable: new Set(Object.keys(detail.pages)), betaUrl: '' };
-      const from = noticesOnly && record.beta ? record.beta : head;
+      // 공지만 낼 때는 지금의 원고를 먼저 만들어, 정정과 철회와 사이트 주소를 얻는다.
+      const notices = {};
+      let from = head;
+      if (noticesOnly) {
+        await build({ ...options, out: path(temp, 'now'), quiet: true, stills: false, result: notices, stage });
+        const live = await liveBeta(docs, notices.url);
+        if (!live) say('공개된 사이트에서 마지막 베타를 읽지 못해, 마지막 판을 발행한 때의 것을 씁니다', true);
+        from = live ?? record.beta ?? head;
+      }
       const run = dir => build({ ...options, docs: dir, out: beta, quiet: true, result: current, stage: { ...stage, ref: from === head ? 'main' : from } });
       good = from === head ? await run(docs) : await atCommit(docs, from, run);
       if (noticesOnly && from !== head) {  // 지금의 정정과 철회만 가져온다
-        const latestNotices = {};
-        await build({ ...options, out: path(temp, 'now'), quiet: true, stills: false, result: latestNotices, stage });
         // 새로 쓴 사유 문서만 따로 내놓는다.
-        for (const c of latestNotices.corrected) {
-          const page = latestNotices.pageOf(c.notice);
+        for (const c of notices.corrected) {
+          const page = notices.pageOf(c.notice);
           if (!existsSync(path(beta, page, 'index.html'))) cpSync(path(temp, 'now', page), path(beta, page), { recursive: true });
         }
-        Object.assign(current, { corrected: latestNotices.corrected, pageOf: latestNotices.pageOf, title: latestNotices.title, docs: latestNotices.docs });
+        Object.assign(current, { corrected: notices.corrected, pageOf: notices.pageOf, title: notices.title, docs: notices.docs });
       }
+      if (noticesOnly) record.beta = from;
       current.repo = options.repo;
       const stable = await buildStable(options, record, latest, out, { notices: current.corrected.length > 0 });
       // 옛 원고는 고칠 수 없으므로, 그때의 잘못으로 배포를 막지 않는다.
@@ -449,8 +467,11 @@ export async function deploy({ archive, publish = true, noticesOnly = false, qui
   if (latest && !quiet) console.log(`${latest.version} 판과 베타 → ${out}`);  // 베타를 임시 폴더에서 만들므로 여기서 알린다
 
   if (good && !noticesOnly) record.beta = head;
-  if (publish && latest) writeFileSync(path(folder, RECORD), JSON.stringify(record, null, 1) + '\n');
-  if (publish && latest) cpSync(path(folder, RECORD), path(out, 'v', RECORD));
+  if (latest) {
+    const text = JSON.stringify(record, null, 1) + '\n';
+    if (publish) writeFileSync(path(folder, RECORD), text);
+    write(path(out, 'v', RECORD), text);  // 다음에 공지만 낼 때 마지막 베타를 여기서 읽는다
+  }
   const problems = [];
   size.report(out, true, { notice: t => say(t, true), warn: t => problems.push(t), say: quiet ? () => {} : t => console.log(t) });
   for (const p of problems) {

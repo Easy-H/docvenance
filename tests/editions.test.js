@@ -153,6 +153,20 @@ test('정정과 철회는 판올림 없이 반영하고, 베타가 깨져도 공
   assert.ok(p.has('beta/사유2/index.html'));
 });
 
+test('공지만 낼 때는 공개된 사이트의 마지막 베타를 쓴다', async () => {
+  const p = project(), server = createServer(() => p.make.out), url = `http://127.0.0.1:${await listen(server)}/`;
+  server.unref();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1'), 'configure.yaml': `url: ${url}\n` });
+  const stored = read(p.archive, 'editions.json');  // Release에는 발행한 때의 기록만 남는다
+  await p.step({ 'README.md': doc(15) });
+  writeFiles(p.archive, { 'editions.json': stored });
+  writeFiles(p.make.docs, { 'README.md': doc(99) + '\n[없음](없음.md)\n' });
+  commit(p.make.docs, '깨진 원고');
+  const r = await p.make({}, ['--archive', p.archive, '--no-stills', '--notices-only']);
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('beta/index.html').includes('15명'));
+});
+
 test('영향받은 판을 적으면 그 판에만 알린다', async () => {
   const p = project();
   await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1') });
