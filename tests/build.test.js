@@ -248,6 +248,42 @@ test('CITATION.cff가 잘못되어도 빌드를 막지 않는다', async () => {
   }
 });
 
+test('표와 그래프에 데이터가 바뀐 날짜를 적는다', async () => {
+  const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
+  const graph = data => JSON.stringify({ data, mark: 'bar' }), day = n => `2026-01-0${n}T12:00:00+09:00`;
+  const dates = page => Object.fromEntries(all(page, /<figure class="[^"]*" id="([^"]*)">(.*?)<\/figure>/gs).map(([id, inner]) => [id, inner.match(/class="data-date">데이터 <a href="([^"]*)"[^>]*><time datetime="([^"]*)">/)?.slice(1)]));
+  const history = f => `https://github.com/owner/repo/commits/main/${f}`;
+  writeFiles(make.docs, { 'README.md': '# 가\n\n[표](d/a.csv)\n\n[그래프](c/a.vl.json)\n\n[직접](c/b.vl.json)\n\n[밖](c/c.vl.json)\n\n[식](c/d.vl.json)\n\n[지도](d/m.geojson)\n', 'd/a.csv': 'x\n' + '1\n'.repeat(1001), 'd/b 1.csv': 'x\n1\n',
+    'd/m.geojson': '{"type": "Point", "coordinates": [127, 37]}', 'c/a.vl.json': JSON.stringify({ layer: [{ data: { url: '../d/a.csv' }, mark: 'bar' }, { data: { url: '../d/b 1.csv' }, mark: 'line' }] }),
+    'c/b.vl.json': graph({ values: [{ x: 1 }] }), 'c/c.vl.json': graph({ url: 'https://example.com/a.csv' }), 'c/d.vl.json': graph({ sequence: { start: 0, stop: 3 } }) });
+  commit(make.docs, '첫 판', day(1));
+  let r = await make({}, args);
+  assert.equal(r.code, 0, r.stderr);
+  const first = JSON.parse(read(archive, 'index.json'))['.'];
+
+  writeFiles(make.docs, { 'd/b 1.csv': 'x\n2\n' });
+  commit(make.docs, '데이터만 고침', day(3));
+  r = await make({}, args);
+  assert.deepEqual(dates(r.page()), { 표: [history('d/a.csv'), '2026-01-01'], 그래프: [history('d/b%201.csv'), '2026-01-03'], 직접: [history('c/b.vl.json'), '2026-01-01'], 밖: undefined, 식: undefined, 지도: undefined });
+  assert.ok(r.page().includes('최종 수정 <time datetime="2026-01-01">'));
+  const second = JSON.parse(read(archive, 'index.json'))['.'];
+  assert.deepEqual([first.length, second.length], [1, 2]);
+  assert.equal(dates(read(archive, second[0].version, 'index.html')).그래프[1], '2026-01-01');  // 보관한 판에는 그때의 날짜가 남는다
+  assert.ok(!read(r.out, 'assets/search.json').includes('2026-01-0'));
+
+  // 내용이 그대로인 채 날짜만 바뀌면 새 판이 생기지 않는다
+  writeFiles(make.docs, { 'd/b 1.csv': 'x\n9\n' });
+  commit(make.docs, '고쳤다가', day(4));
+  writeFiles(make.docs, { 'd/b 1.csv': 'x\n2\n' });
+  commit(make.docs, '되돌림', day(5));
+  r = await make({}, args);
+  assert.equal(dates(r.page()).그래프[1], '2026-01-05');
+  assert.equal(JSON.parse(read(archive, 'index.json'))['.'].length, 2);
+
+  r = await make({ 'README.md': '# 가\n\n[새것](d/n.csv)\n', 'd/n.csv': 'x\n1\n' });  // 커밋하지 않은 파일
+  assert.deepEqual(dates(r.page()), { 새것: undefined });
+});
+
 test('theme.css: 기본 CSS 뒤에 불러오고, 판과 함께 보관한다', async () => {
   const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
   const kept = () => JSON.parse(read(archive, 'index.json'))['.'].map(v => v.version);

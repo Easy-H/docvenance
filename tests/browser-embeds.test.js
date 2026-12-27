@@ -47,6 +47,7 @@ browserTest('그래프', async open => {
 
 browserTest('그래프의 데이터 보기', async open => {
   const page = await open('기능/'), box = boxOf(page, '이름별-값'), button = box.getByRole('button', { name: '데이터 보기' });  // 그래프 라이브러리를 불러오지 못해도 된다
+  await expect(box.locator('.data-date')).toHaveText(/^데이터 \d{4}-\d\d-\d\d 수정$/);
   await button.click();
   await expect(button).toHaveAttribute('aria-expanded', 'true');
   await expect(box.locator('.graph-data tbody tr')).toHaveCount(3);

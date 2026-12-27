@@ -227,6 +227,29 @@ function filesFrom(paths, docs, files) {
 }
 
 
+/** 펼친 표나 그래프가 보이는 데이터 파일들. 그래프는 그것이 읽는 파일이고, 값을 직접 적었으면 그래프 파일이다. 저장소 밖의 데이터를 읽으면 언제 바뀌었는지 알 수 없으므로 비어 있다. */
+function dataFiles(p, docs, files) {
+  if (fileKind(p) === 'csv') return [p];
+  if (fileKind(p) !== 'graph') return [];
+  const text = loose(readFileSync(path(docs, p))), urls = urlsIn(JSON.parse(text));
+  if (urls.some(isOutside)) return [];
+  if (urls.length) return urls.map(u => linkTarget(unesc(u).split(/[?#]/)[0], p)?.path).filter(f => files.has(f));
+  return /"(values|datasets)"\s*:/.test(text) ? [p] : [];
+}
+
+/** 펼친 표와 그래프의 내려받기 링크 뒤에, 데이터가 마지막으로 바뀐 날짜를 넣는다. */
+function addDataDates(text, page, site, docs, commitOf) {
+  return text.replace(/(<div class="file-tools">(?:<span class="csv-more">[^<]*<\/span>)?<a href="([^"]*)" download[^>]*>[^<]*<\/a>)(<\/div>)/g, (whole, start, href, end) => {
+    const p = join(page, unquote(unesc(href)));
+    if (!site.files.has(p)) return whole;
+    const found = dataFiles(p, docs, site.files).map(f => ({ f, commit: commitOf(f) }));
+    if (!found.length || found.some(x => !x.commit)) return whole;  // 커밋하지 않은 파일
+    const { f, commit } = found.reduce((a, b) => new Date(b.commit.time) > new Date(a.commit.time) ? b : a);
+    return `${start}<span class="data-date">데이터 <a href="${esc(blobUrl(site.repo, 'main', site.source(f), 'commits'))}" target="_blank" rel="noopener" title="${esc(f.split('/').at(-1))}의 변경 이력"><time datetime="${commit.date}">${commit.date}</time></a> 수정</span>${end}`;
+  });
+}
+
+
 // ---------------------------------------------------------------- 설정
 
 /** 문서 폴더나 저장소 맨 위의 CITATION.cff에서 읽은 저자, DOI, 라이선스. 폴더 하나만 사이트로 만들어도 이 파일은 저장소 맨 위에 있다. */
@@ -777,6 +800,8 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     const sha = now || commit?.sha;
     const version = sha ? { name: sha.slice(0, 7), url: quote(pinned || `https://github.com/${repo}/blob/${sha}/${site.source(md)}`, ':/?=%') } : { name: '', url: '' };
     text = replaceOnce(text, META_MARK, pageMeta({ source: site.source(md), repo, commit, cite, info, history, seen: version }));
+    // 본문의 판을 정한 뒤에 넣는다. 날짜를 적는 것만으로는 새 판이 생기지 않는다.
+    text = addDataDates(text, page, site, docs, commitOf);
     if (kept?.isNew) vault.save(page, kept.version, replaceOnce(text, BACKLINKS_MARK, ''), [...d.extra, ...cssFiles]);
     // 다른 문서가 바뀌었다고 이 문서의 새 판이 생기지 않게, 판을 정하고 보관한 뒤에 넣는다.
     const others = found => (found ?? []).filter(x => x.md !== md).map(x => ({ ...x, url: site.linkTo(x.md, page) }));

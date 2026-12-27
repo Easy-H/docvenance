@@ -198,6 +198,8 @@ browserTest('그림이나 표 하나를 인용한다', async open => {
   await page.getByRole('link', { name: '표 1', exact: true }).hover();
   await expect(page.locator('.preview figcaption')).toHaveText('표 1: 값 목록');
   await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('article [id="값-목록"] .data-date time').first()).toBeVisible();  // 데이터 수정일은 종이에도 찍는다
+  await expect(page.locator('.file-tools > a:visible')).toHaveCount(0);
   await expect(page.locator('.cite-figure:visible')).toHaveCount(0);
   await page.emulateMedia({ media: 'screen' });
   await page.goto(new URL(new URL(url).pathname.replace('/repo/', '') + new URL(url).hash, page.url().replace(/repo\/.*/, 'repo/')).href);

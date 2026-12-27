@@ -44,16 +44,19 @@ export function run(args, env = {}, cwd = ROOT) {
 
 export const build = (docs, out, args = [], env) => run(['build', docs, '--repo', 'owner/repo', '--out', out, ...args], env);
 
-export function git(docs, ...args) {
-  // 개발자의 git 설정(서명, 훅)에 영향을 받지 않게 한다.
-  const who = ['AUTHOR', 'COMMITTER'].flatMap(w => [[`GIT_${w}_NAME`, 'test'], [`GIT_${w}_EMAIL`, 'test@example.com']]);
-  return execFileSync('git', args, { cwd: docs, env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1', ...Object.fromEntries(who) } });
-}
-
-export function commit(docs, message) {
+/** date를 적으면 그때 커밋한 것으로 한다. */
+export function commit(docs, message, date) {
   git(docs, 'init', '-q');
   git(docs, 'add', '-A');
-  git(docs, 'commit', '-q', '-m', message);
+  gitAt(date, docs, 'commit', '-q', '-m', message);
+}
+
+export const git = (docs, ...args) => gitAt(null, docs, ...args);
+
+function gitAt(date, docs, ...args) {
+  // 개발자의 git 설정(서명, 훅)에 영향을 받지 않게 한다.
+  const who = ['AUTHOR', 'COMMITTER'].flatMap(w => [[`GIT_${w}_NAME`, 'test'], [`GIT_${w}_EMAIL`, 'test@example.com']]);
+  return execFileSync('git', args, { cwd: docs, env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1', ...Object.fromEntries(who), ...(date && { GIT_COMMITTER_DATE: date }) } });
 }
 
 /** {경로: 내용}으로 작은 사이트를 만드는 함수. 같은 함수를 다시 부르면 파일을 더하거나 고쳐 다시 만든다. */
