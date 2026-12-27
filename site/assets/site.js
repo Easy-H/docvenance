@@ -1617,7 +1617,7 @@ window.rsRenderEmbeds = (function () {
   }
 
   // 같은 대상의 다른 표기(configure.yaml의 search_aliases). 적은 그대로 찾은 것 뒤에 다른 표기로 찾은 것을 덧붙인다.
-  var aliases = null, picked = {}; // picked: 여러 대상을 가리키는 표기 → 읽는 사람이 고른 대상
+  var aliases = null, meant = {}; // meant: 여러 대상을 가리키는 표기 → 읽는 사람이 고른 대상
   function loadAliases() {
     if (aliases || !body.dataset.aliases) return Promise.resolve(aliases = aliases || []);
     return fetch(ROOT + 'assets/aliases.json?v=' + body.dataset.aliases).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }).then(function (d) { return (aliases = d); });
@@ -1630,8 +1630,8 @@ window.rsRenderEmbeds = (function () {
     var sets = [{ terms: [], notes: [] }];
     terms.forEach(function (t) {
       var found = known(t);
-      if (found.length > 1 && !picked[t]) { ask.push({ word: t, all: found }); found = []; }
-      var names = found.length ? (picked[t] || found[0]) : [], next = [];
+      if (found.length > 1 && !meant[t]) { ask.push({ word: t, all: found }); found = []; }
+      var names = found.length ? (meant[t] || found[0]) : [], next = [];
       sets.forEach(function (s) {
         next.push({ terms: s.terms.concat(t), notes: s.notes });
         names.forEach(function (n) { if (fold(n) !== t) next.push({ terms: s.terms.concat(fold(n)), notes: s.notes.concat('「' + t + '」의 다른 표기 「' + n + '」') }); });
@@ -1720,7 +1720,7 @@ window.rsRenderEmbeds = (function () {
         var li = document.createElement('li'), a = document.createElement('a'), strong = document.createElement('strong'), rest = document.createElement('span');
         li.id = 'search-' + n++; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
         a.tabIndex = -1; a.href = '#'; a.className = 'pick-name';
-        a.pickName = function () { picked[x.word] = names; };
+        a.pickName = function () { meant[x.word] = names; };
         strong.textContent = names[0] + '(으)로 찾기';
         rest.textContent = '「' + x.word + '」이(가) 가리키는 대상: ' + names.join(', ');
         a.append(strong, rest); li.append(a); results.append(li);
@@ -1741,7 +1741,7 @@ window.rsRenderEmbeds = (function () {
       show(hits, q, terms.length ? searchAliases(docs, terms, seen) : null);
     });
   }
-  input.addEventListener('input', function () { picked = {}; search(); });
+  input.addEventListener('input', function () { meant = {}; search(); });
   input.addEventListener('focus', function () { if (input.value.trim()) search(); });
   input.addEventListener('keydown', function (e) {
     if (e.isComposing) return; // 한글이나 한자를 조합하는 중에 누른 키
