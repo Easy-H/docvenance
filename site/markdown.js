@@ -519,7 +519,7 @@ export function resolveLinks(tokens, env) {
       const { path, name } = found;
       const md = [path, join(path, 'README.md')].find(p => env.docs.has(p));
       if (!md) {
-        if (fileKind(path)) c.attrSet('data-preview', fileKind(path));
+        if (fileKind(path) && !path.startsWith('..')) c.attrSet('data-preview', fileKind(path));
         return;
       }
       c.attrSet('data-preview', 'doc');

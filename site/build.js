@@ -158,6 +158,25 @@ function headCommit(docs) {
   return sha ? { sha, date } : null;
 }
 
+/** 저장소 안에서 문서 폴더가 있는 자리. prefix는 저장소 맨 위에서 본 경로(맨 위면 '')이고, kindOf(경로)는 저장소에 있는 파일이면 'blob', 폴더면 'tree', 없으면 undefined다. */
+function repoPlace(docs) {
+  const prefix = timemachine.git(docs, 'rev-parse', '--show-prefix')?.toString().trim() ?? '';
+  let known = null;
+  const kindOf = p => {
+    if (!known) {  // 폴더 밖을 가리키는 링크가 있을 때만 읽는다. 무시하는 파일은 GitHub에 없으므로 뺀다
+      known = new Map([['.', 'tree']]);
+      const top = timemachine.git(docs, 'rev-parse', '--show-toplevel')?.toString().replace(/\n$/, '');
+      const files = top ? loose(timemachine.git(top, 'ls-files', '-co', '--exclude-standard', '-z') ?? Buffer.alloc(0)).split('\0') : [];
+      for (const f of files.filter(Boolean).map(nfc)) {
+        known.set(f, 'blob');
+        for (let d = parent(f); !known.has(d); d = parent(d)) known.set(d, 'tree');
+      }
+    }
+    return known.get(nfc(p));
+  };
+  return { prefix, kindOf };
+}
+
 function loadBibliography(paths, docs, warn) {
   const refs = new Map();
   for (const p of paths) {
@@ -294,9 +313,9 @@ const texEscape = s => s.replace(/[\\~^&%$#_{}]/g, c => TEX[c] ?? '\\' + c);
 /** 사람이 읽을 인용문에 쓰는 주소. 한글은 그대로 두고 공백, 괄호처럼 주소를 끊는 글자만 바꾼다. */
 const readableUrl = url => url.replace(/[\0-\x7f]/g, c => quote(c, ':/?=-._~'));
 
-/** {text: 인용문, bibtex}. 문서는 계속 바뀌므로 지금 판을 가리키는 주소도 넣는다. 보관한 판(version)이 없으면 GitHub의 원문이다. */
-function citation({ md, title, siteName, authors, url, repo, commit, doi, version }) {
-  version ||= commit ? `https://github.com/${repo}/blob/${commit.sha}/${md}` : '';
+/** {text: 인용문, bibtex}. source는 저장소 맨 위에서 본 문서의 경로다. 문서는 계속 바뀌므로 지금 판을 가리키는 주소도 넣는다. 보관한 판(version)이 없으면 GitHub의 원문이다. */
+function citation({ md, source, title, siteName, authors, url, repo, commit, doi, version }) {
+  version ||= commit ? `https://github.com/${repo}/blob/${commit.sha}/${source}` : '';
   const parts = [...(authors.length ? [authors.map(paper.bare).join(', ')] : []), `「${title}」`,
     ...(siteName !== title ? [`『${siteName}』`] : []), ...(commit ? [`${commit.date} 수정`] : []), ...(doi ? [`https://doi.org/${doi}`] : []), readableUrl(url)];
   const text = parts.join('. ') + (version ? ` (인용한 판: ${readableUrl(version)})` : '');
@@ -320,8 +339,8 @@ function citation({ md, title, siteName, authors, url, repo, commit, doi, versio
 }
 
 /** 제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용 정보, 인쇄 버튼. seen은 지금 판의 {name, url}이다. */
-function pageMeta({ md, repo, commit, cite, info, history, seen }) {
-  const link = (kind, text) => `<a href="${esc(blobUrl(repo, 'main', md, kind))}" target="_blank" rel="noopener">${text}</a>`;
+function pageMeta({ source, repo, commit, cite, info, history, seen }) {
+  const link = (kind, text) => `<a href="${esc(blobUrl(repo, 'main', source, kind))}" target="_blank" rel="noopener">${text}</a>`;
   const items = [
     ...(commit ? [`<span>최종 수정 <time datetime="${commit.date}">${commit.date}</time></span>`, link('commits', '변경 이력')] : []),
     ...(history ? [`<button type="button" aria-haspopup="dialog" data-tm="${history}">타임머신</button>`] : []),
@@ -362,12 +381,22 @@ function addHeadingIds(body) {
 
 /** 한 번의 빌드에서 바뀌지 않는 것: 저장소 이름, 문서와 파일, 설정, 주소 규칙 */
 class Site {
-  constructor(repo, cfg, titles, md, other) {
-    Object.assign(this, { repo, cfg, titles, md: new Set(md), files: new Set(other), home: null });
+  constructor(repo, place, cfg, titles, md, other) {
+    Object.assign(this, { repo, place, cfg, titles, md: new Set(md), files: new Set(other), home: null });
     this.dirs = new Set();
     for (const f of [...md, ...other]) for (let d = parent(f); d !== '.'; d = parent(d)) this.dirs.add(d);
     this.url = siteUrl(cfg, repo);
     this.hidden = new Set(cfg.nav.hide.map(normal));
+  }
+
+  /** 문서 폴더에서 본 경로 → 저장소 맨 위에서 본 경로. 저장소 밖이면 '..'로 시작한다. */
+  source(p) {
+    return join(this.place.prefix, p);
+  }
+
+  /** GitHub에 있는 파일의 주소 */
+  github(p, commit = 'main', kind = 'blob') {
+    return blobUrl(this.repo, commit, this.source(p), kind);
   }
 
   /** 문서의 페이지 폴더 */
@@ -388,25 +417,30 @@ class Site {
     return r === '.' ? './' : r + '/';
   }
 
-  /** 상대 링크를 사이트 주소로 바꾼다. missing(경로)이 있으면 찾을 수 없는 링크를 그 주소로 잇고 경고하지 않는다. */
+  /** 상대 링크를 사이트 주소로 바꾼다. missing(경로)이 있으면 찾을 수 없는 링크를 그 주소로 잇고 경고하지 않는다.
+   *  문서 폴더 밖의 파일은 사이트에 없으므로 GitHub의 그 파일로 잇는다. */
   rewriteLinks(body, src, { warn = () => {}, page = this.page(src), missing } = {}) {
-    const target = rel => {
+    const target = (rel, attr) => {
       if (this.md.has(rel)) return this.linkTo(rel, page);
       if (this.dirs.has(rel) && this.md.has(join(rel, 'README.md'))) return this.linkTo(join(rel, 'README.md'), page);
       if (this.files.has(rel)) return relative(rel, page);
-      if (this.dirs.has(rel)) return blobUrl(this.repo, 'main', rel, 'tree');
-      return missing ? rel.startsWith('..') ? '#' : missing(rel) : null;
+      if (this.dirs.has(rel)) return this.github(rel, 'main', 'tree');
+      const outside = this.source(rel).startsWith('..');
+      if (missing) return outside ? '#' : missing(rel);
+      const kind = outside || !rel.startsWith('..') ? null : this.place.kindOf(this.source(rel));
+      if (!kind) return null;
+      return this.source(rel) === '.' ? `https://github.com/${this.repo}` : this.github(rel, 'main', attr === 'src' ? 'raw' : kind);
     };
     return body.replace(/(href|src)="([^"]*)"/g, (whole, attr, value) => {
       const url = unesc(value);
       if (!url || url[0] === '#' || isOutside(url)) return whole;
-      const cut = url.indexOf('#'), rel = join(parent(src), unquote(cut < 0 ? url : url.slice(0, cut))), known = this.md.has(rel) || this.dirs.has(rel) || this.files.has(rel);
-      const to = target(rel);
+      const cut = url.indexOf('#'), rel = join(parent(src), unquote(cut < 0 ? url : url.slice(0, cut))), known = rel.startsWith('..') || this.md.has(rel) || this.dirs.has(rel) || this.files.has(rel);
+      const to = target(rel, attr);
       if (to === null) {
         warn(`${src}: 찾을 수 없는 링크 ${url}`);
         return whole;
       }
-      return `${attr}="${esc(to + (known && cut >= 0 && cut < url.length - 1 ? url.slice(cut) : ''))}"`;
+      return `${attr}="${esc(to + (known && to !== '#' && cut >= 0 && cut < url.length - 1 ? url.slice(cut) : ''))}"`;
     }).replace(/<a href="(https?:\/\/[^"]*)"/g, '<a href="$1" target="_blank" rel="noopener"');  // 바깥 링크는 새 탭으로
   }
 
@@ -460,14 +494,14 @@ const tagUrls = tags => Object.fromEntries([...tags.matchAll(/(?:href|src)="([^"
 
 /** 문서의 판을 최신부터 렌더링한다. 판이 하나뿐이면 비어 있다. seen에는 본 커밋을 모은다. */
 function oldVersions(site, md, docs, seen, tables) {
-  const { cfg, repo } = site, all = timemachine.history(docs, nfc(md));
+  const { cfg } = site, all = timemachine.history(docs, nfc(md));
   for (const v of all) seen.add(v.sha);
   const hidden = cfg.time_machine.hide_commits.map(c => String(c).toLowerCase());
   const versions = all.filter((v, i) => !i || !hidden.some(h => v.sha.startsWith(h)));
   if (versions.length < 2) return [];
   let before = null;
   for (const v of versions.toReversed()) {
-    const blob = (p, kind) => blobUrl(repo, v.sha, p, kind), text = paper.frontMatter(v.source)[1], refs = new Map();
+    const blob = (p, kind) => site.github(p, v.sha, kind), text = paper.frontMatter(v.source)[1], refs = new Map();
     for (const f of list(cfg.bibliography)) {
       for (const [k, e] of bib.parse(loose(timemachine.show(docs, v.sha, f) ?? Buffer.alloc(0)))[0]) if (!refs.has(k)) refs.set(k, e);
     }
@@ -577,7 +611,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
     sources.set(md, text);
     titles.set(md, h1(text) ?? basename(md, '.md'));
   }
-  const site = new Site(repo, cfg, titles, mdList, other), { files } = site;
+  const site = new Site(repo, repoPlace(docs), cfg, titles, mdList, other), { files } = site;
   if (cfg.home) {
     site.home = normal(cfg.home);
     if (!site.md.has(site.home)) {
@@ -585,6 +619,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
       site.home = null;
     }
   }
+  if (!mdList.some(md => site.page(md) === '.')) notice('첫 화면이 없습니다. README.md를 만들거나 configure.yaml의 home에 첫 화면으로 쓸 문서를 적으세요');
   for (const [name, hide] of [['nav', cfg.nav.hide], ['time_machine', tm.hide]]) {
     for (const h of hide) if (!site.md.has(normal(h))) warn(`configure.yaml: ${name}.hide의 ${h}가 없습니다`);
   }
@@ -659,7 +694,7 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
       link_preview: linkPreview(title, siteName, d.summary, d.url) + paper.head(d.info, title, d.url, commit?.date)
         + (hasFeed ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(siteName)}" href="${root}feed.xml">` : ''),
       content: body.slice(0, cut) + META_MARK + body.slice(cut),
-      repo: esc(repo), endpoint: esc(endpoint.replace(/\/+$/, '')), doc_path: esc(md), repo_url: esc(`https://github.com/${repo}`),
+      repo: esc(repo), endpoint: esc(endpoint.replace(/\/+$/, '')), doc_path: esc(site.source(md)), repo_url: esc(`https://github.com/${repo}`),
       theme_style: themeStyle(cfg.theme), default_theme: ['light', 'dark'].includes(cfg.theme.default) ? cfg.theme.default : '', html_class: cfg.theme.animation ? '' : ' no-motion',
       footer: `<footer class="site-footer">${footer}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">Atom 피드</a></p>` : ''}</footer>`,
       math_css: hasMath ? MATH_CSS : '',
@@ -703,11 +738,11 @@ export async function build({ docs, repo, endpoint = '', out, archive = null, st
       kept = vault.version(page, text.slice(text.indexOf('<article'), text.lastIndexOf('</article>')), d.extra, { body: d.body, incomplete: incomplete.has(page) });
       pinned = vault.url(page, kept.version);
     }
-    const cite = citation({ md, title, siteName, authors: info.authors.map(a => a.name), url: site.pageUrl(md), repo, commit, doi: info.doi, version: pinned });
+    const cite = citation({ md, source: site.source(md), title, siteName, authors: info.authors.map(a => a.name), url: site.pageUrl(md), repo, commit, doi: info.doi, version: pinned });
     // 문장을 골라 보낸 제안에 남길 판. 판의 주소가 없으면 GitHub의 그 커밋으로 잇는다.
     const sha = now || commit?.sha;
-    const version = sha ? { name: sha.slice(0, 7), url: quote(pinned || `https://github.com/${repo}/blob/${sha}/${md}`, ':/?=%') } : { name: '', url: '' };
-    text = replaceOnce(text, META_MARK, pageMeta({ md, repo, commit, cite, info, history, seen: version }));
+    const version = sha ? { name: sha.slice(0, 7), url: quote(pinned || `https://github.com/${repo}/blob/${sha}/${site.source(md)}`, ':/?=%') } : { name: '', url: '' };
+    text = replaceOnce(text, META_MARK, pageMeta({ source: site.source(md), repo, commit, cite, info, history, seen: version }));
     if (kept?.isNew) vault.save(page, kept.version, replaceOnce(text, BACKLINKS_MARK, ''), d.extra);
     // 다른 문서가 바뀌었다고 이 문서의 새 판이 생기지 않게, 판을 정하고 보관한 뒤에 넣는다.
     const others = found => (found ?? []).filter(x => x.md !== md).map(x => ({ ...x, url: site.linkTo(x.md, page) }));

@@ -10,7 +10,7 @@ const HELP = `쓰는 법
   research-site preview [문서 폴더]   사이트를 만들어 브라우저에 띄우고, 저장할 때마다 새로고침한다
   research-site build [문서 폴더]     배포할 사이트를 만든다
 
-문서 폴더를 적지 않으면 지금 폴더를 쓴다.
+문서 폴더를 적지 않으면 지금 폴더를 쓴다. 저장소 안의 폴더 하나만 적어도 된다(예: docs).
 
 옵션
   --repo 주인/이름    GitHub 저장소. 적지 않으면 git의 origin 주소에서 알아낸다
@@ -73,5 +73,6 @@ try {
   if (good !== null) process.stdout.write('', () => process.stderr.write('', () => process.exit(good ? 0 : 1)));
 } catch (e) {
   console.error(e instanceof Problem ? e.message : e);
+  if (process.env.GITHUB_ACTIONS && e instanceof Problem) console.log(`::error::${e.message.split('\n')[0]}`);
   process.exitCode = 1;
 }

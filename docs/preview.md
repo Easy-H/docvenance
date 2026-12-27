@@ -24,7 +24,7 @@ research-site preview
 
 | 옵션 | 뜻 |
 | --- | --- |
-| `문서 폴더` | 다른 폴더의 문서를 본다. 예: `research-site preview ../manchurian-expansion` |
+| `문서 폴더` | 다른 폴더의 문서를 본다. 예: `research-site preview ../manchurian-expansion`. [폴더 하나만 배포](getting-started.md#폴더-하나만-사이트로-만들기)한다면 그 폴더를 적는다. 예: `research-site preview docs` |
 | `--port 번호` | 기본값은 8000이다. 이미 쓰고 있으면 다음 번호를 쓴다 |
 | `--no-open` | 브라우저를 열지 않고 주소만 알린다 |
 | `--repo 주인/이름` | GitHub 저장소. 적지 않으면 git의 `origin` 주소에서 알아낸다 |

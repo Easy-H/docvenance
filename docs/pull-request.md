@@ -23,7 +23,7 @@ jobs:
 ```
 
 - `site.yml`에 `pull_request`를 더하지 말고 파일을 나눈다. 같은 `concurrency` 그룹을 쓰면 PR이 진행 중인 배포를 취소할 수 있고, 검증에는 배포 권한이 필요 없다.
-- `site.yml`에서 `site_repository`나 `site_ref`를 바꿨다면 여기에도 같은 값을 적는다.
+- `site.yml`에서 `docs_dir`, `site_repository`, `site_ref`를 바꿨다면 여기에도 같은 값을 적는다.
 - 검사를 통과해야만 합칠 수 있게 하려면 저장소 Settings의 브랜치 규칙에서 이 검사를 필수로 지정한다.
 
 ## 결과 보기

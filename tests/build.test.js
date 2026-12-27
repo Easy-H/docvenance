@@ -351,6 +351,37 @@ test('기본 폴더에 만든 사이트는 git이 무시한다', async () => {
   assert.equal(git(docs, 'status', '--short').toString(), '');
 });
 
+test('저장소의 폴더 하나만 사이트로 만든다', async () => {
+  const { top, out } = maker(), repo = join(top, 'repo'), docs = join(repo, '글 모음');
+  writeFiles(repo, { 'src/셈.py': 'x = 1\n', 'README.md': '# 저장소\n', 'secret.txt': 'x', '.gitignore': 'secret.txt\n', 'logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  writeFiles(docs, { 'configure.yaml': 'title: 폴더\ntime_machine: true\n', 'a/b.md': '# 나\n\n옛 글 [코드](../../src/셈.py) [밖](../../../밖.md#절)\n',
+    'README.md': '# 가\n\n[나](a/b.md) [코드](../src/셈.py#L1) [폴더](../src) [저장소](../README.md) [위](..) ![로고](../logo.svg)\n' });
+  commit(repo, '첫 판');
+  writeFileSync(join(docs, 'a/b.md'), '# 나\n\n새 글\n');
+  commit(repo, '둘째 판');
+  let r = await build(docs, out, ['--endpoint', 'https://relay.example.com']);
+  assert.equal(r.code, 0, r.stderr);
+  const page = read(out, 'index.html'), inner = read(out, 'a/b/index.html'), github = 'https://github.com/owner/repo', dir = encodeURIComponent('글 모음'), code = encodeURIComponent('셈') + '.py';
+  for (const url of [`href="${github}/blob/main/src/${code}#L1"`, `href="${github}/tree/main/src"`, `href="${github}" target="_blank" rel="noopener">위`, `href="${github}/blob/main/README.md"`, `src="${github}/raw/main/logo.svg"`, 'href="a/b/"']) assert.ok(page.includes(url), url);
+  assert.doesNotMatch(page, /data-preview="(text|image)"/);  // 밖의 파일은 미리 볼 수 없다
+  for (const url of [`${github}/blob/main/${dir}/a/b.md`, `${github}/commits/main/${dir}/a/b.md`, 'data-doc="글 모음/a/b.md"', '최종 수정 <time']) assert.ok(inner.includes(url), url);
+  assert.ok(!existsSync(join(out, 'src')));
+  const old = filesIn(join(out, 'a/b/_history')).map(f => read(out, 'a/b/_history', f)).join('');
+  assert.match(old, new RegExp(`${github}/blob/[0-9a-f]{40}/src/${code}`));
+  assert.match(old, /<a href=\\?"#\\?"[^>]*>밖/);  // 저장소 밖은 갈 곳이 없다
+  // 저장소에 없거나 git이 무시하는 파일, 저장소 밖은 막는다
+  writeFiles(docs, { 'README.md': '# 가\n\n[가](../없음.py) [나](../secret.txt) [다](../../docs)\n' });
+  r = await build(docs, out);
+  assert.equal(r.code, 1);
+  assert.equal(count(r.stderr, '찾을 수 없는 링크'), 3);
+});
+
+test('첫 화면이 없으면 알린다', async () => {
+  const make = maker(), message = '첫 화면이 없습니다';
+  assert.ok((await make({ 'a.md': '# 가\n' })).stdout.includes(message));
+  assert.ok(!(await make({ 'configure.yaml': 'home: a.md\n' })).said.includes(message));
+});
+
 test('잘못 적은 명령은 까닭을 알린다', async () => {
   const make = maker();
   writeFiles(make.docs, { 'README.md': '# 가\n' });
@@ -383,7 +414,7 @@ test('정적 그림을 만들 문서에만 글꼴을 준비한다', () => {
       const dir = tempDir();
       mkdirSync(join(dir, 'docs'));
       writeFileSync(join(dir, 'docs/a.md'), `# 가\n\n${text}\n`);
-      assert.equal(String(spawnSync('bash', ['-c', `${line}\n exit 0\nfi\nexit 1`], { cwd: dir }).status === 0), needed, text);
+      assert.equal(String(spawnSync('bash', ['-c', `${line}\n exit 0\nfi\nexit 1`], { cwd: dir, env: { ...process.env, DOCS: 'docs/' } }).status === 0), needed, text);
     }
   }
 });

@@ -16,6 +16,10 @@ name: 문서 사이트
 on:
   workflow_call:
     inputs:
+      docs_dir:
+        description: 사이트로 만들 폴더(저장소 맨 위에서 본 경로). 비우면 저장소 전체. configure.yaml도 이 폴더에 둔다
+        type: string
+        default: ''
       feedback_endpoint:
         description: 제안 접수처(Cloudflare Worker) 주소. 비우면 제안하기 버튼을 넣지 않는다
         type: string
@@ -59,9 +63,11 @@ jobs:
           node-version: 24
       - run: npm ci --omit=dev --prefix builder
       - name: 펼친 파일의 정적 그림 준비
+        env:
+          DOCS: docs/${{ inputs.docs_dir }}
         # 인쇄용 정적 그림을 미리 만들 때 쓴다. 펼칠 수 있는 파일의 링크도 찾는다. Chrome은 ubuntu-latest에 들어 있고, 없을 때만 Chromium을 내려받는다.
         run: |
-          if grep -rqiE --include='*.md' -e '^[[:space:]]*(```|~~~)[[:space:]]*geojson' -e '\](\(|:[[:space:]]*)<?[^:]*\.(geojson|topojson|kml|gpx|vl\.json|vg\.json|dot|gv|abc|musicxml|mxl|smi|stl|glb|pdb|pdf|html?)([^[:alnum:]]|$)' docs; then
+          if grep -rqiE --include='*.md' -e '^[[:space:]]*(```|~~~)[[:space:]]*geojson' -e '\](\(|:[[:space:]]*)<?[^:]*\.(geojson|topojson|kml|gpx|vl\.json|vg\.json|dot|gv|abc|musicxml|mxl|smi|stl|glb|pdb|pdf|html?)([^[:alnum:]]|$)' "$DOCS"; then
             fc-list | grep -q 'Noto Sans CJK' || { sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk; }
             command -v google-chrome > /dev/null || (cd builder && npx playwright-core install --with-deps chromium)
           fi
@@ -74,7 +80,7 @@ jobs:
           fi
       - name: 사이트 만들기
         run: >
-          node builder/site/cli.js build docs
+          node builder/site/cli.js build "docs/${{ inputs.docs_dir }}"
           --repo "${{ github.repository }}"
           --endpoint "${{ inputs.feedback_endpoint }}"
           --out _site
@@ -98,6 +104,7 @@ jobs:
         with:
           name: site-preview
           path: _site
+          overwrite: true  # 한 워크플로에서 두 번 부르면 나중 것이 남는다
           retention-days: 7
 
   # 인용한 주소가 사라지지 않게, 배포하기 전에 판을 브랜치에 저장한다. 문서의 HTML은 이 작업에서 열지 않는다.

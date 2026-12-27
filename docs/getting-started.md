@@ -23,18 +23,34 @@
          feedback_endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
-2. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
-3. 제안을 받으려면 [접수용 GitHub App](https://github.com/apps/research-site-relay)을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다. 누구나 자기 저장소에 설치해 쓸 수 있고, 사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다.
+2. 배포하기 전에 연구 저장소 폴더에서 `npx github:Easy-H/research-site-kit preview`를 실행해 사이트를 확인한다(Node.js 22 이상 필요, [자세히](preview.md)). 하지 않아도 배포된다.
+3. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
+4. 제안을 받으려면 [접수용 GitHub App](https://github.com/apps/research-site-relay)을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다. 누구나 자기 저장소에 설치해 쓸 수 있고, 사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다.
 
 ## 워크플로 입력값
 
 | 입력 | 기본값 | 뜻 |
 | --- | --- | --- |
 | `feedback_endpoint` | 비어 있음 | 제안 접수처 주소. 비우면 제안하기 버튼과 모달을 넣지 않는다 |
+| `docs_dir` | 비어 있음 | 사이트로 만들 폴더. 비우면 저장소 전체([폴더 하나만 사이트로 만들기](#폴더-하나만-사이트로-만들기)) |
 | `site_repository` | `Easy-H/research-site-kit` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
 | `site_ref` | `main` | 빌더의 브랜치나 태그 |
 | `archive_versions` | `false` | 인용한 시점의 페이지를 보관한다([판 보관](archive.md)) |
 | `deploy` | `true` | `false`면 배포와 판 보관 없이 빌드만 확인한다([PR 검증](pull-request.md)) |
+
+## 폴더 하나만 사이트로 만들기
+
+코드와 문서가 함께 있는 저장소라면 문서 폴더만 고른다.
+
+```yaml
+    with:
+      docs_dir: docs
+```
+
+- [설정](configuration.md) 파일 `configure.yaml`도 그 폴더에 두고, 설정 안의 경로는 그 폴더를 기준으로 적는다.
+- 첫 화면은 그 폴더의 `README.md`다. 다른 문서로 하려면 `configure.yaml`의 `home`에 적는다.
+- `../src/main.py`처럼 폴더 밖의 파일을 가리키는 링크는 GitHub의 그 파일로 이어진다. 밖의 파일은 [펼치거나](graph.md) 미리 볼 수 없으므로, 그래프와 데이터는 문서 폴더 안에 둔다.
+- `check.yml`([PR 검증](pull-request.md))에도 같은 값을 적는다.
 
 ## 목차 규칙
 
