@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 명령: research-site preview, research-site build
+import { existsSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Problem } from './text.js';
@@ -27,7 +28,7 @@ build의 옵션
 
 const OPTIONS = {
   preview: { port: { type: 'string', default: '8000' }, 'no-open': { type: 'boolean' } },
-  build: { out: { type: 'string', default: '_build/site' }, archive: { type: 'string' }, 'no-stills': { type: 'boolean' }, quiet: { type: 'boolean' } },
+  build: { out: { type: 'string' }, archive: { type: 'string' }, 'no-stills': { type: 'boolean' }, quiet: { type: 'boolean' } },
 };
 
 /** git의 origin 주소에서 「주인/이름」을 알아낸다. */
@@ -52,7 +53,10 @@ async function main([command, ...args]) {
   if (!/^[^/]+\/[^/]+$/.test(repo)) throw new Problem('--repo에 GitHub 저장소를 주인/이름으로 적으세요');
   if (command === 'build') {
     const { build } = await import('./build.js');
-    return build({ docs, repo, endpoint, out: values.out, archive: values.archive, stills: !values['no-stills'], quiet: values.quiet });
+    const good = await build({ docs, repo, endpoint, out: values.out ?? '_build/site', archive: values.archive, stills: !values['no-stills'], quiet: values.quiet });
+    // 만든 사이트를 실수로 커밋하지 않게 한다. 직접 고른 폴더에는 넣지 않는다.
+    if (!values.out && !existsSync('_build/.gitignore')) writeFileSync('_build/.gitignore', '*\n');
+    return good;
   }
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 1 || port > 65_000) throw new Problem(`--port의 값이 잘못되었습니다: ${values.port}`);

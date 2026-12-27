@@ -339,6 +339,18 @@ test('저장소 이름을 git에서 알아낸다', async () => {
   }
 });
 
+test('기본 폴더에 만든 사이트는 git이 무시한다', async () => {
+  const { docs, out } = maker();
+  writeFiles(docs, { 'README.md': '# 가\n' });
+  commit(docs, '첫 판');
+  for (const args of [[], ['--out', out]]) {
+    const r = await run(['build', '--repo', 'a/b', ...args], {}, docs);
+    assert.equal(r.code, 0, r.stderr);
+  }
+  assert.ok(existsSync(join(docs, '_build/site/index.html')) && !existsSync(join(out, '.gitignore')));
+  assert.equal(git(docs, 'status', '--short').toString(), '');
+});
+
 test('잘못 적은 명령은 까닭을 알린다', async () => {
   const make = maker();
   writeFiles(make.docs, { 'README.md': '# 가\n' });

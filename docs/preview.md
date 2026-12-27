@@ -42,11 +42,11 @@ research-site preview
 ## 배포본과 똑같이 만들기
 
 ```sh
-research-site build --out _build/site     # 정적 그림을 만들 때 Chrome이 필요하다
+research-site build     # _build/site에 만든다. 정적 그림을 만들 때 Chrome이 필요하다
 npx serve _build/site
 ```
 
-`--out`의 폴더는 만들기 전에 비운다. `_`로 시작하는 폴더는 문서로 읽지 않지만 커밋하지 않도록 `.gitignore`에 적는다.
+`_build/`는 git이 저절로 무시하므로 `.gitignore`에 적지 않아도 된다. `--out 폴더`로 다른 곳에 만들 수도 있다. 그 폴더는 만들기 전에 비우고, git이 무시하게 하려면 직접 적어야 한다.
 
 ## 새 버전
 
