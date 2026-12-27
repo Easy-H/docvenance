@@ -83,3 +83,9 @@ npx github:Easy-H/research-site-kit preview
 | [포크해서 쓰기](docs/operation/fork.md) | 빌더와 접수처를 자기 것으로 쓰기 |
 | [기능 추가 철칙](docs/operation/principles.md) | 새 기능을 넣기 전에 확인할 기준 |
 | [로컬 확인과 빌더 구조](docs/operation/development.md) | 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일 |
+
+## 라이선스
+
+[MIT](LICENSE). 이 빌더로 만든 연구 문서와 데이터에는 적용되지 않는다. 문서의 라이선스는 [`configure.yaml`](docs/citation/page-info.md)에 따로 적는다.
+
+지도 바탕의 해안선(`site/assets/land.json`)은 퍼블릭 도메인인 [Natural Earth](https://www.naturalearthdata.com) 1:50m 자료다.
