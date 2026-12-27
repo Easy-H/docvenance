@@ -49,20 +49,27 @@ export class Archive {
     return [...found].filter(p => isFile(path(this.out, p))).sort(compare);
   }
 
-  /** {version: 이 본문의 판, isNew: 새로 만든 판인가} */
-  version(page, article, extra) {
-    // 미리보기 표시(markdown.js의 resolveLinks)는 본문이 아니다.
-    const hash = createHash('sha256').update(article.replace(/ data-preview="\w+"/g, '').replace(STILL_URLS, '$1'));
-    for (const p of this.used(page, article, extra)) {
-      if (IS_MAP_STILL.test(p)) continue;
-      hash.update(p + '\0').update(createHash('sha256').update(readFileSync(path(this.out, p))).digest());
+  /** {version: 이 본문의 판, isNew: 새로 만든 판인가}
+   *  body는 정적 그림을 넣기 전의 본문이고, incomplete는 그 그림을 다 만들지 못했다는 뜻이다. */
+  version(page, article, extra, { body = article, incomplete = false } = {}) {
+    const digestOf = (text, files) => {
+      // 미리보기 표시(markdown.js의 resolveLinks)와 그림의 자리 표시는 본문이 아니다.
+      const hash = createHash('sha256').update(text.replace(/ data-(?:preview="\w+"|snap="\d+")|<!--\/?rs-snap:\d+-->/g, '').replace(STILL_URLS, '$1'));
+      for (const p of files) hash.update(p + '\0').update(createHash('sha256').update(readFileSync(path(this.out, p))).digest());
+      return hash.digest('hex');
+    };
+    const files = this.used(page, article, extra), run = join(page, '_run') + '/';
+    const digest = digestOf(article, files.filter(p => !IS_MAP_STILL.test(p))), source = digestOf(body, files.filter(p => !p.startsWith(run)));
+    const versions = this.index[page] ??= [], last = versions.at(-1);
+    // 그림을 만들지 못한 것은 내용이 바뀐 것이 아니므로, 그때는 그림을 빼고 견준다.
+    if (last && (last.digest === digest || incomplete && last.source === source)) {
+      last.source ??= source;  // 이 값이 없던 때에 보관한 판
+      return { version: last.version, isNew: false };
     }
-    const digest = hash.digest('hex'), versions = this.index[page] ??= [];
-    if (versions.at(-1)?.digest === digest) return { version: versions.at(-1).version, isNew: false };
     const name = this.head.sha.slice(0, 10);
     let version = name;
     for (let n = 2; existsSync(path(this.folder, version, page, 'index.html')); n++) version = `${name}-${n}`;
-    versions.push({ version, commit: this.head.sha, date: this.head.date, digest });
+    versions.push({ version, commit: this.head.sha, date: this.head.date, digest, source });
     return { version, isNew: true };
   }
 
@@ -95,7 +102,7 @@ export class Archive {
   /** 목록을 적고 사이트의 v/에 넣는다. 보관한 크기(바이트)를 돌려준다. */
   publish() {
     const sorted = Object.fromEntries(Object.entries(this.index).sort(([a], [b]) => compare(a, b))
-      .map(([page, versions]) => [page, versions.map(({ commit, date, digest, version }) => ({ commit, date, digest, version }))]));
+      .map(([page, versions]) => [page, versions.map(({ commit, date, digest, source, version }) => ({ commit, date, digest, source, version }))]));
     writeFileSync(this.indexPath, JSON.stringify(sorted, null, 1) + '\n');
     const to = path(this.out, 'v');
     cpSync(this.folder, to, { recursive: true, preserveTimestamps: true, filter: f => basename(f) !== '.git' });

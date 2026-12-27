@@ -164,6 +164,26 @@ test('지도의 그림만 달라지면 새 판을 만들지 않는다', async ()
   assert.ok(vault.version('.', body, none).isNew);
 });
 
+test('정적 그림을 만들지 못했다고 새 판을 만들지 않는다', async () => {
+  const make = maker(), archive = join(make.top, 'archive'), graph = value => `{"mark": "bar", "data": {"values": [{"a": ${value}}]}, "encoding": {"x": {"field": "a", "type": "quantitative"}}}`;
+  const versions = () => JSON.parse(read(archive, 'index.json'))['.'], index = join(archive, 'index.json');
+  await make({ 'README.md': '# 가\n\n[그래프](a.vl.json)\n', 'a.vl.json': graph(1) }, ['--no-stills']);
+  commit(make.docs, '첫 판');
+  const steps = async (files, args = []) => {
+    const r = await make(files, ['--archive', archive, ...args]);
+    assert.equal(r.code, 0, r.said);
+    return versions().length;
+  };
+  assert.equal(await steps({}, ['--no-stills']), 1);
+  assert.equal(await steps({}), 2);  // 그림 없이 보관한 판은 그림을 만들면 온전한 판을 더한다
+  const { source, ...old } = versions()[1];
+  writeFileSync(index, JSON.stringify({ '.': [versions()[0], old] }));  // source가 없던 때에 보관한 판
+  assert.equal(await steps({}), 2);
+  assert.equal(versions()[1].source, source);
+  assert.equal(await steps({ 'b.md': '# 나\n\n[그래프](a.vl.json)\n' }, ['--no-stills']), 2);  // 다른 문서는 이 문서의 판에 영향을 주지 않는다
+  assert.equal(await steps({ 'a.vl.json': graph(2) }, ['--no-stills']), 3);  // 내용이 바뀐 것은 그대로 알아챈다
+});
+
 test('어떤 링크를 펼치는가', async () => {
   const r = await maker()({ 'README.md': `# 가
 
