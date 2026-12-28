@@ -33,9 +33,22 @@ export function share(folder, from, files) {
   return join('v', OBJECTS, name);
 }
 
-/** 함께 쓰는 파일이 빠졌거나 달라졌으면 멈춘다. 인용한 판이 다른 자료를 보이거나 열리지 않는 채로 배포되지 않게 한다. */
+/** 판 기록에 있는데 보관 폴더에 없는 페이지. */
+function missingPages(folder) {
+  const read = file => JSON.parse(readFileSync(path(folder, file), 'utf8'));
+  if (!isFile(path(folder, 'editions.json'))) return [];
+  return read('editions.json').editions.flatMap(({ version, dir }) => {
+    const detail = join(dir, '_edition.json');
+    if (!isFile(path(folder, detail))) return [`v/${detail}: ${version} 판의 기록이 없습니다`];
+    const { pages, hidden = {} } = read(detail);
+    return [...Object.keys(pages), ...Object.values(hidden)].map(page => join(dir, page, 'index.html'))
+      .filter(file => !isFile(path(folder, file))).map(file => `v/${file}: ${version} 판의 페이지가 없습니다`);
+  });
+}
+
+/** 판의 페이지나 함께 쓰는 파일이 빠졌거나 달라졌으면 멈춘다. 인용한 판이 다른 자료를 보이거나 열리지 않는 채로 배포되지 않게 한다. */
 export function verify(folder) {
-  const root = path(folder, OBJECTS), bad = new Set(), there = new Set();
+  const root = path(folder, OBJECTS), bad = new Set(missingPages(folder)), there = new Set();
   for (const [name, files] of Map.groupBy(filesIn(root), f => f.split('/')[0])) {
     for (const f of files) there.add(join('v', OBJECTS, f));
     const found = files.map(f => [basename(f), readFileSync(path(root, f))]);
@@ -49,7 +62,7 @@ export function verify(folder) {
       if (p?.startsWith(`v/${OBJECTS}/`) && !there.has(p)) bad.add(`${p}: 파일이 없습니다(v/${file}에서 씁니다)`);
     }
   }
-  if (bad.size) throw new Problem(`보관한 판이 쓰는 파일이 잘못되었습니다. 보관 ZIP을 올린 Release를 확인하세요.\n${[...bad].map(b => `  ${b}`).join('\n')}`);
+  if (bad.size) throw new Problem(`보관한 판의 파일이 잘못되었습니다. 보관 ZIP을 올린 Release를 확인하세요.\n${[...bad].map(b => `  ${b}`).join('\n')}`);
 }
 
 /** 보관 폴더를 사이트의 v/에 넣는다. */

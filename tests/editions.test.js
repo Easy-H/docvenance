@@ -1,6 +1,6 @@
 // 판본: configure.yaml의 version이나 metadata의 CITATION.cff로 발행하고, 그 뒤의 수정은 베타에 둔다.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
@@ -289,4 +289,23 @@ test('--notices-only는 이미 있던 사유 문서도 새로 쓰고, 다른 문
   assert.equal(r.code, 0, r.said);
   assert.ok(p.out('beta/사유/index.html').includes('새 까닭') && p.out('beta/사유/index.md').includes('새 까닭'));
   assert.ok(p.out('beta/index.html').includes('10명') && p.out('v/1/사유/index.html').includes('예전 까닭'));
+});
+
+test('보관한 판의 페이지가 빠졌으면 어느 것인지 알리고 배포하지 않는다', async () => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'guide.md': '# 설치\n', 'CITATION.cff': cff('1') });
+  rmSync(join(p.archive, '1/guide/index.html'));
+  const r = await p.step({ 'CITATION.cff': cff('2') });
+  assert.notEqual(r.code, 0);
+  assert.match(r.said, /v\/1\/guide\/index\.html: 1 판의 페이지가 없습니다/);
+  assert.equal(p.record().editions.length, 1);
+});
+
+test('마지막 판 뒤로 바뀐 문서와 자료의 수를 알린다', async () => {
+  const p = project();
+  let r = await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'guide.md': '# 설치\n', 'CITATION.cff': cff('1') });
+  assert.match(r.said, /1 판 뒤로 바뀐 문서가 없습니다/);
+  rmSync(join(p.make.docs, 'guide.md'));
+  r = await p.step({ 'README.md': doc(15), 'data/p.csv': data(15), '조사.md': '# 조사\n' });
+  assert.match(r.said, /1 판 뒤로 문서 수정 1개, 문서 추가 1개, 문서 삭제 1개, 자료 수정 1개/);
 });
