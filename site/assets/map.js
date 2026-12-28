@@ -16,7 +16,7 @@ window.rsDrawMap = (function () {
         if (f[0] === 'link') { el.rel = 'stylesheet'; el.href = f[1]; } else el.src = f[1];
         el.integrity = f[2]; el.crossOrigin = 'anonymous';
         el.onload = done;
-        el.onerror = function () { el.remove(); fail(new Error('지도 라이브러리(Leaflet)를 불러오지 못했습니다')); };
+        el.onerror = function () { el.remove(); fail(new Error(rsT('지도 라이브러리(Leaflet)를 불러오지 못했습니다'))); };
         document.head.appendChild(el);
       });
     })).catch(function (e) { leaflet = null; throw e; });
@@ -24,7 +24,7 @@ window.rsDrawMap = (function () {
   }
   function coast() {
     land = land || fetch(LAND).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .catch(function () { land = null; throw new Error('지도의 해안선을 불러오지 못했습니다'); });
+      .catch(function () { land = null; throw new Error(rsT('지도의 해안선을 불러오지 못했습니다')); });
     return land;
   }
 
@@ -32,13 +32,13 @@ window.rsDrawMap = (function () {
     if (data && data.type === 'FeatureCollection') return data.features;
     if (data && data.type === 'Feature') return [data];
     if (data && (data.coordinates || data.geometries)) return [{ type: 'Feature', properties: {}, geometry: data }];
-    throw new Error('GeoJSON이 아닙니다');
+    throw new Error(rsT('GeoJSON이 아닙니다'));
   }
 
   function check(list) {
     var visit = function (c) {
       if (typeof c[0] !== 'number') return c.forEach(visit);
-      if (Math.abs(c[0]) > 180 || Math.abs(c[1]) > 90) throw new Error('좌표가 범위를 벗어났습니다(경도 -180~180, 위도 -90~90, 경도가 먼저): ' + c.slice(0, 2).join(', '));
+      if (Math.abs(c[0]) > 180 || Math.abs(c[1]) > 90) throw new Error(rsT('좌표가 범위를 벗어났습니다(경도 -180~180, 위도 -90~90, 경도가 먼저): {value}', { value: c.slice(0, 2).join(', ') }));
     };
     list.forEach(function geometry(g) {
       if (g.type === 'Feature') { if (g.geometry) geometry(g.geometry); }
@@ -56,12 +56,12 @@ window.rsDrawMap = (function () {
 
   return function (data, theme, div) {
     var list = features(data).filter(function (f) { return f.geometry; });
-    if (!list.length) throw new Error('지도에 그릴 것이 없습니다');
+    if (!list.length) throw new Error(rsT('지도에 그릴 것이 없습니다'));
     check(list);
     // 화면 낭독기와 정적 그림의 설명에는 도형마다 첫 속성의 값을 쓴다.
     var names = list.map(facts).filter(function (x) { return x.length; }).map(function (x) { return x[0][1]; });
     div.setAttribute('role', 'region');
-    div.setAttribute('aria-label', '지도' + (names.length ? ': ' + names.slice(0, 20).join(', ') + (names.length > 20 ? ' 외 ' + (names.length - 20) + '곳' : '') : ''));
+    div.setAttribute('aria-label', rsT('지도') + (names.length ? ': ' + names.slice(0, 20).join(', ') + (names.length > 20 ? ' ' + rsT('외 {n}곳', { n: names.length - 20 }) : '') : ''));
 
     return Promise.all([once(), coast()]).then(function (got) {
       if (!div.isConnected) return null; // 그 사이 다시 그렸거나 미리보기를 닫았다
@@ -71,7 +71,7 @@ window.rsDrawMap = (function () {
       map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
       // 글을 읽으며 내리는 휠을 지도가 가로채지 않게, 지도를 한 번 누른 뒤에만 휠로 키운다.
       map.on('click focus', function () { map.scrollWheelZoom.enable(); }).on('mouseout blur', function () { map.scrollWheelZoom.disable(); });
-      L.geoJSON(got[1], { interactive: false, attribution: '해안선: Natural Earth', style: { className: 'rs-land', weight: 1, fillOpacity: 1 } }).addTo(map);
+      L.geoJSON(got[1], { interactive: false, attribution: rsT('해안선: Natural Earth'), style: { className: 'rs-land', weight: 1, fillOpacity: 1 } }).addTo(map);
 
       var content = function (f) {
         var t = document.createElement('table');

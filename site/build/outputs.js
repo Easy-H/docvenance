@@ -9,6 +9,7 @@ import { annotation } from '../shared/report.js';
 import { esc, normal, quote } from '../shared/text.js';
 import { MATH_CSS, MATH_JS, MERMAID_JS, tagUrls } from './libs.js';
 import { linksFrom, titleOf, write } from './pages.js';
+import { tr } from '../shared/i18n.js';
 
 const list = v => typeof v === 'string' ? [v] : v;
 
@@ -19,7 +20,7 @@ export function writeSiteFiles(job, docsRead, shell) {
   if (corrected.length && !isStable) {
     const page = corrections.PAGE, links = linksFrom(job, page), summaries = new Map(docsRead.map(d => [d.md, d.summary]));
     const groups = [...about].filter(([md]) => !site.hidden.has(md)).map(([md, list]) => ({ id: corrections.anchorOf(site.page(md)), title: site.md.has(md) ? links.link(md) : esc(md), list }));
-    write(path(out, page, 'index.html'), shell(page, '정정과 철회', corrections.pageBody(groups, links, md => summaries.get(md))));
+    write(path(out, page, 'index.html'), shell(page, tr('정정과 철회'), corrections.pageBody(groups, links, md => summaries.get(md))));
   }
   writeFileSync(path(out, 'assets/search.json'), JSON.stringify(docsRead.filter(d => !site.hidden.has(d.md)).map(d => d.search)));
   const shown = docsRead.filter(d => !site.hidden.has(d.md));
@@ -55,7 +56,7 @@ export function summarize(job, docsRead, shell) {
   const { cfg, site, siteName, rootUrl, warnings, corrected, cssFiles, read } = job;
   const { files } = site;
   return {
-    siteName, url: rootUrl, warnings, shell, libs: { math: tagUrls(MATH_CSS + MATH_JS), mermaid: tagUrls(MERMAID_JS) }, llms: cfg.llms, ownLlms: files.has('llms.txt'), corrected, pageOf: md => site.page(md), title: titleOf(job),
+    language: cfg.language, siteName, url: rootUrl, warnings, shell, libs: { math: tagUrls(MATH_CSS + MATH_JS), mermaid: tagUrls(MERMAID_JS) }, llms: cfg.llms, ownLlms: files.has('llms.txt'), corrected, pageOf: md => site.page(md), title: titleOf(job),
     // 그래프, 웹 페이지, CSS가 상대 주소로 읽는 파일. 자리를 옮기면 안 된다
     fixed: new Set([...docsRead.flatMap(d => [...d.extra]), ...cssFiles]),
     docs: docsRead.map(d => ({ md: d.md, page: d.page, title: d.title, summary: d.summary, hidden: site.hidden.has(d.md), body: d.body,

@@ -13,6 +13,7 @@ import { frontMatter } from './paper.js';
 import { compare, isObject, loose, normal, parseYaml, Problem, sha256 } from '../shared/text.js';
 import { git } from '../shared/gitlog.js';
 import { placeText, review, scanAll } from '../data/usage.js';
+import { setLanguage, tr } from '../shared/i18n.js';
 
 const LEGAL = /^(licen[cs]e|copying|citation\.cff)/i, MANIFEST = 'MANIFEST.json';
 
@@ -93,7 +94,9 @@ export function bundle({ docs, repo, version, out }, notice = s => console.log(`
     if (data.toString('latin1', 0, 23) === 'version https://git-lfs') throw new Problem(`Git LFS에 둔 파일은 묶을 수 없습니다. 저장소에 바로 올리거나 datapackage.json에서 빼세요: ${p}`);
   }
 
-  const cfg = configOf(tree), hidden = new Set([cfg.nav?.hide ?? []].flat().map(p => normal(String(p)))), titles = new Map();
+  const cfg = configOf(tree);
+  setLanguage(cfg.language);
+  const hidden = new Set([cfg.nav?.hide ?? []].flat().map(p => normal(String(p)))), titles = new Map();
   const mds = [...tree.names].filter(p => p.endsWith('.md') && !p.split('/').some(s => /^[._]/.test(s) || s === 'node_modules')), env = { bib: new Map() };
   for (const f of [cfg.bibliography ?? []].flat()) for (const [k, e] of bib.parse(loose(tree.read(normal(String(f))) ?? Buffer.alloc(0)))[0]) env.bib.set(k, e);
   for (const md of mds) titles.set(md, plainTitle(frontMatter(loose(tree.read(md)))[1].match(/^# (.*)$/m)?.[1].replace(/\[\^[^\]\s]+\]/g, '').trim() || basename(md, '.md')));
@@ -116,18 +119,18 @@ export function bundle({ docs, repo, version, out }, notice = s => console.log(`
 /** Release의 설명. 앞 버전(가까운 태그) 뒤로 바뀐 자료, 그 자료를 쓴 절, 새 정정과 철회를 적는다. */
 function notes({ docs, sha, tree, files, cfg, hidden, titles, pages, env, made, bytes }) {
   const out = [], code = p => `\`${p.replaceAll('`', '')}\``, md = s => s.replace(/[\\`*_[\]<>|]/g, '\\$&'), prev = git(docs, 'describe', '--tags', '--abbrev=0', '--exclude=edition/*', `${sha}^`)?.toString().trim();
-  if (made) out.push(`## 자료 묶음\n\n${code(basename(made))}에 자료와 열 설명, 이용 조건 등 ${files.length}개 파일(${size(bytes)})과 파일 목록 ${code(MANIFEST)}이 있습니다. 커밋 ${sha.slice(0, 10)}의 내용입니다.`);
+  if (made) out.push(`## ${tr('자료 묶음')}\n\n${tr('{zip}에 자료와 열 설명, 이용 조건 등 {count}개 파일({size})과 파일 목록 {manifest}이 있습니다. 커밋 {sha}의 내용입니다.', { zip: code(basename(made)), count: files.length, size: size(bytes), manifest: code(MANIFEST), sha: sha.slice(0, 10) })}`);
   const old = prev ? treeOf(docs, prev) : null, was = new Set(old ? packedFiles([...old.names], old.read).files : []);
   if (old) {
-    const rows = [...files.filter(p => !was.has(p)).map(p => `- 추가: ${code(p)}`), ...files.filter(p => was.has(p) && !old.read(p)?.equals(tree.read(p))).map(p => `- 수정: ${code(p)}`),
-      ...[...was].filter(p => !files.includes(p)).map(p => `- 뺌: ${code(p)}`)];
-    if (rows.length) out.push(`## ${prev} 뒤로 바뀐 자료\n\n${rows.join('\n')}`);
+    const rows = [...files.filter(p => !was.has(p)).map(p => `- ${tr('추가')}: ${code(p)}`), ...files.filter(p => was.has(p) && !old.read(p)?.equals(tree.read(p))).map(p => `- ${tr('수정')}: ${code(p)}`),
+      ...[...was].filter(p => !files.includes(p)).map(p => `- ${tr('뺌')}: ${code(p)}`)];
+    if (rows.length) out.push(`## ${tr('{version} 뒤로 바뀐 자료', { version: prev })}\n\n${rows.join('\n')}`);
     const places = [...new Set((review(docs, prev, pages, env, tree.read).rows ?? []).filter(r => !r.lost).map(r => md(placeText(r))))];
-    if (places.length) out.push(`바뀐 자료를 쓴 곳:\n\n${places.map(p => `- ${p}`).join('\n')}`);
+    if (places.length) out.push(`${tr('바뀐 자료를 쓴 곳:')}\n\n${places.map(p => `- ${p}`).join('\n')}`);
   }
   const listOf = (c, names) => corrections.read(c.corrections ?? [], names, () => {}), before = new Set(old ? listOf(configOf(old), new Set(old.names)).map(c => JSON.stringify(c)) : []);
   const news = listOf(cfg, tree.names).filter(c => !before.has(JSON.stringify(c)) && !hidden.has(c.doc));
-  if (news.length) out.push(`## 정정과 철회\n\n${news.map(c => `- ${c.type === 'retraction' ? '철회' : '정정'}(${c.date}): ${md(titles.get(c.doc) ?? c.doc)} — ${md(titles.get(c.notice) ?? c.notice)}`).join('\n')}`);
+  if (news.length) out.push(`## ${tr('정정과 철회')}\n\n${news.map(c => `- ${tr(c.type === 'retraction' ? '철회' : '정정')}(${c.date}): ${md(titles.get(c.doc) ?? c.doc)} — ${md(titles.get(c.notice) ?? c.notice)}`).join('\n')}`);
   return out.length ? out.join('\n\n') + '\n' : '';
 }
 

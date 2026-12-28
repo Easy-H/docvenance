@@ -1,4 +1,5 @@
 // 두 표의 차이를 구한다. 정식 판끼리의 비교(editions/compare.js)에 쓴다.
+import { tr } from '../shared/i18n.js';
 const SHOWN = 100;    // 한 번에 바뀐 값, 더한 행, 뺀 행을 저마다 이만큼 담는다
 
 /** 표기만 다른 수(1과 1.0)는 같은 값이다. */
@@ -59,10 +60,10 @@ export function compareTables(a, b, [oldKey, newKey] = [[], []]) {
   const common = a.names.filter(n => b.names.includes(n));
   const out = { key: [], columns: { added: b.names.filter(n => !common.includes(n)), removed: a.names.filter(n => !common.includes(n)), renamed: [] }, names: b.names, oldNames: a.names };
   const declared = newKey.length > 0 && newKey.every(n => common.includes(n)), notes = [];
-  if (oldKey.length && JSON.stringify(oldKey) !== JSON.stringify(newKey)) notes.push(`기본 키가 바뀜: ${oldKey.join(', ')} → ${newKey.join(', ') || '없음'}`);
-  if (newKey.length && !declared) notes.push(`기본 키로 적은 열이 두 판에 모두 있지 않음: ${newKey.filter(n => !common.includes(n)).join(', ')}`);
+  if (oldKey.length && JSON.stringify(oldKey) !== JSON.stringify(newKey)) notes.push(tr('기본 키가 바뀜: {before} → {after}', { before: oldKey.join(', '), after: newKey.join(', ') || tr('없음') }));
+  if (newKey.length && !declared) notes.push(tr('기본 키로 적은 열이 두 판에 모두 있지 않음: {columns}', { columns: newKey.filter(n => !common.includes(n)).join(', ') }));
   const found = declared ? matchKey(a, b, newKey) : common.length ? matchRows(a, b, common) : null;
-  if (found?.loose?.some(rows => rows.length)) notes.push('기본 키가 비었거나 겹치는 행은 더한 행과 뺀 행으로 보임');
+  if (found?.loose?.some(rows => rows.length)) notes.push(tr('기본 키가 비었거나 겹치는 행은 더한 행과 뺀 행으로 보임'));
   let changed = [], added, removed, rows = 0;
   if (found) {
     const matched = [...found.after].filter(([k]) => found.before.has(k)).map(([k, r]) => [found.before.get(k), r]);

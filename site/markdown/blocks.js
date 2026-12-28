@@ -3,6 +3,7 @@ import { esc, Problem, squeeze, W } from '../shared/text.js';
 import { checkGeojson } from './check.js';
 import { captionLabel, lineOf, MD, parse, warnOf } from './core.js';
 import { embedBox } from './embeds.js';
+import { tr } from '../shared/i18n.js';
 
 const plainFence = MD.renderer.rules.fence;
 export const renderFence = (tokens, idx, options, env, self) => {
@@ -29,7 +30,7 @@ export const renderFence = (tokens, idx, options, env, self) => {
 
 function equation(tex, name, label) {
   const math = `<div class="math block">\n${esc(tex)}</div>`;
-  return label ? `<div class="eq" id="${esc(name)}">${math}<span class="eq-n">${label.replace('식 ', '')}</span></div>\n` : math + '\n';
+  return label ? `<div class="eq" id="${esc(name)}">${math}<span class="eq-n">${label.replace(`${tr('식')} `, '')}</span></div>\n` : math + '\n';
 }
 
 export const renderMathLabel = (tokens, idx) => equation(tokens[idx].content, tokens[idx].info, tokens[idx].meta?.label);

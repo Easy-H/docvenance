@@ -3,6 +3,7 @@ import * as paper from '../output/paper.js';
 import { parse, plainInline } from '../markdown/index.js';
 import { esc, quote, sha256, squeeze } from '../shared/text.js';
 import { blobUrl } from './site.js';
+import { language, tr } from '../shared/i18n.js';
 
 // ---------------------------------------------------------------- 문서의 정보
 
@@ -26,7 +27,7 @@ export function description(source, env, limit = 150) {
 
 /** 메신저와 SNS에 주소를 붙였을 때 나오는 제목과 설명. */
 export function linkPreview(title, siteName, desc, url) {
-  const tags = [['property', 'og:type', 'article'], ['property', 'og:locale', 'ko_KR'], ['property', 'og:site_name', siteName],
+  const tags = [['property', 'og:type', 'article'], ['property', 'og:locale', language() === 'en' ? 'en_US' : 'ko_KR'], ['property', 'og:site_name', siteName],
     ['property', 'og:title', title], ['property', 'og:url', url], ['name', 'twitter:card', 'summary'],
     ...(desc ? [['name', 'description', desc], ['property', 'og:description', desc]] : [])];
   return tags.map(([kind, key, value]) => `<meta ${kind}="${key}" content="${esc(value)}">`).join('\n');
@@ -42,11 +43,11 @@ const readableUrl = url => url.replace(/[\0-\x7f]/g, c => quote(c, ':/?=-._~'));
 export function citation({ md, source, title, siteName, authors, url, repo, commit, doi, version, edition }) {
   version ||= commit ? `https://github.com/${repo}/blob/${commit.sha}/${source}` : '';
   const parts = {
-    head: [...(authors.length ? [authors.map(paper.bare).join(', ')] : []), `「${title}」`].join('. '),
-    rest: [...(siteName !== title ? [`『${siteName}』`] : []), ...(edition ? [`${edition}판`] : []), ...(commit ? [`${commit.date} 수정`] : []), ...(doi ? [`https://doi.org/${doi}`] : [])].join('. '),
+    head: [...(authors.length ? [authors.map(paper.bare).join(', ')] : []), tr('「{title}」', { title })].join('. '),
+    rest: [...(siteName !== title ? [tr('『{site}』', { site: siteName })] : []), ...(edition ? [tr('{version}판', { version: edition })] : []), ...(commit ? [tr('{date} 수정', { date: commit.date })] : []), ...(doi ? [`https://doi.org/${doi}`] : [])].join('. '),
     url: readableUrl(url), version: version && readableUrl(version),
   };
-  const text = [parts.head, parts.rest, parts.url].filter(Boolean).join('. ') + (version ? ` (인용한 판: ${parts.version})` : '');
+  const text = [parts.head, parts.rest, parts.url].filter(Boolean).join('. ') + (version ? ` ${tr('(인용한 판: {version})', { version: parts.version })}` : '');
 
   // LaTeX에서 한글 주소가 깨지지 않게 BibTeX에는 %로 바꾼 주소를 넣는다.
   const quoted = u => quote(u, ':/?=');
@@ -76,23 +77,23 @@ export function pageMeta({ md, source, repo, ref, commit, cite, info, seen, retr
   // 정식 판에서 이 문서가 있는 자리는 지금의 주소와 다를 수 있다.
   const released = stage?.stable?.get(md), under = released === '.' ? '' : released + '/';
   const items = [
-    ...(commit ? [`<span>최종 수정 <time datetime="${commit.date}">${commit.date}</time></span>`, link('commits', '변경 이력')] : []),
-    ...(published ? ['<a href="rs-top:versions/">판본</a>', ...(stage.kind === 'stable' ? ['<!--rs-compare-->'] : [])] : []),
-    link('blob', '원문 보기'), paper.items(info).join(''),
-    ...(cite ? ['<button type="button" aria-haspopup="dialog" data-cite>인용</button>'] : []),
-    ...(stage && stage.kind !== 'stable' ? [`<button type="button" data-beta-link="${esc(stage.betaUrl + quote(at, '/'))}">베타 링크 복사</button>`] : []),
-    ...(stage?.kind === 'beta' ? [stage.stable.has(md) ? `<a href="rs-top:${esc(quote(under, '/'))}">정식 판 보기</a>` : '<span>아직 발행한 판이 없는 문서</span>'] : []),
-    '<button type="button" data-print>인쇄·PDF</button>'];
+    ...(commit ? [`<span>${tr('최종 수정')} <time datetime="${commit.date}">${commit.date}</time></span>`, link('commits', tr('변경 이력'))] : []),
+    ...(published ? [`<a href="rs-top:versions/">${tr('판본')}</a>`, ...(stage.kind === 'stable' ? ['<!--rs-compare-->'] : [])] : []),
+    link('blob', tr('원문 보기')), paper.items(info).join(''),
+    ...(cite ? [`<button type="button" aria-haspopup="dialog" data-cite>${tr('인용')}</button>`] : []),
+    ...(stage && stage.kind !== 'stable' ? [`<button type="button" data-beta-link="${esc(stage.betaUrl + quote(at, '/'))}">${tr('베타 링크 복사')}</button>`] : []),
+    ...(stage?.kind === 'beta' ? [stage.stable.has(md) ? `<a href="rs-top:${esc(quote(under, '/'))}">${tr('정식 판 보기')}</a>` : `<span>${tr('아직 발행한 판이 없는 문서')}</span>`] : []),
+    `<button type="button" data-print>${tr('인쇄·PDF')}</button>`];
   const meta = `${paper.byline(info)}<div class="page-meta" data-version="${esc(seen.name)}" data-version-url="${esc(seen.url)}">${items.join('')}</div>\n`;
   if (!cite) return meta;
-  const copy = (extra = '') => `<button type="button" data-copy${extra}>복사</button>`;
-  const close = '<button class="icon-btn" type="button" aria-label="닫기" data-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>';
-  return `${meta}<dialog class="fb cite" id="cite" aria-labelledby="cite-title" data-parts="${esc(JSON.stringify(cite.parts))}"><div class="fb-head"><strong id="cite-title">이 문서 인용하기</strong>${close}</div>`
-    + `<div>${retracted ? RETRACTED : ''}<strong>인용문</strong>${copy(' autofocus')}<p>${esc(cite.text)}</p></div>`
+  const copy = (extra = '') => `<button type="button" data-copy${extra}>${tr('복사')}</button>`;
+  const close = `<button class="icon-btn" type="button" aria-label="${tr('닫기')}" data-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  return `${meta}<dialog class="fb cite" id="cite" aria-labelledby="cite-title" data-parts="${esc(JSON.stringify(cite.parts))}"><div class="fb-head"><strong id="cite-title">${tr('이 문서 인용하기')}</strong>${close}</div>`
+    + `<div>${retracted ? retractedNote() : ''}<strong>${tr('인용문')}</strong>${copy(' autofocus')}<p>${esc(cite.text)}</p></div>`
     + `<div><strong>BibTeX</strong>${copy()}<pre>${esc(cite.bibtex)}</pre></div></dialog>\n`;
 }
 
-export const RETRACTED = '<div class="retracted"><strong>철회된 문서입니다.</strong> 인용하기 전에 철회한 까닭을 확인하세요.</div>';
+export const retractedNote = () => `<div class="retracted"><strong>${tr('철회된 문서입니다.')}</strong> ${tr('인용하기 전에 철회한 까닭을 확인하세요.')}</div>`;
 
 export const BETA_NOTES = {
   unpublished: '베타 · 아직 정식 판본이 없습니다. 작성 중인 자료로, 내용과 데이터가 바뀔 수 있습니다.',

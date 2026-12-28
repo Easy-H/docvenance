@@ -7,6 +7,7 @@ import { htmlBlock, noticeOf, token } from './core.js';
 import { fileKind, linkTarget, urlsIn } from './files.js';
 import * as notebook from './notebook.js';
 import { ONLY_MARK } from './refs.js';
+import { tr } from '../shared/i18n.js';
 
 // 파일 펼치기: 문단에 저장소 안의 펼칠 수 있는 파일(PREVIEWS 가운데 EMBEDS에 있는 종류)을 가리키는 링크만 있으면
 // 그 자리에 표, 지도, 그래프, 악보, 3D 모델, 영상 등으로 보인다.
@@ -87,12 +88,12 @@ export function embedBox(env, { kind, line, href = null, text = '', size = 0, di
     name = unquote(href.split('#')[0]).split('/').at(-1);
     const how = kind === 'page' || kind === 'pdf' ? 'target="_blank" rel="noopener"' : 'download';
     const said = Object.entries(LINK_WORDS).find(([end]) => name.toLowerCase().endsWith(end))?.[1] ?? link;
-    tools = `<div class="file-tools"><a href="${esc(href)}" ${how}>${said}</a></div>`;
+    tools = `<div class="file-tools"><a href="${esc(href)}" ${how}>${tr(said)}</a></div>`;
   }
   if (kind === 'audio' || kind === 'video') {
     // 종이에는 재생기 대신 파일 이름을 찍는다.
     return `<div class="rs-media"><${kind} controls preload="metadata"${kind === 'video' ? ' playsinline' : ''} src="${esc(href)}"></${kind}>`
-      + `<p class="print-only">${what} 파일: ${esc(name)}</p>${tools}</div>\n`;
+      + `<p class="print-only">${tr('{what} 파일: {name}', { what: tr(what), name: esc(name) })}</p>${tools}</div>\n`;
   }
   let attrs = ` data-preview="${kind}"`, inner = '<div class="run-out"></div>';
   if (kind === 'model' && size > WAIT) attrs += ` data-wait="${Math.round(size / 1e6)}"`;

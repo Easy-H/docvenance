@@ -32,6 +32,7 @@ import { loadExtras, loadProject } from './project.js';
 import { fillSnaps } from './snaps.js';
 import { lastCommits } from './sources.js';
 import { HERE, loadTemplate, shellOf } from './template.js';
+import { language } from '../shared/i18n.js';
 
 const list = v => typeof v === 'string' ? [v] : v;
 const nfc = s => s.normalize('NFC');
@@ -64,6 +65,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync(path(HERE, 'assets'), path(out, 'assets'), { recursive: true });
+  if (language() === 'ko') rmSync(path(out, 'assets/en.js'));
   for (const f of other) cpSync(path(docs, f), path(out, f), { preserveTimestamps: true, dereference: true });
 
   const commits = lastCommits(docs);

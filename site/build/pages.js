@@ -16,6 +16,7 @@ import { BETA_NOTES, citation, description, linkPreview, pageMeta } from './meta
 import { tocHtml } from './site.js';
 import { addDataDates, linkedFiles } from './sources.js';
 import { BACKLINKS_MARK, commonValues, feedLink, fill } from './template.js';
+import { tr } from '../shared/i18n.js';
 
 const META_MARK = '<!--rs-meta-->';
 
@@ -101,7 +102,7 @@ export function finishPages(job, docsRead) {
     const said = isStable ? [] : about.get(md) ?? [];
     text = replaceOnce(text, META_MARK, (isStable ? '<!--rs-corrections-->' : corrections.banner(said, linksFrom(job, page)))
       + pageMeta({ md, source: site.source(md), repo, ref, commit, cite, info, seen, retracted: said.some(c => c.type === 'retraction'), stage, page }));
-    if (stage && !isStable) text = replaceOnce(text, '<article class="markdown">\n', `<article class="markdown">\n<p class="beta-note" role="note">${BETA_NOTES[stage.kind]}</p>\n`);
+    if (stage && !isStable) text = replaceOnce(text, '<article class="markdown">\n', `<article class="markdown">\n<p class="beta-note" role="note">${tr(BETA_NOTES[stage.kind])}</p>\n`);
     // 정식 판의 「바뀐 값」은 판끼리 견준 것이다. 견줄 것이 있는 파일은 editions/가 주소를 넣는다.
     text = addDataDates(text, page, site, docs, commitOf, isStable ? file => `rs-data:${sha256(file).slice(0, 12)}` : () => '');
     // 다른 문서가 바뀌었다고 이 문서의 비교가 달라지지 않게, 근거와 역링크는 본문 바깥에 넣는다.

@@ -1,6 +1,7 @@
 // [@이름]과 {#이름}의 표기를 읽고, 정해진 참조와 인용을 그린다. 번호는 numbering.js가 매긴다.
 import * as bib from '../data/bib.js';
 import { esc, W } from '../shared/text.js';
+import { tr } from '../shared/i18n.js';
 
 // 상호 참조: 이름을 붙인 그림, 표, 수식, 절에 문서 순서대로 번호를 매기고, 본문의 [@이름]을 「그림 1」 같은 링크로 바꾼다.
 //   ![설명](그림.png){#fig-map}      표 다음 문단의 ": 설명 {#tbl-a}"      $$ … $$ (eq-a)      ## 제목 {#sec-a}
@@ -29,7 +30,7 @@ export const renderXref = (tokens, idx, options, env) => {
   const { mode, src, items } = tokens[idx].meta;
   if (mode === 'ref') {
     const { text } = env.xref.get(items[0].key);
-    return `<a class="xref${text.startsWith('「') ? ' xref-title' : ''}" href="#${esc(items[0].key)}">${esc(text)}</a>`;
+    return `<a class="xref${text.startsWith(tr('「{title}」', { title: '' })[0]) ? ' xref-title' : ''}" href="#${esc(items[0].key)}">${esc(text)}</a>`;
   }
   if (mode === 'cite') {
     return `(${items.map(({ key, onlyYear, at }) => {

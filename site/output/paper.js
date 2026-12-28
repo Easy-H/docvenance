@@ -1,6 +1,7 @@
 // 논문 메타데이터: 저자(소속, ORCID), DOI, 라이선스. 문서 맨 위의 YAML 머리말, configure.yaml, CITATION.cff 순서로 우선한다.
 import { posix } from 'node:path';
 import { esc, isObject, parseYaml } from '../shared/text.js';
+import { tr } from '../shared/i18n.js';
 
 const CC = new Set(['BY', 'BY-SA', 'BY-NC', 'BY-ND', 'BY-NC-SA', 'BY-NC-ND']);
 const OTHER = {
@@ -101,7 +102,7 @@ export function fromCff(text, notice, name = 'CITATION.cff') {
     const person = eastern ? family + given : [given, family, a['name-suffix']].filter(Boolean).join(' ');
     return { name: a.name ? `{${a.name}}` : person || a.alias, orcid: a.orcid, affiliation: a.affiliation };
   });
-  const license = Array.isArray(cff.license) ? cff.license.join(' 또는 ') : cff.license;
+  const license = Array.isArray(cff.license) ? cff.license.join(tr(' 또는 ')) : cff.license;
   const ids = Array.isArray(cff.identifiers) ? cff.identifiers : [];
   const found = read({}, { authors: people, doi: cff.doi || ids.find(x => x?.type === 'doi')?.value, license: license || cff['license-url'] && { url: cff['license-url'] } }, name, notice);
   return {

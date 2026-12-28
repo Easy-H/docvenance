@@ -8,6 +8,7 @@ import * as corrections from '../editions/corrections.js';
 import { MD } from '../markdown/index.js';
 import { compare, esc, quote, replaceOnce, sha256 } from '../shared/text.js';
 import { configAt, feedbackOf, feedbackParts, themeStyle } from './config.js';
+import { language, tr, translateMarkup } from '../shared/i18n.js';
 
 /** 빌더의 site/ 폴더. template.html과 assets/가 여기에 있다. */
 export const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -28,7 +29,12 @@ export function loadTemplate({ docs, cfg, cssFiles, endpoint, feedback, warn }) 
   for (const f of filesIn(path(HERE, 'assets')).sort(compare)) digest.update(readFileSync(path(HERE, 'assets', f)));
   for (const f of cssFiles) digest.update(readFileSync(path(docs, f)));
   const ver = digest.digest('hex').slice(0, 10);
-  const pageTemplate = readFileSync(path(HERE, 'template.html'), 'utf8');
+  let pageTemplate = translateMarkup(readFileSync(path(HERE, 'template.html'), 'utf8'));
+  if (language() !== 'ko') {
+    // 화면 코드가 읽을 사전은 site.js보다 먼저 불러온다.
+    pageTemplate = replaceOnce(pageTemplate, '<html lang="ko"', `<html lang="${language()}"`);
+    pageTemplate = replaceOnce(pageTemplate, '<script src="${root}assets/site.js', `<script src="\${root}assets/${language()}.js?v=$ver"></script>\n<script src="\${root}assets/site.js`);
+  }
   // 접수처도 github-url도 없으면 제안하기 버튼과 모달을 넣지 않는다.
   const own = feedbackOf(cfg.feedback, endpoint, warn, configAt(docs)), asks = feedback ?? own;
   const template = feedbackParts(pageTemplate, asks.mode);
@@ -41,14 +47,14 @@ export function commonValues(job, root) {
   return {
     site_name: esc(siteName), root, ver, aliases: aliases.length ? sha256(aliasText).slice(0, 8) : '', repo: esc(repo), endpoint: esc(asks.endpoint), fb_via: asks.mode, csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
     theme_style: themeStyle(cfg.theme), default_theme: ['light', 'dark'].includes(cfg.theme.default) ? cfg.theme.default : '', html_class: cfg.theme.animation ? '' : ' no-motion',
-    footer: `<footer class="site-footer">${footer}${(isStable ? stage.notices : corrected.length) ? `<p class="feed-link"><a href="${root}${corrections.PAGE}/">정정과 철회</a></p>` : ''}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">Atom 피드</a></p>` : ''}${changes.length ? `<p class="feed-link"><a href="${root}data-feed.xml">데이터 피드</a></p>` : ''}</footer>`,
+    footer: `<footer class="site-footer">${footer}${(isStable ? stage.notices : corrected.length) ? `<p class="feed-link"><a href="${root}${corrections.PAGE}/">${tr('정정과 철회')}</a></p>` : ''}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">${tr('Atom 피드')}</a></p>` : ''}${changes.length ? `<p class="feed-link"><a href="${root}data-feed.xml">${tr('데이터 피드')}</a></p>` : ''}</footer>`,
     custom_css: css ? `<link rel="stylesheet" href="${root}${esc(quote(css))}?v=${ver}">` : '',
   };
 }
 
 export function feedLink({ hasFeed, changes, siteName }, root) {
   return (hasFeed ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(siteName)}" href="${root}feed.xml">` : '')
-    + (changes.length ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(siteName)}: 데이터 변경" href="${root}data-feed.xml">` : '');
+    + (changes.length ? `\n<link rel="alternate" type="application/atom+xml" title="${esc(tr('{name}: 데이터 변경', { name: siteName }))}" href="${root}data-feed.xml">` : '');
 }
 
 /** 문서가 아닌 페이지(정정 이력, 판본 목록, 비교)의 HTML을 만드는 함수. page는 페이지 폴더다. */

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer, listen } from './server.js';
 import { quote, sha256 } from '../shared/text.js';
+import { language } from '../shared/i18n.js';
 
 const MAC = process.platform === 'darwin';
 const TIMEOUT = 60;  // 한 페이지를 여는 데서 그림이 모두 나올 때까지(초)
@@ -160,7 +161,7 @@ async function session(out, todo, repo, origin, result, timeout) {
     const born = Date.now(), contexts = {};
     const issues = url => url.href.startsWith(`https://api.github.com/repos/${repo}/issues?labels=`);
     for (const theme of THEMES) {
-      const c = contexts[theme] = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: theme, locale: 'ko-KR' });
+      const c = contexts[theme] = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: theme, locale: language() === 'en' ? 'en-US' : 'ko-KR' });
       await c.addInitScript(t => { try { localStorage.setItem('rs-theme', t); } catch { /* 저장할 수 없는 페이지 */ } }, theme);
       // 제안 목록은 그림과 상관없다. 빌드가 GitHub API 횟수를 쓰지 않게 막는다.
       await c.route(issues, r => r.abort());

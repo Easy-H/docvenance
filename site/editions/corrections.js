@@ -1,6 +1,7 @@
 // 정정과 철회: configure.yaml의 corrections에 적은 것을 그 문서의 맨 위와, 날짜순으로 모은 페이지(_corrections/)에 보인다.
 // 사유는 일반 Markdown 문서에 쓴다. 발행한 판의 원문은 고치지 않고, 안내만 배포할 때마다 덧붙인다.
 import { esc, isObject, normal } from '../shared/text.js';
+import { tr } from '../shared/i18n.js';
 
 /** 모은 페이지의 폴더. _로 시작하는 것은 사이트에 넣지 않으므로 문서 저장소의 파일과 겹치지 않는다. */
 export const PAGE = '_corrections';
@@ -47,22 +48,22 @@ export function read(given, docs, warn, at = () => 'configure.yaml: ') {
 
 const time = date => `<time datetime="${date}">${date}</time>`;
 /** link(문서)는 그 문서로 가는 링크, version(문서, 커밋)은 그 판의 주소다. edition(문서, 판 번호)은 그 판의 주소이고, 모르면 비운다. */
-const details = (c, { link, version, edition = () => '' }) => [`사유: ${link(c.notice)}`,
-  ...(c.versions.length ? [`영향받은 판: ${c.versions.map(v => `<a href="${esc(version(c.doc, v))}">${esc(v.slice(0, 7))}</a>`).join(', ')}`] : []),
-  ...(c.editions.length ? [`영향받은 판본: ${c.editions.map(v => edition(c.doc, v) ? `<a href="${esc(edition(c.doc, v))}">${esc(v)}</a>` : esc(v)).join(', ')}`] : []),
-  ...(c.replacement ? [`대신 볼 문서: ${link(c.replacement)}`] : [])].join(' · ');
+const details = (c, { link, version, edition = () => '' }) => [`${tr('사유:')} ${link(c.notice)}`,
+  ...(c.versions.length ? [`${tr('영향받은 판:')} ${c.versions.map(v => `<a href="${esc(version(c.doc, v))}">${esc(v.slice(0, 7))}</a>`).join(', ')}`] : []),
+  ...(c.editions.length ? [`${tr('영향받은 판본:')} ${c.editions.map(v => edition(c.doc, v) ? `<a href="${esc(edition(c.doc, v))}">${esc(v)}</a>` : esc(v)).join(', ')}`] : []),
+  ...(c.replacement ? [`${tr('대신 볼 문서:')} ${link(c.replacement)}`] : [])].join(' · ');
 
 /** 문서 맨 위의 안내. 철회를 먼저 적는다. 보관한 판의 안내와 같은 모양(old-version)이라 타임머신으로 옛 판을 볼 때도 남는다(site.js). */
 export function banner(list, links) {
   if (!list.length) return '';
   const rows = [...list].sort((a, b) => (b.type === 'retraction') - (a.type === 'retraction')).map(c =>
-    `<p><strong>${c.type === 'retraction' ? '철회된 문서입니다' : '정정한 문서입니다'}</strong> (${time(c.date)}) ${details(c, links)}</p>`);
+    `<p><strong>${tr(c.type === 'retraction' ? '철회된 문서입니다' : '정정한 문서입니다')}</strong> (${time(c.date)}) ${details(c, links)}</p>`);
   return `<div class="old-version correction${list.some(c => c.type === 'retraction') ? ' retracted' : ''}" role="note">${rows.join('')}</div>\n`;
 }
 
 /** 모은 페이지의 본문. groups는 [{id, title: 제목의 HTML, list}], reason(문서)은 그 문서의 앞부분 글이다. */
 export function pageBody(groups, links, reason) {
   const rows = groups.map(({ id, title, list }) => `<h2 id="${esc(id)}">${title}</h2>\n<ul>\n${list.map(c =>
-    `<li><strong>${TYPES[c.type]}</strong> ${time(c.date)} · ${details(c, links)}${reason(c.notice) ? `<br>${esc(reason(c.notice))}` : ''}</li>\n`).join('')}</ul>\n`).join('');
-  return `<h1 id="정정-이력">정정과 철회</h1>\n${rows || '<p>알린 정정이나 철회가 없습니다.</p>\n'}`;
+    `<li><strong>${tr(TYPES[c.type])}</strong> ${time(c.date)} · ${details(c, links)}${reason(c.notice) ? `<br>${esc(reason(c.notice))}` : ''}</li>\n`).join('')}</ul>\n`).join('');
+  return `<h1 id="정정-이력">${tr('정정과 철회')}</h1>\n${rows || `<p>${tr('알린 정정이나 철회가 없습니다.')}</p>\n`}`;
 }

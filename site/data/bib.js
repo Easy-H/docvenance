@@ -1,5 +1,6 @@
 // BibTeX 파일을 읽고, 본문 인용(홍길동, 2024)과 참고문헌 목록의 글을 만든다. 외부 패키지를 쓰지 않는다.
 import { compareAll, esc, Problem, squeeze, W, words } from '../shared/text.js';
+import { tr } from '../shared/i18n.js';
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').map((m, i) => [m, String(i + 1)]);
 const ACCENTS = { '"': '\u0308', "'": '\u0301', '`': '\u0300', '^': '\u0302', '~': '\u0303', '=': '\u0304', '.': '\u0307',
@@ -139,7 +140,7 @@ function names(raw) {
 
 export function year(e) {
   const raw = e.year || e.date || '';
-  return raw.match(/\d{4}/)?.[0] ?? (raw || '연도 미상');
+  return raw.match(/\d{4}/)?.[0] ?? (raw || tr('연도 미상'));
 }
 
 const people = e => names(e.author || e.editor || '');
@@ -148,7 +149,7 @@ const people = e => names(e.author || e.editor || '');
 export function short(e) {
   const who = people(e);
   if (!who.length) {
-    const title = [...(e.title ?? '제목 없음')];
+    const title = [...(e.title ?? tr('제목 없음'))];
     return title.length > 21 ? `「${title.slice(0, 20).join('')}…」` : `「${title.join('')}」`;
   }
   const lasts = who.map(n => n[0]), korean = CJK.test(lasts[0]);
@@ -184,7 +185,7 @@ export function full(e, suffix = '') {
   const more = who.at(-1)?.[0] === 'others';
   if (more) who = who.slice(0, -1);
   const korean = CJK.test(who.length ? who[0][0] : e.title ?? '');
-  const y = year(e) + suffix, title = e.title ?? '제목 없음';
+  const y = year(e) + suffix, title = e.title ?? tr('제목 없음');
   const where = e.journal || e.journaltitle || e.booktitle || '';
   const volume = e.volume ?? '', issue = e.number || e.issue || '', pages = (e.pages ?? '').replace(/(?<=\d)-(?=\d)/g, '–');
   const vol = volume && issue ? `${volume}(${issue})` : volume || issue;

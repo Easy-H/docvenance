@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import { lineIn } from '../shared/report.js';
 import { compare, compareAll, esc, isOutside, join, normal, parent, quote, relative, unesc, unquote } from '../shared/text.js';
 import { siteUrl } from './config.js';
+import { tr } from '../shared/i18n.js';
 
 const FOLDER_NAMES = {
   cases: '사례', sources: '자료', primary: '1차 사료', literature: '연구 문헌', data: '데이터', analysis: '분석', fetch: '수집',
@@ -93,7 +94,7 @@ export class Site {
 
   /** [{title, md 또는 null, children}] */
   tree() {
-    const folders = { ...FOLDER_NAMES, ...this.cfg.nav.folders }, order = this.cfg.nav.order.map(String);
+    const folders = { ...Object.fromEntries(Object.entries(FOLDER_NAMES).map(([k, v]) => [k, tr(v)])), ...this.cfg.nav.folders }, order = this.cfg.nav.order.map(String);
     const shown = [...this.md].filter(p => !this.hidden.has(p));
     const item = (md, title = this.titles.get(md)) => ({ title, md, children: [] });
     const walk = (dir, top) => {
@@ -103,7 +104,7 @@ export class Site {
       const linked = this.linkRank(dir, [...docs, ...names.map(name => join(dir, name))]);
       // 링크하지 않은 문서는 확장자를 뺀 이름으로 정렬해 본문(x.md)이 보조 문서(x-연구-자료.md)보다 앞에 온다.
       const items = docs.sort((a, b) => linked(a) - linked(b) || compare(a.slice(0, -3), b.slice(0, -3))).map(p => item(p));
-      if (top && shown.includes('README.md') && this.home !== 'README.md') items.unshift(item('README.md', '소개'));
+      if (top && shown.includes('README.md') && this.home !== 'README.md') items.unshift(item('README.md', tr('소개')));
       if (top && this.home && shown.includes(this.home)) items.unshift(item(this.home));
       const sections = [];
       for (const name of names) {
@@ -132,5 +133,5 @@ export class Site {
 
 export function tocHtml(toc) {
   if (!toc.length) return '';
-  return `<p class="toc-title">이 문서의 목차</p><ul>${toc.map(({ level, slug, text }) => `<li class="l${level}"><a href="#${esc(slug)}">${esc(text)}</a></li>`).join('')}</ul>`;
+  return `<p class="toc-title">${tr('이 문서의 목차')}</p><ul>${toc.map(({ level, slug, text }) => `<li class="l${level}"><a href="#${esc(slug)}">${esc(text)}</a></li>`).join('')}</ul>`;
 }

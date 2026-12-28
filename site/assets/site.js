@@ -1,3 +1,9 @@
+// 화면의 글. 영어 사이트는 en.js의 사전을 먼저 불러온다. 없으면 적은 그대로다. {이름} 자리에는 values의 값을 넣는다.
+window.rsT = function (text, values) {
+  var found = window.rsEn && window.rsEn[text] || text;
+  return values ? found.replace(/\{(\w+)\}/g, function (whole, key) { return key in values ? values[key] : whole; }) : found;
+};
+
 // 수식: 빌더가 span/div.math에 담아 둔 TeX를 KaTeX로 그린다. KaTeX는 수식이 있는 페이지에서만 불러온다.
 window.rsRenderMath = function () {
   if (!window.katex) return;
@@ -75,7 +81,7 @@ window.rsRenderEmbeds = (function () {
       var s = document.createElement('script');
       s.src = new URL('map.js' + new URL(here).search, here).href;
       s.onload = done;
-      s.onerror = function () { s.remove(); mapCode = null; fail(new Error('지도 코드를 불러오지 못했습니다')); };
+      s.onerror = function () { s.remove(); mapCode = null; fail(new Error(rsT('지도 코드를 불러오지 못했습니다'))); };
       document.head.appendChild(s);
     });
     return mapCode;
@@ -169,7 +175,7 @@ window.rsRenderEmbeds = (function () {
   }
   function modules(names, what) {
     return Promise.all(names.map(function (n) { return moduleUrl(n).then(function (u) { return import(u); }); }))
-      .catch(function (e) { console.error(e); throw new Error(what + ' 라이브러리를 불러오지 못했습니다'); });
+      .catch(function (e) { console.error(e); throw new Error(rsT('{name} 라이브러리를 불러오지 못했습니다', { name: what })); });
   }
   function library(files, name) {
     files.ready = files.ready || Promise.all(files.map(function (f) {
@@ -178,7 +184,7 @@ window.rsRenderEmbeds = (function () {
         s.async = false;
         s.src = 'https://cdn.jsdelivr.net/npm/' + f[0]; s.integrity = f[1]; s.crossOrigin = 'anonymous';
         s.onload = done;
-        s.onerror = function () { s.remove(); files.ready = null; fail(new Error(name + ' 라이브러리를 불러오지 못했습니다')); };
+        s.onerror = function () { s.remove(); files.ready = null; fail(new Error(rsT('{name} 라이브러리를 불러오지 못했습니다', { name: name }))); };
         document.head.appendChild(s);
       });
     }));
@@ -186,7 +192,7 @@ window.rsRenderEmbeds = (function () {
   }
   function fetched(url) {
     return fetch(url).then(function (r) {
-      if (!r.ok) throw new Error('파일을 읽지 못했습니다(' + r.status + ')');
+      if (!r.ok) throw new Error(rsT('파일을 읽지 못했습니다({status})', { status: r.status }));
       return r;
     });
   }
@@ -201,7 +207,7 @@ window.rsRenderEmbeds = (function () {
   window.rsScore = function (url, out) {
     var div = drawing(out), type = new URL(url).pathname.toLowerCase().split('.').pop();
     if (type === 'abc') {
-      return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(ABC, '악보')]).then(function (got) {
+      return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(ABC, rsT('악보'))]).then(function (got) {
         var text = got[0].replace(/^\uFEFF/, ''), room = div.clientWidth || 740, boxes = [];
         for (var i = 0; i < window.ABCJS.numberOfTunes(text); i++) boxes.push(div.appendChild(document.createElement('div')));
         // 좁은 화면에서는 줄을 다시 나누어 음표가 겹치지 않게 한다.
@@ -216,7 +222,7 @@ window.rsRenderEmbeds = (function () {
         if (wrong.length) out.dataset.warn = wrong[0].replace(/<[^>]*>/g, ''); // 빌드(jssnap.js)가 알린다
       });
     }
-    return Promise.all([fetched(url).then(function (r) { return type === 'mxl' ? r.blob() : r.text(); }), library(OSMD, '악보')]).then(function (got) {
+    return Promise.all([fetched(url).then(function (r) { return type === 'mxl' ? r.blob() : r.text(); }), library(OSMD, rsT('악보'))]).then(function (got) {
       var osmd = new window.opensheetmusicdisplay.OpenSheetMusicDisplay(div, { backend: 'svg', autoResize: false, drawingParameters: 'compact', drawTitle: true });
       osmd.EngravingRules.PageTopMargin = osmd.EngravingRules.PageBottomMargin = 1;
       return osmd.load(got[0]).then(function () {
@@ -236,7 +242,7 @@ window.rsRenderEmbeds = (function () {
   window.rsGeo = function (url) {
     var type = new URL(url).pathname.toLowerCase().split('.').pop();
     if (type === 'topojson') {
-      return Promise.all([window.rsJson(url), library(TOPO, '지도')]).then(function (got) {
+      return Promise.all([window.rsJson(url), library(TOPO, rsT('지도'))]).then(function (got) {
         var all = [];
         Object.keys(got[0].objects).forEach(function (name) {
           var one = window.topojson.feature(got[0], got[0].objects[name]);
@@ -246,7 +252,7 @@ window.rsRenderEmbeds = (function () {
       });
     }
     if (type !== 'kml' && type !== 'gpx') return window.rsJson(url);
-    return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(KML, '지도')]).then(function (got) {
+    return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(KML, rsT('지도'))]).then(function (got) {
       var data = window.toGeoJSON[type](new DOMParser().parseFromString(got[0].replace(/^\uFEFF/, ''), 'text/xml'));
       data.features.forEach(function (f) {
         var from = f && f.properties || {}, to = {};
@@ -274,7 +280,7 @@ window.rsRenderEmbeds = (function () {
         // 한글의 폭을 어림한다는 알림은 고칠 것이 없으므로 뺀다.
         var errors = done.errors.filter(function (e) { return !/non-ASCII character/.test(e.message); });
         var wrong = errors.filter(function (e) { return e.level === 'error'; })[0] || errors[0];
-        if (done.status !== 'success') throw new Error(wrong ? wrong.message : 'Graphviz가 그리지 못했습니다');
+        if (done.status !== 'success') throw new Error(wrong ? wrong.message : rsT('Graphviz가 그리지 못했습니다'));
         if (wrong) out.dataset.warn = wrong.message;
         var svg = document.importNode(new DOMParser().parseFromString(done.output, 'image/svg+xml').documentElement, true);
         div.appendChild(svg);
@@ -315,7 +321,7 @@ window.rsRenderEmbeds = (function () {
           var view = page.getViewport({ scale: (div.clientWidth || 680) / size.width * Math.min(devicePixelRatio || 1, 2) });
           canvas.width = Math.round(view.width); canvas.height = Math.round(view.height);
           canvas.setAttribute('role', 'img');
-          canvas.setAttribute('aria-label', title + ' ' + n + '쪽');
+          canvas.setAttribute('aria-label', rsT('{title} {n}쪽', { title: title, n: n }));
           return page.render({ canvas: canvas, viewport: view }).promise.then(function () {
             if (mine !== turn || stopped) return;
             div.replaceChildren(canvas);
@@ -326,13 +332,13 @@ window.rsRenderEmbeds = (function () {
       }
       function show() {
         if (!nav.firstChild) {
-          [['이전', -1], ['', 0], ['다음', 1]].forEach(function (b) {
+          [[rsT('이전'), -1, rsT('이전 쪽')], ['', 0], [rsT('다음'), 1, rsT('다음 쪽')]].forEach(function (b) {
             var el = nav.appendChild(document.createElement(b[1] ? 'button' : 'span'));
             if (!b[1]) { el.setAttribute('aria-live', 'polite'); return; }
-            el.type = 'button'; el.textContent = b[0]; el.setAttribute('aria-label', b[0] + ' 쪽');
+            el.type = 'button'; el.textContent = b[0]; el.setAttribute('aria-label', b[2]);
             el.addEventListener('click', function () {
               var to = now + b[1];
-              if (to >= 1 && to <= pdf.numPages) draw(to).catch(function (e) { nav.children[1].textContent = ' ' + to + '쪽을 그리지 못했습니다 '; console.error(e); });
+              if (to >= 1 && to <= pdf.numPages) draw(to).catch(function (e) { nav.children[1].textContent = ' ' + rsT('{n}쪽을 그리지 못했습니다', { n: to }) + ' '; console.error(e); });
             });
           });
           pages.prepend(nav);
@@ -346,7 +352,7 @@ window.rsRenderEmbeds = (function () {
       return function () { stopped = true; nav.remove(); task.destroy(); };
     }, function (e) {
       if (task) task.destroy();
-      throw e && e.name === 'PasswordException' ? new Error('비밀번호가 걸린 PDF입니다') : e;
+      throw e && e.name === 'PasswordException' ? new Error(rsT('비밀번호가 걸린 PDF입니다')) : e;
     });
   };
 
@@ -358,8 +364,8 @@ window.rsRenderEmbeds = (function () {
     div.style.height = height + 'px';
     div.tabIndex = 0;
     div.setAttribute('role', 'application');
-    div.setAttribute('aria-label', '3D 모델: ' + title);
-    div.setAttribute('aria-description', '화살표로 돌리고 +와 -로 키우거나 줄입니다');
+    div.setAttribute('aria-label', rsT('3D 모델: {title}', { title: title }));
+    div.setAttribute('aria-description', rsT('화살표로 돌리고 +와 -로 키우거나 줄입니다'));
     out.appendChild(div);
     var wheel = false;
     div.addEventListener('wheel', function (e) { if (!wheel) e.stopPropagation(); }, true);
@@ -381,7 +387,7 @@ window.rsRenderEmbeds = (function () {
     function molecule() {
       return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(PDB, '3D')]).then(function (got) {
         var viewer = window.$3Dmol.createViewer(div, { backgroundAlpha: 0, antialias: true });
-        if (!viewer) throw new Error('이 브라우저는 3D(WebGL)를 지원하지 않습니다');
+        if (!viewer) throw new Error(rsT('이 브라우저는 3D(WebGL)를 지원하지 않습니다'));
         var model = viewer.addModel(got[0], 'pdb');
         // 단백질과 핵산은 띠로, 나머지(약, 이온)는 막대로 보인다. 물은 뺀다.
         var chain = model.selectedAtoms({ atom: ['CA', 'P'], hetflag: false }).length > 3;
@@ -419,7 +425,7 @@ window.rsRenderEmbeds = (function () {
       }).then(function (got) {
         var T = got[0], renderer;
         try { renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); }
-        catch (e) { throw new Error('이 브라우저는 3D(WebGL)를 지원하지 않습니다'); }
+        catch (e) { throw new Error(rsT('이 브라우저는 3D(WebGL)를 지원하지 않습니다')); }
         renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
         div.appendChild(renderer.domElement);
         var scene = new T.Scene(), room = new T.PMREMGenerator(renderer), pivot = new T.Group();
@@ -429,7 +435,7 @@ window.rsRenderEmbeds = (function () {
         pivot.add(got[2]);
         scene.add(pivot);
         var ball = new T.Box3().setFromObject(pivot).getBoundingSphere(new T.Sphere()), r = ball.radius;
-        if (!(r > 0) || !isFinite(r)) { renderer.dispose(); renderer.forceContextLoss(); throw new Error('3D 파일에 보일 모양이 없습니다'); }
+        if (!(r > 0) || !isFinite(r)) { renderer.dispose(); renderer.forceContextLoss(); throw new Error(rsT('3D 파일에 보일 모양이 없습니다')); }
         got[2].position.sub(ball.center);
         var camera = new T.PerspectiveCamera(35, 1, r / 100, r * 100), far = 0;
         var lamp = new T.DirectionalLight('#ffffff', 1.6);
@@ -468,7 +474,7 @@ window.rsRenderEmbeds = (function () {
   window.rsMol = function (url, out) {
     var div = drawing(out);
     div.classList.add('rs-mol');
-    return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(SMILES, '구조식')]).then(function (got) {
+    return Promise.all([fetched(url).then(function (r) { return r.text(); }), library(SMILES, rsT('구조식'))]).then(function (got) {
       var t = currentTheme(), p = t.palette;
       var colors = { C: t.fg, H: t.fg, FOREGROUND: t.fg, BACKGROUND: 'transparent', O: p[7], N: p[0], S: p[3], P: p[1], F: p[5], CL: p[5], BR: p[1], I: p[6], B: p[2], SI: p[3] };
       // 라이브러리가 그림 안의 이름을 무작위로 지으므로 파일 주소와 순서로 바꾼다. 같은 파일이면 결과도 같아야 새 판이 생기지 않는다.
@@ -503,7 +509,7 @@ window.rsRenderEmbeds = (function () {
     var div = document.createElement('div');
     div.className = 'rs-graph';
     out.appendChild(div);
-    return Promise.all([window.rsJson(url), library(VEGA, '그래프')]).then(function (got) {
+    return Promise.all([window.rsJson(url), library(VEGA, rsT('그래프'))]).then(function (got) {
       var spec = got[0], t = currentTheme(), failed = null, low = /\.vg\.json$/i.test(new URL(url).pathname);
       // 폭을 적지 않은 그래프는 본문 폭에 맞춘다. 여러 그래프를 나란히 놓은 것은 Vega-Lite가 이것을 지원하지 않는다.
       if (!low && spec.width === undefined && (spec.mark || spec.layer) && !((spec.encoding || {}).row || (spec.encoding || {}).column || (spec.encoding || {}).facet)) spec.width = 'container';
@@ -520,7 +526,7 @@ window.rsRenderEmbeds = (function () {
           range: { category: t.palette },
         },
       }).then(function (r) {
-        if (failed) { r.finalize(); throw new Error('그래프의 데이터를 읽지 못했습니다: ' + failed); }
+        if (failed) { r.finalize(); throw new Error(rsT('그래프의 데이터를 읽지 못했습니다: {what}', { what: failed })); }
         return function () { r.finalize(); };
       });
     });
@@ -577,7 +583,7 @@ window.rsRenderEmbeds = (function () {
 
   window.rsJson = function (url) {
     return fetch(url).then(function (r) {
-      if (!r.ok) throw new Error('파일을 읽지 못했습니다(' + r.status + ')');
+      if (!r.ok) throw new Error(rsT('파일을 읽지 못했습니다({status})', { status: r.status }));
       return r.json();
     });
   };
@@ -617,7 +623,7 @@ window.rsRenderEmbeds = (function () {
         if (tools.querySelector('button')) return;
         var open = document.createElement('button');
         open.type = 'button';
-        open.textContent = '3D로 돌려 보기 (' + box.dataset.wait + 'MB)';
+        open.textContent = rsT('3D로 돌려 보기 ({size}MB)', { size: box.dataset.wait });
         open.addEventListener('click', function () { delete box.dataset.wait; open.remove(); window.rsRenderEmbeds(); });
         tools.prepend(open);
         return;
@@ -641,13 +647,13 @@ window.rsRenderEmbeds = (function () {
             out.replaceChildren();
             var note = document.createElement('p');
             note.className = 'run-note';
-            note.textContent = '그림을 불러오지 못해 정적 그림을 보여 줍니다. 오류: ' + (e && e.message ? e.message : e);
+            note.textContent = rsT('그림을 불러오지 못해 정적 그림을 보여 줍니다. 오류: {error}', { error: e && e.message ? e.message : e });
             fallback.after(note);
             return;
           }
           var pre = document.createElement('pre');
           pre.className = 'run-error';
-          pre.textContent = '오류: ' + (e && e.message ? e.message : e);
+          pre.textContent = rsT('오류: {error}', { error: e && e.message ? e.message : e });
           out.appendChild(pre);
         });
     });
@@ -758,7 +764,7 @@ window.rsRenderEmbeds = (function () {
     var rows = Array.prototype.slice.call(table.tBodies[0].rows);
     var texts = rows.map(function (r) { return Array.prototype.map.call(r.cells, function (c) { return c.textContent; }).join('\n').toLowerCase(); });
     var input = document.createElement('input');
-    input.type = 'search'; input.placeholder = '표에서 찾기'; input.setAttribute('aria-label', '표에서 찾기');
+    input.type = 'search'; input.placeholder = rsT('표에서 찾기'); input.setAttribute('aria-label', input.placeholder);
     var count = document.createElement('span');
     count.setAttribute('role', 'status');
     var apply = function () {
@@ -767,8 +773,8 @@ window.rsRenderEmbeds = (function () {
         r.hidden = !words.every(function (w) { return texts[i].indexOf(w) >= 0; });
         if (!r.hidden) n++;
       });
-      count.textContent = (words.length ? n.toLocaleString() + ' / ' : '') + rows.length.toLocaleString() + '행'
-        + (cut && words.length ? ' (처음 ' + rows.length.toLocaleString() + '행에서만 찾음)' : '');
+      count.textContent = (words.length ? n.toLocaleString() + ' / ' : '') + rsT('{n}행', { n: rows.length.toLocaleString() })
+        + (cut && words.length ? ' ' + rsT('(처음 {n}행에서만 찾음)', { n: rows.length.toLocaleString() }) : '');
     };
     input.addEventListener('input', apply);
     tools.prepend(input, count);
@@ -795,8 +801,8 @@ window.rsRenderEmbeds = (function () {
   function newMenu(caption) {
     var root = document.createElement('span'), more = document.createElement('button'), list = document.createElement('span'), number = $('.cap-n', caption);
     root.className = 'fig-menu'; more.className = 'fig-more'; list.className = 'fig-list'; list.hidden = true;
-    more.type = 'button'; more.textContent = '⋯'; more.title = '더 보기';
-    more.setAttribute('aria-label', (number ? number.textContent.replace(/:$/, '') : caption.textContent.trim()) + ' 더 보기');
+    more.type = 'button'; more.textContent = '⋯'; more.title = rsT('더 보기');
+    more.setAttribute('aria-label', rsT('{name} 더 보기', { name: number ? number.textContent.replace(/:$/, '') : caption.textContent.trim() }));
     more.setAttribute('aria-expanded', 'false');
     var menu = { root: root, more: more, list: list };
     more.addEventListener('click', function () {
@@ -941,7 +947,7 @@ window.rsRenderEmbeds = (function () {
         draw(div).then(function (clear) {
           if (typeof clear !== 'function') return;
           if (div.isConnected) cleanup = clear; else clear();
-        }).catch(function (e) { div.replaceChildren(note('보이지 못했습니다: ' + e.message)); }).then(function () { if (div.isConnected) place(); });
+        }).catch(function (e) { div.replaceChildren(note(rsT('보이지 못했습니다: {error}', { error: e.message }))); }).then(function () { if (div.isConnected) place(); });
         place();
       });
       return [div];
@@ -969,14 +975,14 @@ window.rsRenderEmbeds = (function () {
             });
           });
           var more = rows.length - 1 > SHOWN;
-          return more ? [t, note((file.cut ? '' : '전체 ' + (rows.length - 1).toLocaleString() + '행 중 ') + '처음 ' + SHOWN + '행')] : [t];
+          return more ? [t, note(file.cut ? rsT('처음 {n}행', { n: SHOWN }) : rsT('전체 {total}행 중 처음 {shown}행', { total: (rows.length - 1).toLocaleString(), shown: SHOWN }))] : [t];
         });
       },
       text: function (url) {
         return head(url).then(function (file) {
           var lines = file.text.replace(/\s+$/, '').split(/\r?\n/), pre = document.createElement('pre'), SHOWN = 15;
           pre.textContent = lines.slice(0, SHOWN).map(function (l) { return l.length > 300 ? l.slice(0, 300) + '…' : l; }).join('\n');
-          return lines.length > SHOWN || file.cut ? [pre, note('처음 ' + Math.min(SHOWN, lines.length) + '줄')] : [pre];
+          return lines.length > SHOWN || file.cut ? [pre, note(rsT('처음 {n}줄', { n: Math.min(SHOWN, lines.length) }))] : [pre];
         });
       },
       map: function (url) {
@@ -990,13 +996,13 @@ window.rsRenderEmbeds = (function () {
       model: function (url) {
         return fetch(url, { method: 'HEAD' }).then(function (r) {
           var size = Number(r.headers.get('content-length'));
-          if (size > 5e6) return [note(Math.round(size / 1e6) + 'MB 파일이라 미리 보이지 않습니다.')]; // markdown.js의 WAIT와 같은 값
-          return drawn(function (div) { return window.rsModel(url, div, '미리보기', 240); });
+          if (size > 5e6) return [note(rsT('{size}MB 파일이라 미리 보이지 않습니다.', { size: Math.round(size / 1e6) }))]; // markdown.js의 WAIT와 같은 값
+          return drawn(function (div) { return window.rsModel(url, div, rsT('미리보기'), 240); });
         });
       },
       audio: function (url) { return player('audio', url); },
       video: function (url) { return player('video', url); },
-      page: function (url) { return Promise.resolve(drawn(function (div) { return window.rsPage(url, div, '미리보기', 300); })); },
+      page: function (url) { return Promise.resolve(drawn(function (div) { return window.rsPage(url, div, rsT('미리보기'), 300); })); },
       image: function (url) {
         return new Promise(function (done, fail) {
           var img = new Image();
@@ -1071,13 +1077,13 @@ window.rsRenderEmbeds = (function () {
       pop.append.apply(pop, parts);
       if (touch) {
         var go = document.createElement('a');
-        go.className = 'preview-go'; go.href = fileKind(link) ? link.href : link.hash; go.textContent = fileKind(link) ? '파일 열기' : '본문에서 보기';
+        go.className = 'preview-go'; go.href = fileKind(link) ? link.href : link.hash; go.textContent = rsT(fileKind(link) ? '파일 열기' : '본문에서 보기');
         go.addEventListener('click', function () { setTimeout(hide); });
         pop.appendChild(go);
       }
       owner = link;
       link.setAttribute('aria-describedby', 'preview');
-      if (doc) pop.querySelectorAll('pre.mermaid').forEach(function (el) { el.replaceWith(note('다이어그램은 그 문서에서 볼 수 있습니다.')); });
+      if (doc) pop.querySelectorAll('pre.mermaid').forEach(function (el) { el.replaceWith(note(rsT('다이어그램은 그 문서에서 볼 수 있습니다.'))); });
       body.appendChild(pop);
       if (doc) renderMath(doc);
       place();
@@ -1155,12 +1161,12 @@ window.rsRenderEmbeds = (function () {
       var source = button.nextElementSibling;
       var done = function (label) {
         button.textContent = label;
-        setTimeout(function () { button.textContent = '복사'; }, 1500);
+        setTimeout(function () { button.textContent = rsT('복사'); }, 1500);
       };
       // 클립보드를 쓸 수 없으면 직접 복사할 수 있게 글을 선택해 준다.
-      var select = function () { getSelection().selectAllChildren(source); done('선택됨'); };
+      var select = function () { getSelection().selectAllChildren(source); done(rsT('선택됨')); };
       if (!navigator.clipboard) return select();
-      navigator.clipboard.writeText(source.textContent).then(function () { done('복사됨'); }, select);
+      navigator.clipboard.writeText(source.textContent).then(function () { done(rsT('복사됨')); }, select);
     });
   }); }
   setupCopy(document);
@@ -1176,12 +1182,12 @@ window.rsRenderEmbeds = (function () {
       $('#cite-title', dialog).id = 'cite-figure-title';
       var copy = $('[data-copy]', dialog).cloneNode(true), hint = document.createElement('p');
       copy.removeAttribute('autofocus');
-      name.textContent = '주소';
+      name.textContent = rsT('주소');
       var note = document.createElement('p');
       note.className = 'note';
       at.append(name, copy, url, note);
       dialog.children[1].after(at);
-      $('pre', dialog).parentNode.firstChild.textContent = 'BibTeX (문서)';
+      $('pre', dialog).parentNode.firstChild.textContent = rsT('BibTeX (문서)');
       $('pre', dialog).after(hint);
       $('#cite').after(dialog);
       setupCopy(dialog);
@@ -1190,24 +1196,24 @@ window.rsRenderEmbeds = (function () {
     document.querySelectorAll('.markdown figure[id] > figcaption').forEach(function (caption) {
       var number = $('.cap-n', caption), label = number ? number.textContent.replace(/:$/, '') : '';
       var name = plain(caption).trim().slice(number ? number.textContent.length : 0).trim();
-      var button = document.createElement('button'), called = label || '「' + name + '」';
-      button.type = 'button'; button.className = 'cite-figure'; button.textContent = '인용';
-      button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-label', called + ' 인용');
+      var button = document.createElement('button'), called = label || rsT('「{title}」', { title: name });
+      button.type = 'button'; button.className = 'cite-figure'; button.textContent = rsT('인용');
+      button.setAttribute('aria-haspopup', 'dialog'); button.setAttribute('aria-label', rsT('{name} 인용', { name: called }));
       // row를 적으면 그 행을 인용한다: {hash, name}
       var cite = function (row) {
         box = box || build();
-        var hash = row ? row.hash : '#' + caption.parentNode.id, said = row ? ', 행 「' + row.name + '」' : '';
+        var hash = row ? row.hash : '#' + caption.parentNode.id, said = row ? ', ' + rsT('행 「{row}」', { row: row.name }) : '';
         // GitHub의 원문에는 그림의 자리가 없으므로 파일의 주소만 적는다.
         var lost = row && !parts.rows; // 인용한 판에서는 행을 찾을 수 없다
         var version = parts.version && parts.version + (/^https:\/\/github\.com\//.test(parts.version) || lost ? '' : hash);
-        box.title.textContent = called + (row ? '의 행 「' + row.name + '」' : '') + ' 인용하기';
-        box.name.textContent = lost ? '최신 행 링크' : '주소';
+        box.title.textContent = rsT('{name} 인용하기', { name: row ? rsT('{name}의 행 「{row}」', { name: called, row: row.name }) : called });
+        box.name.textContent = rsT(lost ? '최신 행 링크' : '주소');
         box.note.hidden = !lost;
-        box.note.textContent = '인용한 판에서는 행을 바로 열 수 없어, 최신 문서의 행을 가리킵니다. 나중에 값이 바뀔 수 있습니다.';
-        box.text.textContent = [parts.head + ', ' + (label ? label + ' ' : '') + '「' + name + '」' + said, parts.rest, parts.url + hash].filter(Boolean).join('. ') + (version ? ' (인용한 판: ' + version + ')' : '');
+        box.note.textContent = rsT('인용한 판에서는 행을 바로 열 수 없어, 최신 문서의 행을 가리킵니다. 나중에 값이 바뀔 수 있습니다.');
+        box.text.textContent = [parts.head + ', ' + (label ? label + ' ' : '') + rsT('「{title}」', { title: name }) + said, parts.rest, parts.url + hash].filter(Boolean).join('. ') + (version ? ' ' + rsT('(인용한 판: {version})', { version: version }) : '');
         box.url.textContent = version && version.slice(-hash.length) === hash ? version : parts.url + hash;
         box.hint.hidden = !label;
-        box.hint.textContent = '본문에는 \\cite[' + label + ']{' + parts.key + '}처럼 적습니다.';
+        box.hint.textContent = rsT('본문에는 {command}처럼 적습니다.', { command: '\\cite[' + label + ']{' + parts.key + '}' });
         box.modal.open();
       };
       button.addEventListener('click', function () { cite(); });
@@ -1234,7 +1240,7 @@ window.rsRenderEmbeds = (function () {
     Array.prototype.forEach.call(table.tBodies[0].rows, function (row, i) {
       var button = document.createElement('button'), values = rowValues(table, row), name = values.join(', ');
       button.type = 'button'; button.className = 'row-cite'; button.tabIndex = i ? -1 : 0;
-      button.title = '이 행 인용'; button.setAttribute('aria-label', called + '의 행 「' + name + '」 인용'); button.setAttribute('aria-haspopup', 'dialog');
+      button.title = rsT('이 행 인용'); button.setAttribute('aria-label', rsT('{name}의 행 「{row}」 인용', { name: called, row: name })); button.setAttribute('aria-haspopup', 'dialog');
       button.addEventListener('click', function () { cite({ hash: rowHash(figure.id, values), name: name }); });
       row.cells[0].prepend(button);
     });
@@ -1266,7 +1272,7 @@ window.rsRenderEmbeds = (function () {
     }
     var p = document.createElement('p');
     p.className = 'row-missing'; p.setAttribute('role', 'alert');
-    p.textContent = '주소가 가리키는 행 「' + values.join(', ') + '」을(를) 찾지 못했습니다. ' + (!figure ? '이 문서에 그 표가 없습니다.'
+    p.textContent = rsT('주소가 가리키는 행 「{row}」을(를) 찾지 못했습니다.', { row: values.join(', ') }) + ' ' + rsT(!figure ? '이 문서에 그 표가 없습니다.'
       : !table ? '이 표에는 행을 가려내는 기본 키가 없습니다.' : $('.csv-more', figure) ? '지웠거나, 행이 많아 이 표에 보이지 않는 행입니다. 전체 파일을 내려받아 확인하세요.' : '이 판에 없는 행입니다.');
     if (figure) figure.before(p); else { var meta = $('.page-meta'); if (!meta) return; meta.after(p); }
     p.style.scrollMarginTop = (top || 0) + 'px';
@@ -1282,7 +1288,7 @@ window.rsRenderEmbeds = (function () {
     var view = null;
     var make = function (tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
     function build() {
-      var dialog = make('dialog', 'fb changes'), head = make('div', 'fb-head'), title = make('strong', '', '데이터에서 바뀐 값'), close = $('#cite [data-close]').cloneNode(true), list = make('div');
+      var dialog = make('dialog', 'fb changes'), head = make('div', 'fb-head'), title = make('strong', '', rsT('데이터에서 바뀐 값')), close = $('#cite [data-close]').cloneNode(true), list = make('div');
       dialog.id = 'changes'; title.id = 'changes-title';
       dialog.setAttribute('aria-labelledby', title.id);
       head.append(title, close);
@@ -1303,28 +1309,28 @@ window.rsRenderEmbeds = (function () {
       var box = make('section'), h = make('h3'), link = make('a', '', v.date.slice(0, 10)), c = v.counts, col = v.columns, said = [];
       link.href = 'https://github.com/' + REPO + '/commit/' + v.sha; link.target = '_blank'; link.rel = 'noopener';
       h.append(link, ' ' + v.title);
-      if (c.changed) said.push('값 ' + count(c.changed) + '개 바뀜(' + count(c.rows) + '행)');
-      if (c.added) said.push(count(c.added) + '행 더함');
-      if (c.removed) said.push(count(c.removed) + '행 뺌');
-      if (col.added.length) said.push('열 더함: ' + col.added.join(', '));
-      if (col.removed.length) said.push('열 뺌: ' + col.removed.join(', '));
-      col.renamed.forEach(function (r) { said.push('열 이름 바꿈: ' + r[0] + ' → ' + r[1]); });
-      box.append(h, make('p', '', said.join(' · ') || '값은 그대로입니다(순서나 표기만 바뀜).'));
+      if (c.changed) said.push(rsT('값 {cells}개 바뀜({rows}행)', { cells: count(c.changed), rows: count(c.rows) }));
+      if (c.added) said.push(rsT('{n}행 더함', { n: count(c.added) }));
+      if (c.removed) said.push(rsT('{n}행 뺌', { n: count(c.removed) }));
+      if (col.added.length) said.push(rsT('열 더함: {columns}', { columns: col.added.join(', ') }));
+      if (col.removed.length) said.push(rsT('열 뺌: {columns}', { columns: col.removed.join(', ') }));
+      col.renamed.forEach(function (r) { said.push(rsT('열 이름 바꿈: {before} → {after}', { before: r[0], after: r[1] })); });
+      box.append(h, make('p', '', said.join(' · ') || rsT('값은 그대로입니다(순서나 표기만 바뀜).')));
       var how = [];
-      if (v.key.length) how.push(v.key.join(', ') + ' 기준으로 비교' + (v.declared ? '' : '(자동으로 고른 열)'));
+      if (v.key.length) how.push(rsT('{columns} 기준으로 비교', { columns: v.key.join(', ') }) + (v.declared ? '' : rsT('(자동으로 고른 열)')));
       if (v.note) how.push(v.note);
       if (how.length) box.append(make('p', 'changes-note', how.join(' · ')));
       var part = function (total, shown, name, table) {
         if (!total) return;
         if (name) box.append(make('h4', '', name));
         box.append(table);
-        if (total > shown) box.append(make('p', 'changes-note', '전체 ' + count(total) + '개 중 처음 ' + count(shown) + '개'));
+        if (total > shown) box.append(make('p', 'changes-note', rsT('전체 {total}개 중 처음 {shown}개', { total: count(total), shown: count(shown) })));
       };
-      part(c.changed, v.changed.length, '', grid(v.key.concat('열', '전', '후'), v.changed.map(function (x) {
-        return x[0].concat(x[1], make('del', '', x[2] || '(빈 칸)'), make('ins', '', x[3] || '(빈 칸)'));
+      part(c.changed, v.changed.length, '', grid(v.key.concat(rsT('열'), rsT('전'), rsT('후')), v.changed.map(function (x) {
+        return x[0].concat(x[1], make('del', '', x[2] || rsT('(빈 칸)')), make('ins', '', x[3] || rsT('(빈 칸)')));
       })));
-      part(c.added, v.added.length, '더한 행', grid(v.names, v.added, 'added'));
-      part(c.removed, v.removed.length, '뺀 행', grid(v.oldNames, v.removed, 'removed'));
+      part(c.added, v.added.length, rsT('더한 행'), grid(v.names, v.added, 'added'));
+      part(c.removed, v.removed.length, rsT('뺀 행'), grid(v.oldNames, v.removed, 'removed'));
       return box;
     }
     document.querySelectorAll('.data-date a[data-changes]').forEach(function (link) {
@@ -1338,9 +1344,9 @@ window.rsRenderEmbeds = (function () {
           files.forEach(function (f) {
             view.list.append(make('h2', '', f.file));
             f.versions.forEach(function (v) { view.list.append(section(v)); });
-            if (f.more) view.list.append(make('p', 'changes-note', '그 앞의 기록은 GitHub 변경 이력에 있습니다.'));
+            if (f.more) view.list.append(make('p', 'changes-note', rsT('그 앞의 기록은 GitHub 변경 이력에 있습니다.')));
           });
-          var more = make('a', '', 'GitHub 변경 이력');
+          var more = make('a', '', rsT('GitHub 변경 이력'));
           more.href = link.href; more.target = '_blank'; more.rel = 'noopener';
           view.list.append(more);
           view.modal.open();
@@ -1395,7 +1401,7 @@ window.rsRenderEmbeds = (function () {
             var x = text(a), y = text(b);
             // 빈 칸은 방향과 관계없이 맨 뒤에 둔다.
             if (x === '' || y === '') return (x === '') - (y === '');
-            var d = numeric ? cellNumber(x) - cellNumber(y) : x.localeCompare(y, 'ko', { numeric: true });
+            var d = numeric ? cellNumber(x) - cellNumber(y) : x.localeCompare(y, document.documentElement.lang, { numeric: true });
             return d * sign || original.indexOf(a) - original.indexOf(b);
           });
         }
@@ -1462,12 +1468,12 @@ window.rsRenderEmbeds = (function () {
     if (total > shown.length) {
       var more = document.createElement('span');
       more.className = 'csv-more';
-      more.textContent = '전체 ' + total.toLocaleString() + '행 중 처음 ' + shown.length.toLocaleString() + '행';
+      more.textContent = rsT('전체 {total}행 중 처음 {shown}행', { total: total.toLocaleString(), shown: shown.length.toLocaleString() });
       tools.append(more);
     }
     if (source.url) {
       var link = document.createElement('a');
-      link.href = source.url; link.download = source.name; link.textContent = source.name + ' 내려받기';
+      link.href = source.url; link.download = source.name; link.textContent = rsT('{name} 내려받기', { name: source.name });
       tools.append(link);
     }
     var number = /^[+\-−]?(\d[\d,]*)?\.?\d+(e[+-]?\d+)?%?$/i;
@@ -1497,10 +1503,10 @@ window.rsRenderEmbeds = (function () {
       var found = graphSources(spec, url);
       if (!found.list.length) return;
       var button = document.createElement('button'), panel = null;
-      button.type = 'button'; button.className = 'graph-data-button'; button.textContent = '데이터 보기'; button.setAttribute('aria-expanded', 'false');
+      button.type = 'button'; button.className = 'graph-data-button'; button.textContent = rsT('데이터 보기'); button.setAttribute('aria-expanded', 'false');
       var say = function (open) {
         button.setAttribute('aria-expanded', String(open));
-        button.textContent = open ? '데이터 닫기' : '데이터 보기';
+        button.textContent = rsT(open ? '데이터 닫기' : '데이터 보기');
       };
       button.addEventListener('click', function () {
         if (panel) {
@@ -1517,16 +1523,16 @@ window.rsRenderEmbeds = (function () {
           p.className = 'graph-data-note'; p.setAttribute('role', 'status'); p.textContent = text;
           return p;
         };
-        panel.append(note('데이터를 불러오는 중'));
+        panel.append(note(rsT('데이터를 불러오는 중')));
         Promise.all(found.list.map(function (s) { return graphRows(s).then(function (rows) { return rows.length ? graphTable(s, rows) : ''; }); })).then(function (tables) {
           tables = tables.filter(Boolean);
-          mine.replaceChildren.apply(mine, tables.length ? tables : [note('보일 데이터가 없습니다')]);
-          if (tables.length && found.computed) mine.prepend(note('그래프는 이 데이터를 거르거나 계산한 값으로 그립니다.'));
+          mine.replaceChildren.apply(mine, tables.length ? tables : [note(rsT('보일 데이터가 없습니다'))]);
+          if (tables.length && found.computed) mine.prepend(note(rsT('그래프는 이 데이터를 거르거나 계산한 값으로 그립니다.')));
           setupFilters();
           setupSort();
         }).catch(function (e) {
           console.error(e);
-          mine.replaceChildren(note('데이터를 읽지 못했습니다. 「데이터 보기」를 다시 누르면 다시 불러옵니다.'));
+          mine.replaceChildren(note(rsT('데이터를 읽지 못했습니다. 「데이터 보기」를 다시 누르면 다시 불러옵니다.')));
           panel = null;
           say(false);
           button.addEventListener('click', function () { mine.remove(); }, { once: true });
@@ -1630,7 +1636,7 @@ window.rsRenderEmbeds = (function () {
       var names = found.length ? (meant[t] || found[0]) : [], next = [];
       sets.forEach(function (s) {
         next.push({ terms: s.terms.concat(t), notes: s.notes });
-        names.forEach(function (n) { if (fold(n) !== t) next.push({ terms: s.terms.concat(fold(n)), notes: s.notes.concat('「' + t + '」의 다른 표기 「' + n + '」') }); });
+        names.forEach(function (n) { if (fold(n) !== t) next.push({ terms: s.terms.concat(fold(n)), notes: s.notes.concat(rsT('「{word}」의 다른 표기 「{name}」', { word: t, name: n })) }); });
       });
       sets = next.slice(0, 60);
     });
@@ -1690,7 +1696,7 @@ window.rsRenderEmbeds = (function () {
     if (!terms.length) { toggle(false); return; }
     if (!hits.length && !more.hits.length && !more.ask.length) {
       var li = document.createElement('li');
-      li.className = 'empty'; li.textContent = '찾은 문서가 없습니다.';
+      li.className = 'empty'; li.textContent = rsT('찾은 문서가 없습니다.');
       results.append(li);
     }
     var add = function (h) {
@@ -1717,8 +1723,8 @@ window.rsRenderEmbeds = (function () {
         li.id = 'search-' + n++; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
         a.tabIndex = -1; a.href = '#'; a.className = 'pick-name';
         a.pickName = function () { meant[x.word] = names; };
-        strong.textContent = names[0] + '(으)로 찾기';
-        rest.textContent = '「' + x.word + '」이(가) 가리키는 대상: ' + names.join(', ');
+        strong.textContent = rsT('{name}(으)로 찾기', { name: names[0] });
+        rest.textContent = rsT('「{word}」이(가) 가리키는 대상: {names}', { word: x.word, names: names.join(', ') });
         a.append(strong, rest); li.append(a); results.append(li);
       });
     });
@@ -1904,8 +1910,8 @@ window.rsRenderEmbeds = (function () {
     // 타임머신의 주소(?v=커밋)로 들어오면, 지금 보이는 것이 그 판이 아니라는 것을 알린다.
     var wanted = new URLSearchParams(location.search).get('v');
     if (wanted && /^[0-9a-f]{7,40}$/i.test(wanted) && $('.page-meta', article)) {
-      var gone = make('p', 'tm-bar', '주소에 적힌 판(' + wanted.slice(0, 10) + ')은 사이트에서 더 이상 제공하지 않아 지금 문서를 보입니다. 인용한 때와 내용이 다를 수 있습니다. ');
-      var at = make('a', '', 'GitHub에서 그 판 보기');
+      var gone = make('p', 'tm-bar', rsT('주소에 적힌 판({version})은 사이트에서 더 이상 제공하지 않아 지금 문서를 보입니다. 인용한 때와 내용이 다를 수 있습니다.', { version: wanted.slice(0, 10) }) + ' ');
+      var at = make('a', '', rsT('GitHub에서 그 판 보기'));
       at.href = 'https://github.com/' + REPO + '/blob/' + wanted + '/' + DOC.split('/').map(encodeURIComponent).join('/');
       gone.setAttribute('role', 'alert'); gone.append(at); $('.page-meta', article).after(gone);
     }
@@ -1965,7 +1971,7 @@ window.rsRenderEmbeds = (function () {
       article.querySelectorAll('.tm-now').forEach(function (el) { el.classList.remove('tm-now'); });
       at = (i + changes.length) % changes.length;
       changes[at].forEach(function (el) { el.classList.add('tm-now'); });
-      nav.firstChild.textContent = '변경 ' + changes.length + '곳 중 ' + (at + 1) + '번째';
+      nav.firstChild.textContent = rsT('변경 {total}곳 중 {at}번째', { total: changes.length, at: at + 1 });
       var target = changes[at][0];
       var show = function () {
         target.style.scrollMarginTop = bar.offsetHeight + 'px'; // 위에 붙는 막대에 가리지 않게
@@ -1987,9 +1993,9 @@ window.rsRenderEmbeds = (function () {
       var box = make('div', 'tm-nav'), text = make('span');
       text.setAttribute('role', 'status');
       box.append(text);
-      [['이전', '↑', -1], ['다음', '↓', 1]].forEach(function (d) {
+      [[rsT('이전 변경'), '↑', -1], [rsT('다음 변경'), '↓', 1]].forEach(function (d) {
         var b = make('button', '', d[1] + ' ' + d[0]);
-        b.type = 'button'; b.setAttribute('aria-label', d[0] + ' 변경');
+        b.type = 'button'; b.setAttribute('aria-label', d[0]);
         b.addEventListener('click', function () { go(at + d[2]); });
         box.append(b);
       });
@@ -2012,7 +2018,7 @@ window.rsRenderEmbeds = (function () {
         var li = make('li', 'l' + h.tagName[1]), a = make('a', '', copy.textContent.trim());
         a.href = '#' + h.id; li.append(a); ul.append(li);
       });
-      return ul.children.length ? '<p class="toc-title">이 문서의 목차</p>' + ul.outerHTML : '';
+      return ul.children.length ? '<p class="toc-title">' + rsT('이 문서의 목차') + '</p>' + ul.outerHTML : '';
     }
     function setToc(html) { [$('.toc'), $('[data-fab-toc]')].forEach(function (el) { if (el) el.innerHTML = html; }); }
     function restore() {
@@ -2037,9 +2043,9 @@ window.rsRenderEmbeds = (function () {
       var titles = document.createDocumentFragment();
       for (var h1 = t.content.firstElementChild; h1 && h1.tagName === 'H1' && (!titles.children.length || h1.querySelector(':scope > del:only-child')); h1 = t.content.firstElementChild) titles.append(h1);
       bar = make('div', 'tm-bar');
-      var text = make('span', '', data.from + ' → ' + data.to + (data.major ? ' · 크게 재구성되어 두 원문을 나란히 열어 보세요' : ''));
+      var text = make('span', '', data.from + ' → ' + data.to + (data.major ? ' · ' + rsT('크게 재구성되어 두 원문을 나란히 열어 보세요') : ''));
       text.setAttribute('role', 'status');
-      var before = make('a', '', data.from + ' 원문'), back = make('button', '', '원문으로');
+      var before = make('a', '', rsT('{version} 원문', { version: data.from })), back = make('button', '', rsT('원문으로'));
       before.href = opener.dataset.from; back.type = 'button';
       back.addEventListener('click', function () { restore(); opener.focus({ preventScroll: true }); });
       nav = navBox();
@@ -2067,7 +2073,7 @@ window.rsRenderEmbeds = (function () {
       (data ? Promise.resolve(data) : fetch(new URL('_diff.json', location.href)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }))
         .then(function (d) { data = d; if (!live) show(); })
         .catch(function () {
-          var p = make('p', 'tm-bar', '비교를 불러오지 못했습니다.');
+          var p = make('p', 'tm-bar', rsT('비교를 불러오지 못했습니다.'));
           p.setAttribute('role', 'alert'); $('.page-meta', article).after(p);
           setTimeout(function () { p.remove(); }, 6000);
         });
@@ -2078,11 +2084,11 @@ window.rsRenderEmbeds = (function () {
   if ($('[data-beta-link]')) $('[data-beta-link]').addEventListener('click', function () {
     var button = this, url = button.dataset.betaLink, done = function (label) {
       button.textContent = label;
-      setTimeout(function () { button.textContent = '베타 링크 복사'; }, 1500);
+      setTimeout(function () { button.textContent = rsT('베타 링크 복사'); }, 1500);
     };
-    var show = function () { window.prompt('베타 링크', url); };
+    var show = function () { window.prompt(rsT('베타 링크'), url); };
     if (!navigator.clipboard) return show();
-    navigator.clipboard.writeText(url).then(function () { done('복사됨'); }, show);
+    navigator.clipboard.writeText(url).then(function () { done(rsT('복사됨')); }, show);
   });
 
   // ------------------------------------------------------------ 제안하기
@@ -2110,7 +2116,7 @@ window.rsRenderEmbeds = (function () {
   var QUOTE_MAX = 1000;
   var quote = null, picked = null;
   var picker = document.createElement('button');
-  picker.type = 'button'; picker.className = 'pick'; picker.hidden = true; picker.textContent = '이 문장에 제안하기';
+  picker.type = 'button'; picker.className = 'pick'; picker.hidden = true; picker.textContent = rsT('이 문장에 제안하기');
   body.append(picker);
 
   // 고른 글. 각주 번호, 제목의 # 링크, 그림, 비교 화면에서 뺀 글은 넣지 않고 수식은 TeX로 적는다.
@@ -2203,8 +2209,8 @@ window.rsRenderEmbeds = (function () {
   function quoted() {
     if (!quote) return '';
     return escapeMd(quote.text).split('\n').map(function (l) { return '> ' + l; }).join('\n>\n')
-      + '\n\n위치: ' + mdLink(quote.heading, quote.page + quote.hash)
-      + (quote.version ? ' · 판 ' + mdLink(quote.version, quote.versionUrl + (/^https:\/\/github\.com\//.test(quote.versionUrl) ? '' : quote.hash)) : '') + '\n\n';
+      + '\n\n' + rsT('위치:') + ' ' + mdLink(quote.heading, quote.page + quote.hash)
+      + (quote.version ? ' · ' + rsT('판') + ' ' + mdLink(quote.version, quote.versionUrl + (/^https:\/\/github\.com\//.test(quote.versionUrl) ? '' : quote.hash)) : '') + '\n\n';
   }
   function setQuote(q) {
     quote = q;
@@ -2212,7 +2218,7 @@ window.rsRenderEmbeds = (function () {
     form.elements.body.maxLength = BODY_MAX - quoted().length;
     if (!q) return;
     $('blockquote', quoteBox).textContent = q.text;
-    $('.note', quoteBox).textContent = '「' + q.heading + '」' + (q.version ? ' · 판 ' + q.version : '');
+    $('.note', quoteBox).textContent = rsT('「{title}」', { title: q.heading }) + (q.version ? ' · ' + rsT('판') + ' ' + q.version : '');
   }
   $('[data-fb-unquote]').addEventListener('click', function () { setQuote(null); form.elements.body.focus(); });
   picker.addEventListener('click', function () {
@@ -2271,7 +2277,7 @@ window.rsRenderEmbeds = (function () {
         var li = document.createElement('li');
         var a = document.createElement('a');
         a.href = i.u; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = i.t.replace(/^\[(?:제안|지적)\]\s*/, '') + ' #' + i.n;
+        a.textContent = i.t.replace(/^\[(?:제안|지적|Suggestion)\]\s*/, '') + ' #' + i.n;
         var date = document.createElement('time');
         date.textContent = i.d.slice(0, 10);
         li.append(a, date);
@@ -2298,39 +2304,39 @@ window.rsRenderEmbeds = (function () {
   function openIssue() {
     var title = document.title.split(' · ')[0];
     var evidence = form.elements.evidence.value.trim();
-    var head = '**대상 문서**: [' + title.replace(/[\[\]]/g, '') + '](' + location.origin + location.pathname + ')\n\n';
-    var content = '### 제안 내용\n\n' + quoted() + form.elements.body.value.trim() + (evidence ? '\n\n### 근거 자료\n\n' + evidence : '');
+    var head = '**' + rsT('대상 문서') + '**: [' + title.replace(/[\[\]]/g, '') + '](' + location.origin + location.pathname + ')\n\n';
+    var content = '### ' + rsT('제안 내용') + '\n\n' + quoted() + form.elements.body.value.trim() + (evidence ? '\n\n### ' + rsT('근거 자료') + '\n\n' + evidence : '');
     var mark = DOC ? '\n\n<!-- doc: ' + DOC + ' -->' : '';
     function address(text) {
-      return 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent(('[제안] ' + title).slice(0, 200).toWellFormed())
+      return 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent(('[' + rsT('제안') + '] ' + title).slice(0, 200).toWellFormed())
         + '&body=' + encodeURIComponent((head + text + mark).toWellFormed());
     }
     function show(url, message) {
       status.textContent = message + ' ';
       var a = document.createElement('a');
-      a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '새 이슈 화면 열기';
+      a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = rsT('새 이슈 화면 열기');
       status.append(a);
       sessionStorage.removeItem(CACHE_KEY);
     }
     var url = address(content);
     if (url.length <= URL_MAX) {
       window.open(url, '_blank', 'noopener');
-      show(url, '열린 화면에서 등록해 주세요. 열리지 않으면 누르세요.');
+      show(url, rsT('열린 화면에서 등록해 주세요. 열리지 않으면 누르세요.'));
       return;
     }
     // 긴 글은 주소에 담지 못하므로 복사해 두고 붙여 넣게 한다. 복사가 끝난 뒤에 창을 열면 팝업 차단에 걸리므로 링크로 보인다.
-    var short = address('(여기에 복사한 내용을 붙여 넣어 주세요)');
+    var short = address(rsT('(여기에 복사한 내용을 붙여 넣어 주세요)'));
     Promise.resolve().then(function () { return navigator.clipboard.writeText(content); }).then(function () {
-      show(short, '내용이 길어 복사해 두었습니다. 새 화면의 본문에 붙여 넣어 주세요.');
+      show(short, rsT('내용이 길어 복사해 두었습니다. 새 화면의 본문에 붙여 넣어 주세요.'));
     }, function () {
-      show(short, '내용이 길어 주소에 담지 못합니다. 위에 적은 글을 직접 복사해 붙여 넣어 주세요.');
+      show(short, rsT('내용이 길어 주소에 담지 못합니다. 위에 적은 글을 직접 복사해 붙여 넣어 주세요.'));
     });
   }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     // 인용문만 있는 제안이 되지 않게 한다.
-    if (!form.elements.body.value.trim()) { status.textContent = '제안 내용을 적어 주세요.'; form.elements.body.focus(); return; }
+    if (!form.elements.body.value.trim()) { status.textContent = rsT('제안 내용을 적어 주세요.'); form.elements.body.focus(); return; }
     if (VIA_GITHUB) { openIssue(); return; } // 등록했는지 알 수 없으므로 적은 글은 남겨 둔다
     var payload = {
       repo: REPO,
@@ -2344,7 +2350,7 @@ window.rsRenderEmbeds = (function () {
       website: form.elements.website.value
     };
     submit.disabled = true;
-    status.textContent = '보내는 중…';
+    status.textContent = rsT('보내는 중…');
     fetch(ENDPOINT + '/submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2353,22 +2359,22 @@ window.rsRenderEmbeds = (function () {
       return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; });
     }).then(function (r) {
       if (!r.ok) {
-        status.textContent = r.data.error || '접수하지 못했습니다. 잠시 뒤에 다시 보내 주세요.';
+        status.textContent = rsT(r.data.error || '접수하지 못했습니다. 잠시 뒤에 다시 보내 주세요.');
         return;
       }
       form.reset();
       setQuote(null);
       contactBox.hidden = true; noContact.hidden = false;
-      status.textContent = '접수되었습니다. 고맙습니다. ';
+      status.textContent = rsT('접수되었습니다. 고맙습니다.') + ' ';
       if (r.data.url) {
         var a = document.createElement('a');
-        a.href = r.data.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '등록된 이슈 보기';
+        a.href = r.data.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = rsT('등록된 이슈 보기');
         status.append(a);
       }
       sessionStorage.removeItem(CACHE_KEY);
       setTimeout(renderIssues, 1500);
     }).catch(function () {
-      status.textContent = '접수처에 연결하지 못했습니다. 잠시 뒤에 다시 보내 주세요.';
+      status.textContent = rsT('접수처에 연결하지 못했습니다. 잠시 뒤에 다시 보내 주세요.');
     }).finally(function () {
       submit.disabled = false;
     });
