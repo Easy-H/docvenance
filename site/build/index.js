@@ -21,6 +21,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFil
 import { join as path, resolve, sep } from 'node:path';
 import * as datadict from '../data/datadict.js';
 import { report, review } from '../data/usage.js';
+import { shareTranslations } from '../output/share.js';
 import * as size from '../output/size.js';
 import { withFix } from '../shared/report.js';
 import { Problem } from '../shared/text.js';
@@ -114,12 +115,16 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
     notices.push(...made.notices.filter(w => !notices.includes(w)));
   }
   setLanguage(cfg.language);  // 부른 쪽(editions/)은 원문 사이트의 언어로 덧붙인다
+  const made = Object.entries(translated), summary = summarize(job, docsRead, shell);
+  shareTranslations(out, made.map(([l]) => l), new Set([summary, ...made.map(([, t]) => t)].flatMap(t => [...t.fixed])), job.cssFiles);
+  // 판을 보관할 때 번역 사이트에 남은 파일도 제자리에 둔다.
+  for (const [l, t] of made) for (const f of t.fixed) summary.fixed.add(`${l}/${f}`);
   if (sized) size.report(out, false, { notice, warn, say: quiet ? () => {} : s => console.log(s) });
 
   if (base) report(review(docs, base, docsRead, { number_sections: cfg.number_sections, number_captions: captionKinds(cfg), bib: job.refs }), notice, s => console.log(s));
 
   printMessages(job, log);
   if (!quiet) console.log(`${mdList.length}개 문서, ${other.length}개 파일 → ${out}`);
-  if (result) Object.assign(result, summarize(job, docsRead, shell), { notices, translated });
+  if (result) Object.assign(result, summary, { notices, translated });
   return !warnings.length;
 }

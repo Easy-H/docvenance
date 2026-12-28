@@ -14,6 +14,7 @@ docs/
 - Leaving an original out with [`exclude`](../setup/configuration.en.md#leaving-files-out-of-the-site) leaves out its translations too.
 - To name a folder in the table of contents, put `README.md` and `README.en.md` in it: each H1 is the name in that language. The site name (`title`) and `footer` are shared between languages.
 - Addresses of originals do not change; translations are built under `<site>/en/…`. The table of contents, search, feeds, `llms.txt` and screen text follow that language.
+- Figures, tables and screen code identical to the original are not stored again under `en/`; translated pages point to the files of the original site. To show a different figure, link a file with another name (such as `photo.en.png`) from the translation.
 - Edition numbers and [corrections and retractions](../citation/corrections.en.md) are shared between languages. A correction notice of the original also appears on its translation.
 
 ## Writing translations
