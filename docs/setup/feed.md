@@ -23,7 +23,7 @@
 
 ## 넣지 않는 것
 
-`nav.hide`로 목차에서 뺀 문서, `/beta/`, [발행한 판](../citation/archive.md)의 페이지는 둘 다에 넣지 않는다. 연구 저장소 맨 위에 `sitemap.xml`, `feed.xml`, `data-feed.xml`을 직접 두면 그 파일을 그대로 쓴다.
+`nav.hide`로 목차에서 뺀 문서, `/beta/`, [발행한 판](../citation/archive.md)의 페이지는 둘 다에 넣지 않는다. 문서 저장소 맨 위에 `sitemap.xml`, `feed.xml`, `data-feed.xml`을 직접 두면 그 파일을 그대로 쓴다.
 
 ---
 

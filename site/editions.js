@@ -1,6 +1,7 @@
-// 판본: CITATION.cff의 최상위 version으로 정식 판을 발행하고, 그 뒤의 수정은 /beta/에 둔다.
+// 판본: configure.yaml의 version(metadata의 CITATION.cff에 있으면 그것)으로 정식 판을 발행하고, 그 뒤의 수정은 /beta/에 둔다.
 //
-// - 발행한 적이 없고 version도 없으면, 기본 주소에 작업본을 「베타」로 보인다. /beta/는 기본 주소로 안내만 한다.
+// - 판 번호가 없고 발행한 적도 없으면 판을 관리하지 않는 보통 사이트를 만든다.
+// - 판 번호는 있는데 아직 발행하지 못했으면, 기본 주소에 작업본을 「베타」로 보인다. /beta/는 기본 주소로 안내만 한다.
 // - 처음 쓰는 version이면 그 커밋의 사이트를 한 벌 만들어 <보관 폴더>/<판>/에 고정한다(<사이트>/v/<판>/).
 // - 기본 주소는 마지막 판의 커밋을 지금 빌더로 다시 만든 것이고, /beta/는 지금 커밋이다.
 // - 판끼리의 비교는 발행할 때 한 번만 만든다. 정정과 철회의 안내는 배포할 때마다 지금의 것을 덧붙인다.
@@ -16,6 +17,7 @@ import { compareTables } from './datadiff.js';
 import { Diff, MAJOR } from './diff.js';
 import * as datadict from './datadict.js';
 import { git } from './gitlog.js';
+import { metadataPath } from './paper.js';
 import * as size from './size.js';
 import { esc, join, loose, Problem, quote, relative, sha256, suffix, unesc } from './text.js';
 
@@ -36,24 +38,53 @@ const under = page => page === '.' ? '' : page + '/';
 const up = file => '../'.repeat(file.split('/').length - 1) || './';
 const link = (url, text) => `<a href="${esc(url)}">${esc(text)}</a>`;
 
-/** 저장소 안의 그 커밋에 적힌 version. 문서 폴더의 CITATION.cff를 먼저 읽고 없으면 저장소 맨 위의 것을 읽는다.
- *  {version: 앞뒤 공백을 뺀 글 또는 null, file: 읽은 파일, why: 값이 없는 까닭} */
-export function versionAt(docs, sha) {
+/** 저장소 안의 그 커밋에 적힌 판 번호. configure.yaml의 version을 읽고, metadata의 CITATION.cff에 version이 있으면 그것을 쓴다.
+ *  legacy면 발행한 판을 다시 만드는 것이라, 두 설정이 없던 때의 커밋은 그때처럼 CITATION.cff를 읽는다.
+ *  {version: 앞뒤 공백을 뺀 글 또는 null, file: 읽은 파일, why: 값이 없는 까닭, off: 판을 관리하지 않음, over: 덮어쓴 configure.yaml의 번호} */
+export function versionAt(docs, sha, { legacy = false } = {}) {
   const prefix = git(docs, 'rev-parse', '--show-prefix')?.toString().trim() ?? '';
-  for (const [file, spec] of [['CITATION.cff', `${sha}:${prefix}CITATION.cff`], ['저장소 맨 위의 CITATION.cff', `${sha}:CITATION.cff`]]) {
-    const data = git(docs, 'show', spec);
-    if (!data) continue;
-    let cff;
-    try {
-      cff = YAML.parse(loose(data), { schema: 'failsafe', logLevel: 'error' });  // 1.10을 1.1로 읽지 않는다
-    } catch (e) {
-      return { version: null, file, why: `읽지 못했습니다: ${e.message.split('\n')[0]}` };
-    }
-    const version = typeof cff?.version === 'string' ? cff.version.trim() : '';
-    return version ? { version, file } : { version: null, file, why: 'version이 없습니다' };
+  const show = file => git(docs, 'show', `${sha}:${file}`);
+  // failsafe: 1.10을 1.1로 읽지 않는다
+  const read = data => YAML.parse(loose(data), { schema: 'failsafe', uniqueKeys: false, logLevel: 'error' });
+  const failed = (file, e) => ({ version: null, file, why: `읽지 못했습니다: ${e.message.split('\n')[0]}` });
+  const text = v => typeof v === 'string' && !['', '~', 'null'].includes(v.trim().toLowerCase()) ? v.trim() : '';
+  const isOff = v => ['false', 'no', 'off'].includes(v.toLowerCase());
+
+  let config;
+  const data = show(`${prefix}configure.yaml`);
+  try {
+    config = (data && read(data)) || {};
+  } catch (e) {
+    return failed('configure.yaml', e);
   }
-  return { version: null, file: null, why: 'CITATION.cff가 없습니다' };
+  const own = text(config.version);
+  if (isOff(own)) return { version: null, file: 'configure.yaml', off: true };
+  let ref = text(config.metadata);
+  if (isOff(ref)) ref = '';
+
+  let found = null;  // metadata의 {file, version}
+  if (ref) {
+    const at = metadataPath(prefix, ref), cff = at === null ? null : show(at);
+    if (!cff) return { version: null, file: ref, why: '파일이 저장소에 없습니다' };
+    try {
+      found = { file: ref, version: text(read(cff)?.version) };
+    } catch (e) {
+      return failed(ref, e);
+    }
+  } else if (legacy && !Object.hasOwn(config, 'metadata') && !Object.hasOwn(config, 'version')) {
+    const cff = show(`${prefix}CITATION.cff`) ?? show('CITATION.cff');
+    try {
+      if (cff) found = { file: 'CITATION.cff', version: text(read(cff)?.version) };
+    } catch (e) {
+      return failed('CITATION.cff', e);
+    }
+  }
+  if (found?.version) return { version: found.version, file: found.file, ...(own && own !== found.version && { over: own }) };
+  return own ? { version: own, file: 'configure.yaml' } : { version: null, file: null, off: true };
 }
+
+/** 판 번호를 읽은 곳. */
+export const versionNote = ({ version, file, why, over }) => `판 번호: ${version ?? '없음'} (${file}${why ? `: ${why}` : ''}${over ? `, configure.yaml의 ${over} 대신` : ''})`;
 
 /** 판의 폴더 이름. 주소에 쓸 수 없거나 겹치면 판 번호의 해시를 쓴다. 커밋 해시 꼴은 전에 보관한 페이지와 겹치므로 피한다. */
 function dirName(version, folder) {
@@ -188,7 +219,7 @@ async function buildStable(options, record, edition, out, more = {}, log = {}) {
   const site = record.editions;
   const changes = site.flatMap(e => (e.changes ?? []).map(c => ({ file: c.file, how: c.how, sha: e.commit, date: e.date, title: `${e.version} 판`,
     url: `rs-site:versions/${e.dir}/changes/`, pages: c.pages.map(p => ({ title: p.title, url: `rs-site:${quote(under(p.page), '/')}` })) })));
-  const good = await atCommit(options.docs, commit, docs => build({ ...options, docs, out, base: null, quiet: true, log: 'none', result, ...log,
+  const good = await atCommit(options.docs, commit, docs => build({ ...options, docs, out, base: null, quiet: true, log: 'none', result, legacy: true, ...log,
     stage: { kind: 'stable', version: edition.version, dir: edition.dir, date: edition.date, ref: commit, changes, ...more } }));
   if (existsSync(path(out, 'data-feed.xml'))) writeFileSync(path(out, 'data-feed.xml'), read(path(out, 'data-feed.xml')).replaceAll('rs-site:', quote(result.url, ':/')));
   return { good, result };
@@ -231,7 +262,7 @@ async function publishTagged(options, folder, record, say) {
   const tagged = new Map(lines(['tag', '-l', 'edition/*']).map(t => [git(docs, 'rev-parse', `${t}^{commit}`).toString().trim(), t.slice('edition/'.length)]));
   if (!tagged.size) return;
   for (const sha of lines(['rev-list', '--topo-order', '--reverse', ...tagged.keys()]).filter(sha => tagged.has(sha))) {
-    const { version } = versionAt(docs, sha);
+    const { version } = versionAt(docs, sha, { legacy: true });
     if (!version) say(`edition/${tagged.get(sha)} 태그의 커밋에서 version을 읽지 못해 그 판을 뺍니다`, true);
     else await publishEdition(options, folder, record, sha, version, tagged.get(sha));
     record.scanned = sha;
@@ -318,7 +349,7 @@ function applyNotices(tree, list, version, current, links) {
 /** 판본 목록, 판마다의 달라진 내용, 정정 이력 페이지를 쓴다. shell은 build.js가 준 것이다. */
 function writePages(out, record, shell, current) {
   const editions = record.editions.toReversed();
-  write(path(out, 'versions/index.html'), shell('versions', '판본', `<h1 id="판본">판본</h1>\n<p>${link('rs-top:beta/', '베타 보기')}(연구 중인 최신 작업본)</p>\n<ul>\n${editions.map(e =>
+  write(path(out, 'versions/index.html'), shell('versions', '판본', `<h1 id="판본">판본</h1>\n<p>${link('rs-top:beta/', '베타 보기')}(작성 중인 최신 작업본)</p>\n<ul>\n${editions.map(e =>
     `<li><strong>${link(`rs-top:v/${e.dir}/`, `${e.version} 판`)}</strong> <time datetime="${e.date}">${e.date}</time>${e.from ? ` · ${link(`rs-top:versions/${e.dir}/changes/`, `${e.from} 판과 달라진 내용`)}` : ' · 첫 판'}</li>\n`).join('')}</ul>\n`));
   for (const [i, e] of record.editions.entries()) {
     if (!e.from) continue;
@@ -418,8 +449,11 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
   if (local && !record.editions.length) await publishTagged(options, folder, record, say);
 
   const now = versionAt(docs, head);
-  if (now.file) say(`판 번호: ${now.version ?? '없음'} (${now.file}${now.why ? `: ${now.why}` : ''})`);
-  if (record.editions.length && !now.version) say(`새 판의 발행을 보류합니다. ${now.why ?? ''}`, true);
+  if (now.file && !now.off) say(versionNote(now));
+  if (now.off) {
+    // 직접 끈 것이 아니면, 설정을 옮기지 않았을 수 있어 경고한다.
+    if (record.editions.length) say('판 번호가 없어 새 판을 내지 않습니다. 이미 낸 판은 그대로 둡니다', !now.file);
+  } else if (!now.version && (record.editions.length || now.why)) say(`새 판의 발행을 보류합니다. ${now.why ?? ''}`, true);
   const reused = record.editions.find(e => e.version === now.version);
   if (reused && reused !== record.editions.at(-1)) say(`${now.version}은(는) 이미 발행한 번호입니다: v/${reused.dir}/`, true);
 
@@ -430,7 +464,10 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
   const latest = record.editions.at(-1);
   let good;
 
-  if (!latest) {
+  if (!latest && now.off) {  // 판을 관리하지 않는다
+    good = await build({ ...options, quiet, sized: false });
+    copyArchive(folder, out);
+  } else if (!latest) {
     const result = {};
     good = await build({ ...options, quiet, result, stage: { kind: 'unpublished', betaUrl: '' } });
     // 베타 링크의 주소는 사이트 주소가 정해진 뒤에 안다.
@@ -456,7 +493,7 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
         if (!live) say('공개된 사이트에서 마지막 베타를 읽지 못해, 마지막 판을 발행한 때의 것을 씁니다', true);
         from = live ?? record.beta ?? head;
       }
-      const run = dir => build({ ...options, docs: dir, out: beta, quiet: true, result: current, stage: { ...stage, ref: from === head ? 'main' : from } });
+      const run = dir => build({ ...options, docs: dir, out: beta, quiet: true, result: current, legacy: from !== head, stage: { ...stage, ref: from === head ? 'main' : from } });
       good = from === head ? await run(docs) : await atCommit(docs, from, run);
       if (noticesOnly && from !== head) {  // 지금의 정정과 철회만 가져온다
         // 새로 쓴 사유 문서만 따로 내놓는다.

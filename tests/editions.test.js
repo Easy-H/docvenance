@@ -1,4 +1,4 @@
-// 판본: CITATION.cff의 version으로 발행하고, 그 뒤의 수정은 베타에 둔다.
+// 판본: configure.yaml의 version이나 metadata의 CITATION.cff로 발행하고, 그 뒤의 수정은 베타에 둔다.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -7,15 +7,19 @@ import { expect } from 'playwright/test';
 import { filesIn } from '../site/archive.js';
 import { browserTest } from './browser.js';
 import { createServer, listen } from '../site/server.js';
-import { commit, maker, read, writeFiles } from './helpers.js';
+import { commit, git, maker, read, writeFiles } from './helpers.js';
 
 const cff = v => `cff-version: 1.2.0\nversion: "${v}"\n`;
 const doc = n => `# 인구 연구\n\n가 지역 인구는 ${n}명이다.\n\n[인구](data/p.csv)\n`;
 const data = n => `region,pop\n가,${n}\n나,7\n`;
+const METADATA = 'metadata: CITATION.cff\n';
 
-function project() {
+/** raw가 아니면 metadata: CITATION.cff를 적어 둔다. */
+function project({ raw = false } = {}) {
   const make = maker(), archive = join(make.top, 'archive');
   const step = async (files, args = []) => {
+    const config = files['configure.yaml'];
+    if (!raw && (config !== undefined || !existsSync(join(make.docs, 'configure.yaml')))) files = { ...files, 'configure.yaml': METADATA + (config ?? '') };
     writeFiles(make.docs, files);
     commit(make.docs, '고침');
     const r = await make({}, ['--archive', archive, '--no-stills', ...args]);
@@ -39,18 +43,68 @@ function checkLinks(out) {
   }
 }
 
-test('첫 발행 전에는 베타를 바로 보이고, /beta/는 같은 문서로 안내한다', async () => {
+test('판 번호가 없거나 false면 판을 관리하지 않는 보통 사이트를 만든다', async () => {
   const p = project();
-  for (const files of [{ 'README.md': doc(10), 'data/p.csv': data(10) }, { 'CITATION.cff': 'cff-version: 1.2.0\n' }, { 'CITATION.cff': cff('') }]) {
+  for (const files of [{ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': 'cff-version: 1.2.0\n' },
+    { 'CITATION.cff': cff('') }, { 'CITATION.cff': cff('1'), 'configure.yaml': 'version: false\n' }]) {
     const r = await p.step(files);
     assert.equal(r.code, 0, r.said);
-    assert.ok(p.out('index.html').includes('베타 · 아직 정식 판본이 없습니다') && !p.out('index.html').includes('data-cite'));
-    assert.ok(p.out('index.html').includes('data-beta-link="https://owner.github.io/repo/beta/"'));
-    assert.ok(p.out('llms.txt').includes('아직 정식 판본이 없습니다') && !p.out('llms.txt').includes('v/'));
-    assert.ok(p.out('beta/index.html').includes('url=../'));
+    assert.ok(!p.out('index.html').includes('베타') && p.out('index.html').includes('data-cite'));
+    assert.ok(!p.has('beta/index.html') && !p.has('versions/index.html'));
     assert.deepEqual(filesIn(p.archive), []);
   }
   checkLinks(p.make.out);
+});
+
+test('첫 발행 전에는 베타를 바로 보이고, /beta/는 같은 문서로 안내한다', async () => {
+  const p = project();
+  const r = await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1') }, ['--no-publish']);
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('index.html').includes('베타 · 아직 정식 판본이 없습니다') && !p.out('index.html').includes('data-cite'));
+  assert.ok(p.out('index.html').includes('data-beta-link="https://owner.github.io/repo/beta/"'));
+  assert.ok(p.out('llms.txt').includes('아직 정식 판본이 없습니다') && !p.out('llms.txt').includes('v/'));
+  assert.ok(p.out('beta/index.html').includes('url=../'));
+  checkLinks(p.make.out);
+});
+
+test('configure.yaml의 version으로 발행하고, metadata의 version이 있으면 그것을 쓴다', async () => {
+  const p = project({ raw: true }), config = text => ({ 'configure.yaml': text });
+  const versions = () => p.record().editions.map(e => e.version);
+  // 따옴표가 없어도 1.10을 1.1로 읽지 않는다
+  let r = await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), ...config('version: 1.10\n') });
+  assert.equal(r.code, 0, r.said);
+  assert.deepEqual(versions(), ['1.10']);
+  // CITATION.cff에 version이 없으면 configure.yaml의 것
+  r = await p.step({ 'CITATION.cff': 'cff-version: 1.2.0\n', ...config('version: 2\nmetadata: CITATION.cff\n') });
+  assert.deepEqual(versions(), ['1.10', '2'], r.said);
+  r = await p.step({ 'CITATION.cff': cff('3'), ...config('version: 2\nmetadata: CITATION.cff\n') });
+  assert.match(r.said, /판 번호: 3 \(CITATION\.cff, configure\.yaml의 2 대신\)/);
+  assert.deepEqual(versions(), ['1.10', '2', '3']);
+  // 끄면 새 판만 내지 않고, 낸 판은 그대로 연다
+  r = await p.step({ 'CITATION.cff': cff('4'), ...config('version: false\nmetadata: CITATION.cff\n') });
+  assert.equal(r.code, 0, r.said);
+  assert.deepEqual(versions(), ['1.10', '2', '3']);
+  assert.ok(p.has('v/1.10/index.html') && p.has('beta/index.html'));
+});
+
+test('metadata에 적지 않은 CITATION.cff는 읽지 않고 알린다', async () => {
+  const p = project({ raw: true });
+  const r = await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': cff('1'), 'configure.yaml': 'title: 시험\n' });
+  assert.equal(r.code, 0, r.said);
+  assert.match(r.said, /metadata에 적어야/);
+  assert.deepEqual(filesIn(p.archive), []);
+});
+
+test('설정이 생기기 전에 낸 판은 그때처럼 CITATION.cff를 읽어 되살린다', async () => {
+  const make = maker(), old = 'cff-version: 1.2.0\nversion: "1"\nauthors: [{family-names: 홍, given-names: 길동}]\n';
+  writeFiles(make.docs, { 'README.md': doc(10), 'data/p.csv': data(10), 'CITATION.cff': old });
+  commit(make.docs, '옛 판');
+  git(make.docs, 'tag', 'edition/1');
+  writeFiles(make.docs, { 'configure.yaml': METADATA, 'README.md': doc(20) });
+  commit(make.docs, '설정을 옮김');
+  const r = await make({}, ['--archive', join(make.top, 'archive'), '--local', '--no-stills']);
+  assert.equal(r.code, 0, r.said);
+  assert.ok(r.page().includes('10명') && r.page().includes('홍길동'));
 });
 
 test('version을 적으면 발행하고, 그 뒤의 수정은 베타에만 보인다', async () => {
@@ -83,7 +137,7 @@ test('version을 적으면 발행하고, 그 뒤의 수정은 베타에만 보�
 
   // 다시 배포해도, version을 지우거나 잘못 적거나 되돌려도 판은 늘지 않고 안정판은 그대로다.
   const frozen = () => filesIn(join(p.archive, '1.2.0')).map(f => [f, read(p.archive, '1.2.0', f)]), before = frozen();
-  for (const [files, said] of [[{}, null], [{ 'CITATION.cff': 'cff-version: 1.2.0\n', 'README.md': doc(22) }, /발행을 보류/], [{ 'CITATION.cff': 'version: [\n' }, /발행을 보류/],
+  for (const [files, said] of [[{}, null], [{ 'CITATION.cff': 'cff-version: 1.2.0\n', 'README.md': doc(22) }, /새 판을 내지 않습니다/], [{ 'CITATION.cff': 'version: [\n' }, /발행을 보류/],
     [{ 'CITATION.cff': cff('1.1.0') }, /이미 발행한 번호/], [{ 'CITATION.cff': cff('1.2.0') }, null]]) {
     r = await p.step({ ...files, 'note.txt': String(Math.random()) });
     assert.equal(r.code, 0, r.said);
@@ -144,7 +198,7 @@ test('정정과 철회는 판올림 없이 반영하고, 베타가 깨져도 공
   checkLinks(p.make.out);
 
   // 베타에 잘못이 있으면 배포가 막힌다. 공지만 내면 마지막으로 성공한 베타에 지금의 공지를 얹는다.
-  writeFiles(p.make.docs, { '사유2.md': '# 둘째 사유\n', 'configure.yaml': 'corrections:\n  - {doc: README.md, type: retraction, date: 2026-02-02, notice: 사유2.md}\n', 'README.md': doc(99) + '\n[없음](없음.md)\n' });
+  writeFiles(p.make.docs, { '사유2.md': '# 둘째 사유\n', 'configure.yaml': METADATA + 'corrections:\n  - {doc: README.md, type: retraction, date: 2026-02-02, notice: 사유2.md}\n', 'README.md': doc(99) + '\n[없음](없음.md)\n' });
   commit(p.make.docs, '깨진 원고');
   assert.equal((await p.make({}, ['--archive', p.archive, '--no-stills'])).code, 1);
   r = await p.make({}, ['--archive', p.archive, '--no-stills', '--notices-only']);

@@ -2,7 +2,7 @@
 // 사유는 일반 Markdown 문서에 쓴다. 발행한 판의 원문은 고치지 않고, 안내만 배포할 때마다 덧붙인다.
 import { esc, isObject, normal } from './text.js';
 
-/** 모은 페이지의 폴더. _로 시작하는 것은 사이트에 넣지 않으므로 연구 저장소의 파일과 겹치지 않는다. */
+/** 모은 페이지의 폴더. _로 시작하는 것은 사이트에 넣지 않으므로 문서 저장소의 파일과 겹치지 않는다. */
 export const PAGE = '_corrections';
 const TYPES = { correction: '정정', retraction: '철회' };
 const KEYS = ['doc', 'type', 'date', 'notice', 'versions', 'editions', 'replacement'];

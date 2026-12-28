@@ -77,7 +77,7 @@ test('문서에 펼친다: 상대 주소, 목차, 검색, 판 보관, 읽을 수
     '분석/a.ipynb': book(md('## 안의 제목\n\n숨은낱말 ![그림](<그림 1.svg>) [나](../나.md#가) [끊김](없음.ipynb) [끊김](없음.ipynb)'), code('print("href=\\"없음.png\\"")')),
     'old.ipynb': '{"nbformat": 3, "worksheets": []}', 'bad.ipynb': '{',
   };
-  await make({ ...files, 'CITATION.cff': 'version: "1"\n' });
+  await make({ ...files, 'configure.yaml': 'version: "1"\n' });
   commit(make.docs, '첫 판');
   const r = await make({}, ['--archive', archive, '--no-stills']), page = r.page();
   assert.equal(r.code, 0, r.stderr);

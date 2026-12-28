@@ -1,18 +1,20 @@
 # 설정(configure.yaml)
 
-연구 저장소 맨 위에 `configure.yaml`을 두면 빌더가 읽는다([문서 폴더](getting-started.md#폴더-하나만-사이트로-만들기)를 따로 정했으면 그 폴더에 둔다). 파일이 없거나 항목을 빼면 기본값을 쓴다. 이 파일은 사이트에 올라가지 않는다.
+문서 저장소 맨 위에 `configure.yaml`을 두면 빌더가 읽는다([문서 폴더](getting-started.md#폴더-하나만-사이트로-만들기)를 따로 정했으면 그 폴더에 둔다). 파일이 없거나 항목을 빼면 기본값을 쓴다. 이 파일은 사이트에 올라가지 않는다.
 
 ```yaml
 title: 만주계 정치체의 확장        # 사이트 이름. 없으면 README.md의 H1
 home: 만주계-정치체의-확장.md      # 첫 화면으로 쓸 문서. 없으면 README.md(지정하면 README는 /readme/로)
+version: 1.0                     # 판 번호. 새 값으로 올리면 정식 판을 낸다. 없거나 false면 판을 관리하지 않는다
+metadata: CITATION.cff           # 저자, DOI, 라이선스를 읽을 파일. version이 있으면 위의 값 대신 쓴다
 authors: [홍길동, 김철수]          # 저자. 인용 정보에 쓴다. 없으면 저자를 뺀다. 단체 이름은 "{○○ 연구실}"처럼 중괄호로 감싼다
 # 저자를 자세히 적으려면 목록으로: - {name: 홍길동, orcid: 0000-0002-1825-0097, affiliation: ○○대학교}
-# authors, doi, license는 적지 않으면 CITATION.cff에서 읽는다
+# authors, doi, license는 적지 않으면 metadata의 파일에서 읽는다
 doi: 10.5281/zenodo.1234567       # DOI
 license: CC-BY-4.0                # CC-BY-4.0, CC0-1.0, MIT 같은 이름이나 {name: 이름, url: 주소}
 bibliography: refs.bib            # 참고문헌 BibTeX 파일. 여럿이면 [a.bib, b.bib]
 url: https://example.com/         # 사이트 주소. 없으면 https://<주인>.github.io/<저장소>/
-footer: |                         # 모든 페이지 아래에 붙는 Markdown. 옆에 「Powered by research-site-kit」이 붙는다
+footer: |                         # 모든 페이지 아래에 붙는 Markdown. 옆에 「Powered by docvenance」가 붙는다
   ○○대학교 △△연구실 · [홈페이지](https://example.com) · 문의 lab@example.com
 theme:
   accent: "#3949ab"               # 강조색(링크, 버튼, 현재 위치)

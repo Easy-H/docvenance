@@ -45,7 +45,7 @@ function project() {
     child.on('close', code => done({ code, said }));
   });
   const publish = async (version, folder) => {
-    writeFiles(make.docs, { 'README.md': `# 글\n\n${version}판의 글\n`, 'CITATION.cff': `version: "${version}"\n` });
+    writeFiles(make.docs, { 'README.md': `# 글\n\n${version}판의 글\n`, 'configure.yaml': `version: "${version}"\n` });
     commit(make.docs, version);
     if (!git(make.docs, 'remote').length) git(make.docs, 'remote', 'add', 'origin', origin);
     git(make.docs, 'push', '-q', 'origin', 'HEAD:refs/heads/main');

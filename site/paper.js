@@ -1,4 +1,5 @@
 // 논문 메타데이터: 저자(소속, ORCID), DOI, 라이선스. 문서 맨 위의 YAML 머리말, configure.yaml, CITATION.cff 순서로 우선한다.
+import { posix } from 'node:path';
 import { esc, isObject, parseYaml } from './text.js';
 
 const CC = new Set(['BY', 'BY-SA', 'BY-NC', 'BY-ND', 'BY-NC-SA', 'BY-NC-ND']);
@@ -76,14 +77,20 @@ export function read(cfg, front, where, warn) {
   return { authors, doi, license };
 }
 
+/** configure.yaml의 metadata에 적은 경로를 저장소 맨 위에서 본 것으로 바꾼다. prefix는 문서 폴더의 경로(끝에 /). 저장소 밖이면 null. */
+export function metadataPath(prefix, ref) {
+  const found = posix.normalize(prefix + ref);
+  return posix.isAbsolute(ref) || found === '..' || found.startsWith('../') ? null : found;
+}
+
 /** CITATION.cff(https://citation-file-format.github.io)에서 configure.yaml과 같은 꼴의 {authors, doi, license}를 읽는다. 없는 항목은 넣지 않는다.
  *  이 빌더에 맞춰 쓴 파일이 아니므로, 잘못된 것은 알리기만 하고 뺀다. */
-export function fromCff(text, notice) {
+export function fromCff(text, notice, name = 'CITATION.cff') {
   let cff;
   try {
     cff = parseYaml(text);
   } catch (e) {
-    notice(`CITATION.cff를 읽지 못했습니다: ${e.message.split('\n')[0]}`);
+    notice(`${name}를 읽지 못했습니다: ${e.message.split('\n')[0]}`);
     return {};
   }
   if (!isObject(cff)) return {};
@@ -96,7 +103,7 @@ export function fromCff(text, notice) {
   });
   const license = Array.isArray(cff.license) ? cff.license.join(' 또는 ') : cff.license;
   const ids = Array.isArray(cff.identifiers) ? cff.identifiers : [];
-  const found = read({}, { authors: people, doi: cff.doi || ids.find(x => x?.type === 'doi')?.value, license: license || cff['license-url'] && { url: cff['license-url'] } }, 'CITATION.cff', notice);
+  const found = read({}, { authors: people, doi: cff.doi || ids.find(x => x?.type === 'doi')?.value, license: license || cff['license-url'] && { url: cff['license-url'] } }, name, notice);
   return {
     ...(found.authors.length && { authors: found.authors }), ...(found.doi && { doi: found.doi }),
     ...(found.license && { license: { name: found.license[0], url: found.license[1] } }),

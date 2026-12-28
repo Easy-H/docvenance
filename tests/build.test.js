@@ -226,7 +226,7 @@ preferred-citation: {type: article, title: 논문, doi: 10.1000/other}
 
 test('CITATION.cff에서 저자, DOI, 라이선스를 읽는다', async () => {
   const make = maker(), names = page => all(page, /<span class="author">([^<]*)/g).map(s => s.trim());
-  let r = await make({ 'README.md': '# 가\n', '나.md': '---\nauthors: [임꺽정]\n---\n\n# 나\n', 'CITATION.cff': CFF });
+  let r = await make({ 'README.md': '# 가\n', '나.md': '---\nauthors: [임꺽정]\n---\n\n# 나\n', 'CITATION.cff': CFF, 'configure.yaml': 'metadata: CITATION.cff\n' });
   assert.equal(r.code, 0, r.stderr);
   const page = r.page();
   assert.deepEqual(names(page), ['홍길동', 'Ludwig van Beethoven', '어느 연구실', 'nick']);
@@ -236,17 +236,17 @@ test('CITATION.cff에서 저자, DOI, 라이선스를 읽는다', async () => {
   assert.deepEqual(names(r.page('나')), ['임꺽정']);
   assert.ok(r.page('나').includes('DOI 10.5281/zenodo.1<'));
 
-  r = await make({ 'configure.yaml': 'authors: [일지매]\ndoi: false\n' });  // 적은 것만 우선한다
+  r = await make({ 'configure.yaml': 'metadata: CITATION.cff\nauthors: [일지매]\ndoi: false\n' });  // 적은 것만 우선한다
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(names(r.page()), ['일지매']);
   assert.ok(!r.page().includes('zenodo') && r.page().includes('CC BY 4.0'));
-  r = await make({ 'configure.yaml': 'authors: []\nlicense: false\n' });
+  r = await make({ 'configure.yaml': 'metadata: CITATION.cff\nauthors: []\nlicense: false\n' });
   assert.ok(!r.page().includes('class="byline"') && !r.page().includes('CC BY 4.0') && r.page().includes('zenodo.1'));
 });
 
-test('폴더 하나만 사이트로 만들어도 저장소 맨 위의 CITATION.cff를 읽는다', async () => {
+test('폴더 하나만 사이트로 만들어도 metadata로 저장소 맨 위의 CITATION.cff를 읽는다', async () => {
   const top = tempDir();
-  writeFiles(top, { 'CITATION.cff': CFF, 'docs/README.md': '# 가\n' });
+  writeFiles(top, { 'CITATION.cff': CFF, 'docs/README.md': '# 가\n', 'docs/configure.yaml': 'metadata: ../CITATION.cff\n' });
   commit(top, '첫 판');
   const r = await build(join(top, 'docs'), join(top, 'out'));
   assert.equal(r.code, 0, r.stderr);
@@ -256,7 +256,7 @@ test('폴더 하나만 사이트로 만들어도 저장소 맨 위의 CITATION.c
 test('CITATION.cff가 잘못되어도 빌드를 막지 않는다', async () => {
   for (const [cff, said] of [['authors: [', '읽지 못했습니다'], ['- a', ''], ['authors: 홍길동\nlicense: [MIT, Apache-2.0]\n', ''],
     ['authors: [{family-names: 홍, orcid: "0000-0000-0000-0000"}, {}]\ndoi: 없음\n', 'ORCID가 잘못되었습니다']]) {
-    const r = await maker()({ 'README.md': '# 가\n', 'CITATION.cff': cff });
+    const r = await maker()({ 'README.md': '# 가\n', 'CITATION.cff': cff, 'configure.yaml': 'metadata: CITATION.cff\n' });
     assert.equal(r.code, 0, r.stderr);
     assert.ok(r.said.includes(said && 'CITATION.cff') && r.said.includes(said), r.said);
     if (cff.includes('MIT')) assert.ok(r.page().includes('<span>MIT 또는 Apache-2.0</span>'));
@@ -271,7 +271,7 @@ test('표와 그래프에 데이터가 바뀐 날짜를 적는다', async () => 
   writeFiles(make.docs, { 'README.md': '# 가\n\n[표](d/a.csv)\n\n[그래프](c/a.vl.json)\n\n[직접](c/b.vl.json)\n\n[밖](c/c.vl.json)\n\n[식](c/d.vl.json)\n\n[지도](d/m.geojson)\n', 'd/a.csv': 'x\n' + '1\n'.repeat(1001), 'd/b 1.csv': 'x\n1\n',
     'd/m.geojson': '{"type": "Point", "coordinates": [127, 37]}', 'c/a.vl.json': JSON.stringify({ layer: [{ data: { url: '../d/a.csv' }, mark: 'bar' }, { data: { url: '../d/b 1.csv' }, mark: 'line' }] }),
     'c/b.vl.json': graph({ values: [{ x: 1 }] }), 'c/c.vl.json': graph({ url: 'https://example.com/a.csv' }), 'c/d.vl.json': graph({ sequence: { start: 0, stop: 3 } }) });
-  writeFiles(make.docs, { 'CITATION.cff': 'version: "1"\n' });
+  writeFiles(make.docs, { 'configure.yaml': 'version: "1"\n' });
   commit(make.docs, '첫 판', day(1));
   let r = await make({}, args);
   assert.equal(r.code, 0, r.stderr);
@@ -299,8 +299,7 @@ test('표와 그래프에 데이터가 바뀐 날짜를 적는다', async () => 
 test('theme.css: 기본 CSS 뒤에 불러오고, 판과 함께 보관한다', async () => {
   const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
   const kept = () => JSON.parse(read(archive, 'editions.json')).editions.map(e => e.dir);
-  writeFiles(make.docs, { 'CITATION.cff': 'version: "1"\n' });
-  await make({ 'README.md': '# 가\n\n$x$\n', '나/다.md': '# 다\n', 'configure.yaml': 'theme: {css: ./꾸밈/a b.css}\n', '꾸밈/글꼴.woff2': 'f', '꾸밈/안 씀.png': 'p',
+  await make({ 'README.md': '# 가\n\n$x$\n', '나/다.md': '# 다\n', 'configure.yaml': 'version: 1\ntheme: {css: ./꾸밈/a b.css}\n', '꾸밈/글꼴.woff2': 'f', '꾸밈/안 씀.png': 'p',
     '꾸밈/a b.css': '@import "c.css";\n:root { --bg: #fffdf7; }\n', '꾸밈/c.css': '@font-face { font-family: x; src: url(글꼴.woff2); }\n' });
   commit(make.docs, '첫 판');
   const r = await make({}, args), href = '%EA%BE%B8%EB%B0%88/a%20b.css?v=';
@@ -319,7 +318,7 @@ test('theme.css: 기본 CSS 뒤에 불러오고, 판과 함께 보관한다', as
   assert.notEqual(ver(next.page('beta')), ver(page));  // 부른 CSS만 바뀌어도 주소가 바뀐다
   assert.deepEqual(kept(), [first]);
   assert.ok(read(old, '꾸밈/c.css').includes('글꼴'));  // 보관한 판의 CSS는 그대로다
-  writeFiles(make.docs, { 'README.md': '# 가\n\n바뀐 글\n', 'CITATION.cff': 'version: "2"\n' });
+  writeFiles(make.docs, { 'README.md': '# 가\n\n바뀐 글\n', 'configure.yaml': 'version: 2\ntheme: {css: ./꾸밈/a b.css}\n' });
   commit(make.docs, '글도 고침');
   await make({}, args);
   assert.equal(kept().length, 2);
@@ -526,7 +525,7 @@ test('저장소의 폴더 하나만 사이트로 만든다', async () => {
   for (const url of [`${github}/blob/main/${dir}/a/b.md`, `${github}/commits/main/${dir}/a/b.md`, 'data-doc="글 모음/a/b.md"', '최종 수정 <time']) assert.ok(inner.includes(url), url);
   assert.ok(!existsSync(join(out, 'src')));
   // 발행한 판은 폴더 안의 원고를 그때의 커밋에서 다시 만든다
-  writeFiles(docs, { 'CITATION.cff': 'version: "1"\n' });
+  writeFiles(docs, { 'configure.yaml': 'title: 폴더\nversion: 1\n' });
   commit(repo, '판');
   r = await build(docs, out, ['--archive', join(top, 'archive')]);
   assert.equal(r.code, 0, r.stderr);

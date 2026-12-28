@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 명령: research-site preview, research-site build
+// 명령: docvenance preview, docvenance build
 import { existsSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -7,9 +7,9 @@ import { Problem } from './text.js';
 import { git } from './gitlog.js';
 
 const HELP = `쓰는 법
-  research-site preview [문서 폴더]   사이트를 만들어 브라우저에 띄우고, 저장할 때마다 새로고침한다
-  research-site build [문서 폴더]     배포할 사이트를 만든다
-  research-site bundle [문서 폴더]    Release에 붙일 자료 묶음과 설명을 만든다. datapackage.json에 적은 파일을 담는다
+  docvenance preview [문서 폴더]   사이트를 만들어 브라우저에 띄우고, 저장할 때마다 새로고침한다
+  docvenance build [문서 폴더]     배포할 사이트를 만든다
+  docvenance bundle [문서 폴더]    Release에 붙일 자료 묶음과 설명을 만든다. datapackage.json에 적은 파일을 담는다
 
 문서 폴더를 적지 않으면 지금 폴더를 쓴다. 저장소 안의 폴더 하나만 적어도 된다(예: docs).
 
@@ -23,7 +23,7 @@ preview의 옵션
 
 build의 옵션
   --out 폴더          기본값 _build/site. 만들기 전에 비운다
-  --archive 폴더      발행한 판을 모아 둔 폴더. CITATION.cff의 version으로 판을 발행하고, 그 뒤의 수정은 /beta/에 둔다
+  --archive 폴더      발행한 판을 모아 둔 폴더. configure.yaml의 version으로 판을 발행하고, 그 뒤의 수정은 /beta/에 둔다
   --local             --archive와 함께. edition/ 태그의 판부터 다시 만든다(preview가 쓴다)
   --no-publish        새 판을 발행하지 않는다(저장할 권한이 없을 때)
   --notices-only      베타는 마지막으로 성공한 커밋으로 두고 정정과 철회만 반영한다
@@ -70,8 +70,8 @@ async function main([command, ...args]) {
       good = await deploy({ ...options, archive: values.archive, publish: !values['no-publish'], noticesOnly: values['notices-only'], local: values.local });
     } else {
       // 로컬과 PR 검증은 판을 발행하지 않고 상태만 알린다.
-      const { versionAt } = await import('./editions.js'), { version, file } = versionAt(docs, 'HEAD');
-      if (file && !options.quiet) console.log(`판 번호: ${version ?? '없음'} (${file}). 발행은 배포할 때 합니다`);
+      const { versionAt, versionNote } = await import('./editions.js'), now = versionAt(docs, 'HEAD');
+      if (now.file && !now.off && !options.quiet) console.log(`${versionNote(now)}. 발행은 배포할 때 합니다`);
       good = await build(options);
     }
     // 만든 사이트를 실수로 커밋하지 않게 한다. 직접 고른 폴더에는 넣지 않는다.

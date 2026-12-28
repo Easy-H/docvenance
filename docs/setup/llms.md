@@ -1,6 +1,6 @@
 # llms.txt와 문서별 Markdown
 
-ChatGPT, Claude 같은 AI 도구가 연구의 주장, 근거 자료, 인용 정보를 차례로 확인할 수 있게 배포할 때마다 [llms.txt](https://llmstxt.org/)와 문서별 Markdown을 만든다. 설정할 것은 없다. 저장소의 문장을 그대로 쓰며, AI를 불러 요약하지 않는다.
+ChatGPT, Claude 같은 AI 도구가 문서의 주장, 근거 자료, 인용 정보를 차례로 확인할 수 있게 배포할 때마다 [llms.txt](https://llmstxt.org/)와 문서별 Markdown을 만든다. 설정할 것은 없다. 저장소의 문장을 그대로 쓰며, AI를 불러 요약하지 않는다.
 
 | 주소 | 내용 |
 | --- | --- |

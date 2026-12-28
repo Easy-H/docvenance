@@ -36,11 +36,11 @@ https://…/v/1.0/인구/#지역별-인구-row-A01-1900
 
 ## 저자, DOI, 라이선스
 
-저자(소속, ORCID), DOI, 라이선스를 `configure.yaml`에 적으면 제목 아래에 나오고, 검색 엔진과 Zotero가 읽는 정보(`citation_*`, JSON-LD)로도 들어간다. 이미 `CITATION.cff`가 있으면 따로 적지 않아도 된다.
+저자(소속, ORCID), DOI, 라이선스를 `configure.yaml`에 적으면 제목 아래에 나오고, 검색 엔진과 Zotero가 읽는 정보(`citation_*`, JSON-LD)로도 들어간다. 이미 `CITATION.cff`가 있으면 따로 적지 않고 `metadata`에 경로를 적는다.
 
 ### CITATION.cff
 
-저장소 맨 위에 [`CITATION.cff`](https://citation-file-format.github.io)가 있으면 저자, DOI, 라이선스를 거기서 읽는다. GitHub의 「Cite this repository」가 쓰는 파일이므로, 한 번만 적으면 GitHub와 사이트에 모두 나온다.
+`configure.yaml`에 `metadata: CITATION.cff`를 적으면 저자, DOI, 라이선스를 [`CITATION.cff`](https://citation-file-format.github.io)에서 읽는다. [판 번호](archive.md)도 그 파일에 있으면 거기서 읽는다. 경로는 문서 폴더에서 본 것이다. GitHub의 「Cite this repository」가 쓰는 파일이므로, 한 번만 적으면 GitHub와 사이트에 모두 나온다.
 
 ```yaml
 cff-version: 1.2.0
@@ -56,7 +56,7 @@ doi: 10.5281/zenodo.1234567
 license: CC-BY-4.0
 ```
 
-- 문서의 머리말, `configure.yaml`, `CITATION.cff` 순서로 우선한다. 항목마다 따로 정하므로 `configure.yaml`에 `license`만 적으면 저자와 DOI는 `CITATION.cff`의 것을 쓴다.
+- 문서의 머리말, `configure.yaml`, `CITATION.cff` 순서로 우선한다(판 번호인 `version`만 `CITATION.cff`가 우선한다). 항목마다 따로 정하므로 `configure.yaml`에 `license`만 적으면 저자와 DOI는 `CITATION.cff`의 것을 쓴다.
 - 코드의 DOI나 라이선스가 적혀 있어 문서에 맞지 않으면 `configure.yaml`에 맞는 값을 적거나, `doi: false`, `license: false`, `authors: []`로 뺀다.
 - 한글과 한자 이름은 「홍길동」처럼 성을 앞에 붙이고, 다른 이름은 「Gildong Hong」처럼 이름을 앞에 둔다. 다르게 적으려면 `configure.yaml`의 `authors`를 쓴다.
 - `doi`가 없으면 `identifiers`의 첫 DOI를 쓴다. `title`과 `preferred-citation`(대신 인용할 논문)은 읽지 않는다.

@@ -20,7 +20,7 @@ function steps() {
   const make = maker(), archive = join(make.top, 'archive'), args = ['--archive', archive, '--no-stills'];
   let n = 0;
   const step = async (message, files, env) => {
-    writeFiles(make.docs, { 'CITATION.cff': `cff-version: 1.2.0\nversion: "${++n}"\n`, ...files });
+    writeFiles(make.docs, { 'configure.yaml': `version: "${++n}"\n`, ...files });
     commit(make.docs, message);
     return make({}, args, env);
   };

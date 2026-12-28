@@ -1,4 +1,4 @@
-// research-site preview: 저장하면 다시 만들어 새로고침하는지 본다.
+// docvenance preview: 저장하면 다시 만들어 새로고침하는지 본다.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { rmSync, statSync, writeFileSync } from 'node:fs';
@@ -59,8 +59,8 @@ test('저장하면 다시 만들어 새로고침한다', async t => {
 });
 
 test('커밋이 있으면 태그의 판과 /beta/를 배포본처럼 보이고, version을 올려 커밋하면 새 판이 보인다', async t => {
-  const docs = tempDir(), cff = v => `version: "${v}"\n`;
-  writeFiles(docs, { 'README.md': '# 가\n\n첫 판의 글\n', 'CITATION.cff': cff('1') });
+  const docs = tempDir(), config = v => `version: ${v}\n`;
+  writeFiles(docs, { 'README.md': '# 가\n\n첫 판의 글\n', 'configure.yaml': config(1) });
   commit(docs, '첫 판');
   git(docs, 'tag', 'edition/1');
   writeFiles(docs, { 'README.md': '# 가\n\n발행 뒤의 글\n' });
@@ -71,7 +71,7 @@ test('커밋이 있으면 태그의 판과 /beta/를 배포본처럼 보이고, 
   assert.ok((await p.text('v/1/')).includes('첫 판의 글'));
   assert.ok((await p.text('beta/')).includes('저장만 한 글'));
 
-  writeFiles(docs, { 'CITATION.cff': cff('2') });
+  writeFiles(docs, { 'configure.yaml': config(2) });
   commit(docs, '판올림');
   await p.until(async () => (await p.text('v/2/')).includes('저장만 한 글'), '새 판이 보이지 않습니다');
   assert.ok((await p.text()).includes('저장만 한 글') && (await p.text('v/1/')).includes('첫 판의 글'));

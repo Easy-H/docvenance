@@ -1,12 +1,12 @@
 {
-  "name": "research-site-kit",
+  "name": "docvenance",
   "version": "1.0.0",
-  "description": "Markdown 문서를 문서 사이트로 만드는 빌더와 미리보기",
+  "description": "근거와 변경 이력을 추적할 수 있는 문서 사이트를 Markdown에서 자동으로 만드는 빌더와 미리보기",
   "license": "MIT",
-  "repository": "github:Easy-H/research-site-kit",
+  "repository": "github:Easy-H/docvenance",
   "type": "module",
   "bin": {
-    "research-site": "site/cli.js"
+    "docvenance": "site/cli.js"
   },
   "files": [
     "site"

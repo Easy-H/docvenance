@@ -20,10 +20,10 @@ test('정정해도 발행한 판의 원문은 그대로이고, 최신 판에서 
     assert.equal(r.code, 0, r.said);
     return r;
   };
-  const a = await step({ ...FILES, 'CITATION.cff': 'version: "1"\n' });
+  const a = await step({ ...FILES, 'configure.yaml': 'version: "1"\n' });
   const sha = git(make.docs, 'rev-parse', 'HEAD').toString().slice(0, 10), first = read(archive, '1', '인구', 'index.html');
   writeFiles(archive, { [`${sha}/인구/index.html`]: '<h1>전에 보관한 페이지</h1>' });
-  const c = await step({ 'a.csv': '지역,인구\n가,20\n', 'configure.yaml': `corrections:\n${entry({ versions: [sha], editions: ['1'] })}` });
+  const c = await step({ 'a.csv': '지역,인구\n가,20\n', 'configure.yaml': `version: 1\ncorrections:\n${entry({ versions: [sha], editions: ['1'] })}` });
   assert.equal(read(archive, '1', '인구', 'index.html'), first);
   const said = banner(c.page('인구'));
   assert.equal(plain(said), `정정한 문서입니다 (2027-01-10) 사유: 인구를 잘못 옮김 · 영향받은 판: ${sha.slice(0, 7)} · 영향받은 판본: 1`);
@@ -58,8 +58,8 @@ test('잘못 적으면 알린다', async () => {
 browserTest('모은 페이지가 열리고, 영향받은 판에도 정정 안내가 남는다', async open => {
   const make = maker(), args = ['--no-stills', '--archive', join(make.top, 'archive'), '--endpoint', 'https://relay.example.com'];
   let r;
-  for (const [version, text, more] of [['1', '10명', {}], ['2', '20명', { 'configure.yaml': `corrections:\n${entry({ type: 'retraction', editions: ['1'] })}` }]]) {
-    writeFiles(make.docs, { ...FILES, '인구.md': `# 인구\n\n${text}\n`, 'CITATION.cff': `version: "${version}"\n`, ...more });
+  for (const [version, text, more] of [['1', '10명', {}], ['2', '20명', { 'configure.yaml': `version: 2\ncorrections:\n${entry({ type: 'retraction', editions: ['1'] })}` }]]) {
+    writeFiles(make.docs, { ...FILES, '인구.md': `# 인구\n\n${text}\n`, 'configure.yaml': `version: "${version}"\n`, ...more });
     commit(make.docs, text);
     r = await make({}, args);
     assert.equal(r.code, 0, r.said);
