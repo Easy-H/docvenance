@@ -15,7 +15,7 @@ export const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 export const BACKLINKS_MARK = '<!--rs-backlinks-->';  // 템플릿에서 본문 바로 뒤
 
 // 모든 페이지의 푸터에 붙는다. configure.yaml의 footer가 있으면 그 옆에 놓인다.
-const POWERED_BY = '<p class="powered-by">Powered by <a href="https://github.com/Easy-H/docvenance" '
+const POWERED_BY = '<p class="powered-by">Powered by <a href="https://easy-h.github.io/docvenance/about/" '
   + 'target="_blank" rel="noopener">docvenance</a></p>';
 
 export const fill = (text, values) => text.replace(/\$(?:\{(\w+)\}|(\w+))/g, (_, a, b) => values[a ?? b]);
