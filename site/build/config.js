@@ -33,7 +33,7 @@ const CONFIG_KEYS = {
   nav: {
     hide: [],             // 목차에서 뺄 문서(페이지는 만든다)
     folders: {},          // README 없는 폴더의 표시 이름
-    order: [],            // 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
+    order: [],            // 절(폴더) 순서. 적지 않으면 README.md가 링크한 차례(site.js)
   },
   time_machine: {         // 타임머신은 없어졌다. 전에 적은 설정이 있어도 빌드가 실패하지 않게 받는다
     enabled: false,

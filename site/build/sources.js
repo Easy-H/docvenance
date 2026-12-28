@@ -1,6 +1,6 @@
 // 문서 폴더에서 무엇이 있는지 읽는다: 문서와 파일, git의 기록, 문서가 쓰는 파일.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join as path } from 'node:path';
+import { basename, join as path } from 'node:path';
 import { filesFrom } from '../data/usage.js';
 import { fileKind, linkTarget, parse, urlsIn } from '../markdown/index.js';
 import * as gitlog from '../shared/gitlog.js';
@@ -67,6 +67,12 @@ export function repoPlace(docs) {
     return known.get(nfc(p));
   };
   return { prefix, kindOf };
+}
+
+/** 폴더마다 그 폴더의 README.md가 링크한 저장소 안의 경로를 적힌 차례대로. 목차의 순서를 정한다(site.js). */
+export function readmeLinks(sources) {
+  return new Map([...sources].filter(([md]) => basename(md) === 'README.md').map(([md, source]) => [parent(md),
+    parse(source).flatMap(t => t.type === 'inline' ? t.children : []).filter(c => c.type === 'link_open').map(c => linkTarget(c.attrGet('href'), md)?.path).filter(Boolean)]));
 }
 
 /** 문서가 링크한 그래프와 웹 페이지가 쓰는 저장소 안의 파일. 판을 보관할 때 함께 담는다. */

@@ -29,7 +29,7 @@ nav:
   hide: [README.md]               # 목차에서 뺄 문서(페이지는 만든다)
   folders:                        # README 없는 폴더의 표시 이름
     cases: 사례
-  order: [cases, sources]         # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
+  order: [cases, sources]         # 절(폴더) 순서. 적지 않으면 README.md에 링크한 차례(getting-started.md의 「목차 규칙」)
 backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다
 feedback:                       # 제안하기. 없으면 「!」 버튼을 넣지 않는다
   endpoint: https://research-site-relay.revulet.workers.dev   # 접수처 주소

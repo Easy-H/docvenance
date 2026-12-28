@@ -71,6 +71,20 @@ npx github:Easy-H/docvenance#v2 init
 
 목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 [`configure.yaml`](configuration.md)의 `nav.folders`에 적은 이름을 쓴다. 적지 않으면 정해 둔 이름(cases→사례, sources→자료 등)이나 폴더 이름이 나온다. 페이지 이름은 문서의 H1이다.
 
+목차의 순서는 `README.md`에 링크한 차례를 따른다. 파일 이름에 번호를 붙이지 않고, 읽히고 싶은 순서로 링크를 적으면 된다. GitHub에서 열어도 그 목록이 차례가 된다.
+
+```markdown
+- [준비](setup/install.md)
+- [첫 글 쓰기](setup/first-page.md)
+- [그림 넣기](visuals/images.md)
+```
+
+- 폴더 안의 순서는 그 폴더의 `README.md`를 따른다. 거기에 링크가 없으면 위 폴더의 `README.md`를 따른다.
+- 폴더(절)의 순서는 그 안의 문서를 처음 링크한 자리로 정한다.
+- 링크하지 않은 문서와 폴더는 뒤에 이름순으로 둔다. 한 폴더 안에서는 문서가 하위 폴더보다 먼저 온다.
+- 소개하는 글 가운데 건 링크도 차례에 든다.
+- 폴더 순서만 따로 정하려면 [`configure.yaml`](configuration.md)의 `nav.order`를 적는다. 링크한 차례보다 먼저다.
+
 `notes.md`와 `notes/README.md`는 주소가 둘 다 `/notes/`라서 함께 둘 수 없다. `notes/index.html` 파일도 마찬가지다. 주소가 겹치면 빌드를 멈추고 겹친 파일을 알리므로, 하나의 이름을 바꾸거나 합친다.
 
 ## 배포 흐름
