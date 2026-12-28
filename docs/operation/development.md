@@ -63,7 +63,7 @@ git push -f origin refs/tags/v2
 
 - 태그를 옮기기 전에는 고친 것이 쓰는 사람에게 가지 않는다. 오류를 고쳤으면 병합한 뒤 태그까지 옮긴다.
 - 되돌릴 때는 `origin/main` 자리에 직전에 `v2`였던 커밋을 적는다. 옮기기 전에 `git rev-parse v2`로 적어 둔다.
-- 설정이나 주소가 호환되지 않게 바뀌면 `v2`는 그대로 두고 새 태그(`v3`)를 만든다. 이때 `build.yml`과 `release.yml`의 `site_ref` 기본값, `site/init.js`, 문서의 `@v2`를 함께 고친다.
+- 설정이나 주소가 호환되지 않게 바뀌면 `v2`는 그대로 두고 새 태그(`v3`)를 만든다. 이때 `build.yml`과 `release.yml`의 `site_ref` 기본값, `site/init.js`, 문서와 `site/cli.js`의 `@v2`, `#v2`를 함께 고친다.
 
 ## 빌더 구조
 

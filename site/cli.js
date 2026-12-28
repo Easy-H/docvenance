@@ -3,7 +3,7 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { Problem } from './text.js';
+import { pagesUrl, Problem } from './text.js';
 import { git } from './gitlog.js';
 
 const HELP = `쓰는 법
@@ -67,9 +67,11 @@ async function main([command, ...args]) {
     for (const f of kept) console.log(`이미 있음 ${f} (고치지 않았습니다)`);
     console.log(`
 다음에 할 일
-  1. 미리 보기: npx github:Easy-H/docvenance preview${dir ? ` ${dir}` : ''}
-  2. ${name ? `https://github.com/${name}/settings/pages` : 'GitHub 저장소의 Settings → Pages'}에서 Source를 「GitHub Actions」로 고릅니다
-  3. 만든 파일을 커밋하고 push합니다`);
+  1. 미리 보기: npx github:Easy-H/docvenance#v2 preview${dir ? ` ${dir}` : ''}
+  2. ${name ? `https://github.com/${name}/settings/pages` : 'GitHub 저장소의 Settings → Pages'}에서 Source를 「GitHub Actions」로 고릅니다(무료 계정은 공개 저장소에서만 됩니다)
+  3. 만든 파일을 커밋하고 push합니다
+
+배포가 끝나면 볼 수 있는 주소: ${name ? pagesUrl(name) : 'https://<주인>.github.io/<저장소>/'}`);
     return true;
   }
   // 미리보기에서는 저장소 이름을 몰라도 볼 수 있게 한다. 원문 보기 같은 GitHub 링크만 맞지 않는다.

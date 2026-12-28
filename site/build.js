@@ -26,7 +26,7 @@ import * as corrections from './corrections.js';
 import * as paper from './paper.js';
 import { annotation, closest, lineIn, withFix, yamlError, yamlLine } from './report.js';
 import { compare, compareAll, esc, isObject, isOutside, join, loose, normal, parent, parseYaml, Problem, quote, readText, relative, replaceOnce, sha256,
-  squeeze, stripFootnoteMarks, stripTags, suffix, unesc, unquote } from './text.js';
+  squeeze, stripFootnoteMarks, stripTags, suffix, unesc, unquote, pagesUrl } from './text.js';
 import * as size from './size.js';
 import * as gitlog from './gitlog.js';
 import { evidence, filesFrom, report, review, scan } from './usage.js';
@@ -401,8 +401,7 @@ function themeStyle(theme) {
 /** 사이트의 절대 주소. 끝에 /를 붙인다. */
 function siteUrl(cfg, repo) {
   if (cfg.url) return cfg.url.replace(/\/+$/, '') + '/';
-  const [owner, name] = repo.split('/'), host = `${owner.toLowerCase()}.github.io`;
-  return name.toLowerCase() === host ? `https://${host}/` : `https://${host}/${name}/`;
+  return pagesUrl(repo);
 }
 
 
