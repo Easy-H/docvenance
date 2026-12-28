@@ -46,7 +46,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `llms.test.js`, `notebook.test.js`, `datadiff.test.js` | `llms.txt`와 문서별 Markdown, Jupyter 노트북, 데이터에서 바뀐 값 |
 | `feedback.test.js`, `report.test.js` | 제안을 받는 방법, 고칠 곳을 알리는 글과 `init` |
 
-- `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. 이때 문서 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.
+- `site/`, `tests/`, `relay/`를 바꿔 `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. `package.json`, 워크플로, `docs/`만 바꿨으면 돌지 않으므로, 확인하려면 `gh workflow run 테스트 --ref <브랜치>`로 직접 실행한다. 이때 문서 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.
 - 바깥 주소는 막고 돌리지만, KaTeX, Vega, PDF, 3D 같은 라이브러리를 불러오는 테스트는 인터넷을 쓴다. 이것들만 실패하면 CDN이 잠시 멈춘 것일 수 있다.
 - `main`에 합쳐도 문서 저장소에는 바로 반영되지 않는다. 문서 저장소는 `v2` 태그의 빌더를 쓴다([내보내기](#내보내기)).
 
@@ -56,11 +56,12 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 
 ```sh
 git fetch origin
-gh run list --branch main --workflow 테스트 --limit 1   # 내보낼 커밋의 테스트가 통과했는지 본다
+gh run list --branch main --workflow 테스트 --limit 1   # 마지막 테스트가 통과했는지와 그 커밋을 본다
 git tag -f v2 origin/main
 git push -f origin refs/tags/v2
 ```
 
+- 마지막 테스트 뒤에 `package.json`이나 워크플로를 바꿨으면, `gh workflow run 테스트 --ref main`으로 돌려 통과한 것을 보고 옮긴다.
 - 태그를 옮기기 전에는 고친 것이 쓰는 사람에게 가지 않는다. 오류를 고쳤으면 병합한 뒤 태그까지 옮긴다.
 - 되돌릴 때는 `origin/main` 자리에 직전에 `v2`였던 커밋을 적는다. 옮기기 전에 `git rev-parse v2`로 적어 둔다.
 - 설정이나 주소가 호환되지 않게 바뀌면 `v2`는 그대로 두고 새 태그(`v3`)를 만든다. 이때 `build.yml`과 `release.yml`의 `site_ref` 기본값, `site/init.js`, 문서와 `site/cli.js`의 `@v2`, `#v2`를 함께 고친다.
