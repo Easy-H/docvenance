@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { dirname, join as path, resolve } from 'node:path';
 import YAML from 'yaml';
-import { copyArchive, filesIn, resolveUrl, share } from './archive.js';
+import { copyArchive, filesIn, resolveUrl, share, verify } from './archive.js';
 import { build, RETRACTED, currentFeedback } from './build.js';
 import * as corrections from './corrections.js';
 import { table } from './csvtable.js';
@@ -462,6 +462,18 @@ function copyPage(from, to, page) {
   }
 }
 
+/** 마지막 판 뒤로 sha까지 바뀐 문서와 자료를 한 줄로. 화면에 보이지 않는 차이를 세지 않게, 만든 HTML이 아니라 원고와 파일을 견준다.
+ *  detail은 그 판의 기록, pages는 지금의 문서 목록, site는 지금 만든 사이트의 폴더다. */
+function sinceRelease(docs, edition, sha, detail, pages, site) {
+  const edited = new Set(git(docs, 'diff', '--name-only', '--no-renames', '--relative', '-z', edition.commit, sha)?.toString().split('\0'));
+  const before = new Set(Object.values(detail.pages).map(d => d.md)), now = new Set(pages.filter(d => !d.hidden).map(d => d.md));
+  const counts = [['수정', [...now].filter(md => before.has(md) && edited.has(md))], ['추가', [...now].filter(md => !before.has(md))], ['삭제', [...before].filter(md => !now.has(md))]]
+    .filter(([, list]) => list.length).map(([name, list]) => `문서 ${name} ${list.length}개`);
+  const data = Object.entries(detail.data).filter(([file, d]) => existsSync(path(site, file)) && sha256(readFileSync(path(site, file))) !== d.hash).length;
+  if (data) counts.push(`자료 수정 ${data}개`);
+  return `${edition.version} 판 뒤로 ${counts.join(', ') || '바뀐 문서가 없습니다'}`;
+}
+
 /** 배포할 사이트를 만든다. folder는 발행한 판과 기록을 두는 폴더다.
  *  local이면 태그를 보고 발행한 판부터 다시 만든다(미리 보기).
  *  publish가 false면 새 판을 내지 않는다(저장할 권한이 없다). noticesOnly면 베타를 마지막으로 성공한 커밋으로 만들고, 지금의 정정과 철회만 반영한다. */
@@ -472,6 +484,7 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
   const head = git(docs, 'log', '-1', '--format=%H')?.toString().trim();
   if (!head) throw new Problem('판을 관리하려면 git 저장소여야 합니다');
   mkdirSync(folder, { recursive: true });
+  if (!local) verify(folder);  // 판을 읽고 발행하기 전에 확인한다. 미리 보기의 폴더는 아래에서 다시 만들 수 있다.
   let record = { editions: [], ...json(path(folder, RECORD), {}) };
   const notes = [], say = (text, warning = false) => {
     notes.push(text);
@@ -534,6 +547,7 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
       }
       const run = dir => build({ ...options, docs: dir, out: beta, quiet: true, result: current, legacy: from !== head, stage: { ...stage, ref: from === head ? 'main' : from } });
       good = from === head ? await run(docs) : await atCommit(docs, from, run);
+      say(sinceRelease(docs, latest, from, detail, current.docs, beta));
       if (noticesOnly && from !== head) {  // 지금의 정정과 철회만 가져온다
         // 사유 문서만 지금의 것으로 바꾼다. 다른 문서는 마지막 베타 그대로 둔다.
         const copied = new Set(), kept = new Map(current.docs.map(d => [d.md, d.page]));
