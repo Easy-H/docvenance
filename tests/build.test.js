@@ -595,3 +595,18 @@ test('site.js에 같은 이름을 두 번 선언하지 않는다', () => {
   assert.ok(names.length > 20);
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
 });
+
+test('목차는 README가 링크한 차례를 따르고, 링크하지 않은 것은 뒤에 이름순으로 둔다', async () => {
+  const make = maker();
+  const nav = async files => [...(await make(files)).page().match(/<nav[^]*?<\/nav>/)[0].matchAll(/<(?:a[^>]*|span)>([^<]+)</g)].map(m => m[1]);
+  const files = {
+    'README.md': '# 처음\n\n[다](다.md) [둘째 절](b/x.md) [첫째 절](a/나.md)\n',
+    '가.md': '# 가\n', '나.md': '# 나\n', '다.md': '# 다\n',
+    'a/가.md': '# a가\n', 'a/나.md': '# a나\n', 'b/x.md': '# x\n', 'b/y.md': '# y\n', 'c/z.md': '# z\n',
+    'b/README.md': '# B\n\n[y](y.md) [x](x.md#없는-자리)\n',
+  };
+  // a는 README가 없어 위의 README를, b는 제 README를 따른다.
+  assert.deepEqual(await nav(files), ['소개', '다', '가', '나', 'B', 'y', 'x', 'a', 'a나', 'a가', 'c', 'z']);
+  // nav.order는 링크한 차례보다 먼저다.
+  assert.deepEqual((await nav({ 'configure.yaml': 'nav: {order: [c, a]}\n' })).filter(t => ['a', 'B', 'c'].includes(t)), ['c', 'a', 'B']);
+});

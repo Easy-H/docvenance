@@ -15,6 +15,7 @@
 // 목차
 // - 폴더 구조를 따른다. 폴더의 README.md가 그 폴더의 첫 페이지이고, README의 H1이 절 이름이 된다.
 // - README가 없는 폴더는 FOLDER_NAMES의 이름을, 거기에도 없으면 폴더 이름을 쓴다.
+// - 순서는 README.md가 링크한 차례다. 링크하지 않은 것은 뒤에 이름순으로 둔다.
 // - 페이지 이름은 문서의 H1이다. 저장소 맨 위 README는 「소개」로 둔다.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join as path, resolve, sep } from 'node:path';
