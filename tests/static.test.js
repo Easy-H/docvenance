@@ -11,7 +11,9 @@ import { commit, maker, read, serve, writeFiles } from './helpers.js';
 
 const RELAY = 'https://relay.example.com', WITH = ['--no-stills', '--endpoint', RELAY], SITE = 'https://owner.github.io/repo/';
 const FILES = { 'README.md': '# 인구 연구\n\n가 지역에는 10명이 살았다.\n\n[인구](a.csv)\n', '사유.md': '# 고친 까닭\n', 'a.csv': '코드,인구\nA,10\n', 'datapackage.json': JSON.stringify({ resources: [{ path: 'a.csv', schema: { fields: [{ name: '코드' }, { name: '인구', type: 'integer' }], primaryKey: '코드' } }] }),
-  'CITATION.cff': 'version: "1"\n', 'configure.yaml': 'corrections:\n  - {doc: README.md, type: correction, date: 2026-01-02, notice: 사유.md}\n' };
+  'configure.yaml': 'version: "1"\ncorrections:\n  - {doc: README.md, type: correction, date: 2026-01-02, notice: 사유.md}\n' };
+
+const config = v => FILES['configure.yaml'].replace('"1"', `"${v}"`);
 
 /** 사이트를 열고, 바깥으로 나간 요청을 [방법, 주소]로 모은다. 접수처만 흉내 내고 나머지는 모두 막는다. */
 async function visit(out, run) {
@@ -59,7 +61,7 @@ async function twice(args) {
   commit(make.docs, '첫 판');
   const first = await make({}, all);
   assert.equal(first.code, 0, first.said);
-  writeFiles(make.docs, { 'README.md': FILES['README.md'].replace('10명', '20명'), 'a.csv': '코드,인구\nA,20\n', 'CITATION.cff': 'version: "2"\n' });
+  writeFiles(make.docs, { 'README.md': FILES['README.md'].replace('10명', '20명'), 'a.csv': '코드,인구\nA,20\n', 'configure.yaml': config(2) });
   commit(make.docs, '둘째 판');
   return make({}, all);
 }
@@ -94,7 +96,7 @@ test('접수처는 제안을 보낼 때 한 번만 부른다', async () => {
 test('10명을 인용한 뒤 20명으로 고치고 설명까지 바꿔도, 인용한 주소마다 그때의 값이 열린다', async () => {
   const make = maker(), archive = join(make.top, 'archive'), kept = [];
   const step = async files => {
-    writeFiles(make.docs, { ...files, 'CITATION.cff': `version: "${kept.length + 1}"\n` });
+    writeFiles(make.docs, { ...files, 'configure.yaml': config(kept.length + 1) });
     commit(make.docs, '고침');
     const r = await make({}, ['--no-stills', '--archive', archive]);
     assert.equal(r.code, 0, r.said);

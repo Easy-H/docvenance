@@ -11,31 +11,31 @@ git 커밋이 있으면 GitHub에 올린 사이트처럼 [정식 판, `/beta/`, 
 | `/v/<판>/` | 그 판의 커밋에서 다시 만든 것 |
 
 - 발행한 판은 배포가 붙인 `edition/<판>` 태그로 찾는다. 저장소를 `git fetch --tags`로 최신으로 해 둔다.
-- `CITATION.cff`의 `version`을 올려 **커밋하면** push하기 전에 새 판의 모습을 볼 수 있다. 커밋하기 전에는 판이 늘지 않는다.
+- `version`([정식 판본](../citation/archive.md))을 올려 **커밋하면** push하기 전에 새 판의 모습을 볼 수 있다. 커밋하기 전에는 판이 늘지 않는다.
 
 ## 준비
 
 [Node.js](https://nodejs.org/ko) 22 이상과 Git이 필요하다. 한 번만 설치한다.
 
 ```sh
-npm install -g github:Easy-H/research-site-kit
+npm install -g github:Easy-H/docvenance
 ```
 
-연구 저장소에는 아무것도 더하지 않는다.
+문서 저장소에는 아무것도 더하지 않는다.
 
 ## 쓰기
 
-연구 저장소 폴더에서 실행하면 브라우저가 열린다. 끝내려면 `Ctrl+C`를 누른다.
+문서 저장소 폴더에서 실행하면 브라우저가 열린다. 끝내려면 `Ctrl+C`를 누른다.
 
 ```sh
-research-site preview
+docvenance preview
 ```
 
-설치하지 않고 한 번만 볼 때는 `npx github:Easy-H/research-site-kit preview`를 쓴다.
+설치하지 않고 한 번만 볼 때는 `npx github:Easy-H/docvenance preview`를 쓴다.
 
 | 옵션 | 뜻 |
 | --- | --- |
-| `문서 폴더` | 다른 폴더의 문서를 본다. 예: `research-site preview ../manchurian-expansion`. [폴더 하나만 배포](getting-started.md#폴더-하나만-사이트로-만들기)한다면 그 폴더를 적는다. 예: `research-site preview docs` |
+| `문서 폴더` | 다른 폴더의 문서를 본다. 예: `docvenance preview ../manchurian-expansion`. [폴더 하나만 배포](getting-started.md#폴더-하나만-사이트로-만들기)한다면 그 폴더를 적는다. 예: `docvenance preview docs` |
 | `--port 번호` | 기본값은 8000이다. 이미 쓰고 있으면 다음 번호를 쓴다 |
 | `--no-open` | 브라우저를 열지 않고 주소만 알린다 |
 | `--repo 주인/이름` | GitHub 저장소. 적지 않으면 git의 `origin` 주소에서 알아낸다 |
@@ -55,7 +55,7 @@ research-site preview
 ## 배포본과 똑같이 만들기
 
 ```sh
-research-site build     # _build/site에 만든다. 정적 그림을 만들 때 Chrome이 필요하다
+docvenance build     # _build/site에 만든다. 정적 그림을 만들 때 Chrome이 필요하다
 npx serve _build/site
 ```
 

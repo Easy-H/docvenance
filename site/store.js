@@ -1,4 +1,4 @@
-// 발행한 판을 연구 저장소의 GitHub Release에 저장하고 되살린다. 워크플로가 저장소 폴더에서 부른다.
+// 발행한 판을 문서 저장소의 GitHub Release에 저장하고 되살린다. 워크플로가 저장소 폴더에서 부른다.
 //
 //   node store.js restore <보관 폴더>   가장 최근의 site-archive-<판 수>.zip을 푼다
 //   node store.js save <보관 폴더>      새 판이 있으면 보관 폴더 전체를 묶어 그 판의 Release에 붙인다

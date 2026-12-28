@@ -35,7 +35,7 @@ test('기본 키로 모든 행을 가려낼 수 있는 표에만 붙인다', asy
 
 test('정렬하고 다음 판에서 행을 더해도, 인용한 판의 같은 행이 열린다', async () => {
   const make = maker(), args = ['--no-stills', '--archive', join(make.top, 'archive')];
-  writeFiles(make.docs, { ...FILES, 'CITATION.cff': 'version: "1"\n' });
+  writeFiles(make.docs, { ...FILES, 'configure.yaml': 'version: "1"\n' });
   commit(make.docs, '첫 판');
   const site = 'https://owner.github.io/repo/', first = await make({}, args);
   assert.equal(first.code, 0, first.said);
@@ -56,7 +56,7 @@ test('정렬하고 다음 판에서 행을 더해도, 인용한 판의 같은 �
     }
     assert.ok(urls[2][1].endsWith('#인구-row-A01-1900') && urls[1][1].endsWith('#인구-row-B~11-1900'), urls.join('\n'));
 
-    writeFiles(make.docs, { 'a.csv': csv('C,1900,99', ROWS[2], 'B-1,1900,31', 'A01,1900,20'), 'CITATION.cff': 'version: "2"\n' });
+    writeFiles(make.docs, { 'a.csv': csv('C,1900,99', ROWS[2], 'B-1,1900,31', 'A01,1900,20'), 'configure.yaml': 'version: "2"\n' });
     commit(make.docs, '고침');
     await make({}, args);
     for (const [n, url] of urls) {

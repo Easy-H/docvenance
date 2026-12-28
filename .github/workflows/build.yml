@@ -1,16 +1,16 @@
-# 연구 저장소가 호출하는 재사용 워크플로: 문서로 사이트를 만들어 GitHub Pages에 올린다.
+# 문서 저장소가 호출하는 재사용 워크플로: 문서로 사이트를 만들어 GitHub Pages에 올린다.
 #
-# 연구 저장소의 .github/workflows/site.yml:
+# 문서 저장소의 .github/workflows/site.yml:
 #   on: { push: { branches: [main] }, workflow_dispatch: }
 #   permissions: { contents: write, pages: write, id-token: write }
 #   concurrency: { group: pages, cancel-in-progress: false, queue: max }
 #   jobs:
 #     site:
-#       uses: Easy-H/research-site-kit/.github/workflows/build.yml@v2
+#       uses: Easy-H/docvenance/.github/workflows/build.yml@v2
 #       with:
 #         feedback_endpoint: https://….workers.dev   # 없으면 제안하기 버튼이 나오지 않는다
 #
-# CITATION.cff의 version을 새 값으로 올리면 정식 판을 발행하고 그 판의 GitHub Release에 저장한다(docs/citation/archive.md).
+# configure.yaml의 version(metadata의 CITATION.cff에 있으면 그것)을 새 값으로 올리면 정식 판을 발행하고 그 판의 GitHub Release에 저장한다(docs/citation/archive.md).
 # 그때 contents: write 권한이 필요하다. 없으면 배포는 하되 새 판은 내지 않는다.
 #
 # PR에서는 with: { deploy: false }로 호출하면 배포 없이 빌드만 확인한다(docs/setup/pull-request.md).
@@ -29,9 +29,9 @@ on:
         type: string
         default: ''
       site_repository:
-        description: 빌더를 가져올 저장소. research-site-kit을 포크했다면 포크한 저장소로 바꾼다
+        description: 빌더를 가져올 저장소. docvenance를 포크했다면 포크한 저장소로 바꾼다
         type: string
-        default: Easy-H/research-site-kit
+        default: Easy-H/docvenance
       site_ref:
         description: 빌더의 브랜치나 태그
         type: string
@@ -65,12 +65,12 @@ jobs:
     permissions:
       contents: read  # 문서의 HTML을 여는 작업에는 저장소 쓰기 권한을 주지 않는다
     steps:
-      - name: 연구 저장소 가져오기
+      - name: 문서 저장소 가져오기
         uses: actions/checkout@v7
         with:
           path: docs
           fetch-depth: 0  # 문서마다 최종 수정일을 넣으려면 전체 git 기록이 필요하다
-      - name: research-site-kit 가져오기
+      - name: docvenance 가져오기
         uses: actions/checkout@v7
         with:
           repository: ${{ inputs.site_repository }}

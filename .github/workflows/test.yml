@@ -1,4 +1,4 @@
-# 빌더 테스트. 연구 저장소들이 main의 빌더를 바로 쓰므로, 고칠 때마다 확인한다.
+# 빌더 테스트. 문서 저장소들이 main의 빌더를 바로 쓰므로, 고칠 때마다 확인한다.
 name: 테스트
 
 on:
@@ -34,7 +34,7 @@ jobs:
       # Chrome은 ubuntu-latest에 들어 있다.
       - run: node --test --test-concurrency=1 --test-force-exit --test-shard=${{ matrix.shard }}/3 tests/*.test.js
 
-  # 연구 저장소가 부르는 워크플로를 이 저장소의 문서로 실제로 돌려 본다. 배포는 하지 않는다.
+  # 문서 저장소가 부르는 워크플로를 이 저장소의 문서로 실제로 돌려 본다. 배포는 하지 않는다.
   workflow:
     uses: ./.github/workflows/build.yml
     with:

@@ -4,7 +4,7 @@ PR을 합치기 전에 배포 없이 사이트를 만들어 본다. 찾을 수 �
 
 ## 붙이기
 
-연구 저장소에 `.github/workflows/check.yml`을 추가한다. 배포용 `site.yml`은 그대로 둔다.
+문서 저장소에 `.github/workflows/check.yml`을 추가한다. 배포용 `site.yml`은 그대로 둔다.
 
 ```yaml
 name: 문서 검증
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    uses: Easy-H/research-site-kit/.github/workflows/build.yml@v2
+    uses: Easy-H/docvenance/.github/workflows/build.yml@v2
     with:
       deploy: false
 ```
@@ -44,7 +44,7 @@ PR에서 데이터를 고치면 실행 요약에 다시 읽을 절이 표로 나
 - 세는 것은 [「근거 자료」](../visuals/data-usage.md)와 같다. 고친 자료를 [출처](../visuals/data-usage.md#출처-적기)로 적은 데이터를 쓴 절도 나온다.
 - 같은 PR에서 표를 빼거나 파일을 지웠으면 「이제 이 자료를 쓰지 않음」, 「파일을 지움」이라고 나온다. 새로 더한 파일과 이름만 바꾼 파일은 나오지 않는다.
 - 링크 없이 글로만 옮겨 적은 수치는 찾지 못한다. 수치를 적은 절에 표를 가리키는 링크를 두면 함께 나온다.
-- 내 컴퓨터에서는 `research-site build --base main`으로 본다. 커밋하지 않은 것도 견준다.
+- 내 컴퓨터에서는 `docvenance build --base main`으로 본다. 커밋하지 않은 것도 견준다.
 
 ## 외부에서 온 PR
 

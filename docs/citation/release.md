@@ -1,12 +1,12 @@
 # 버전과 자료 묶음
 
-연구에 `v1.0` 같은 태그를 올리면 GitHub Release를 만들고, 자료를 묶은 ZIP을 붙인다. 읽는 사람은 저장소를 통째로 받지 않고도 그 버전의 자료를 받아 다시 계산해 볼 수 있다. [Zenodo](https://zenodo.org)를 이으면 버전마다 DOI를 받는 데도 쓴다.
+저장소에 `v1.0` 같은 태그를 올리면 GitHub Release를 만들고, 자료를 묶은 ZIP을 붙인다. 읽는 사람은 저장소를 통째로 받지 않고도 그 버전의 자료를 받아 다시 계산해 볼 수 있다. [Zenodo](https://zenodo.org)를 이으면 버전마다 DOI를 받는 데도 쓴다.
 
 사이트를 배포할 때마다 만들지는 않는다. 어느 시점을 버전으로 알릴지는 태그로 사람이 정한다.
 
 ## 붙이기
 
-연구 저장소에 `.github/workflows/release.yml`을 추가한다. 배포용 `site.yml`은 그대로 둔다.
+문서 저장소에 `.github/workflows/release.yml`을 추가한다. 배포용 `site.yml`은 그대로 둔다.
 
 ```yaml
 name: Release
@@ -17,7 +17,7 @@ permissions:
   contents: write
 jobs:
   release:
-    uses: Easy-H/research-site-kit/.github/workflows/release.yml@v2
+    uses: Easy-H/docvenance/.github/workflows/release.yml@v2
 ```
 
 그런 다음 태그를 올린다.
@@ -68,7 +68,7 @@ git push origin v1.0
 ## 내 컴퓨터에서 만들기
 
 ```bash
-npx github:Easy-H/research-site-kit bundle --version v1.0
+npx github:Easy-H/docvenance bundle --version v1.0
 ```
 
 `_build/release`에 ZIP과 설명(`notes.md`)이 생긴다. 커밋하지 않은 것은 들어가지 않는다. Zenodo나 기관 저장소에 직접 올릴 때 쓴다.

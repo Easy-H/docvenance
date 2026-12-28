@@ -67,7 +67,7 @@ async function site(values, more = {}) {
   const make = maker(), archive = join(make.top, 'archive');
   let r;
   for (const [i, csv] of values.entries()) {
-    writeFiles(make.docs, { ...DOC, ...more, 'a.csv': csv, 'CITATION.cff': `version: "${i + 1}"\n` });
+    writeFiles(make.docs, { ...DOC, ...more, 'a.csv': csv, 'configure.yaml': `version: "${i + 1}"\n` });
     commit(make.docs, `고침 ${i + 1}`, `2026-01-${String(i + 1).padStart(2, '0')}T12:00:00+09:00`);
     r = await make({}, ['--no-stills', '--archive', archive]);
     assert.equal(r.code, 0, r.said);

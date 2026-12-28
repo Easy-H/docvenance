@@ -1,4 +1,4 @@
-// 연구 저장소의 Markdown 문서로 정적 사이트를 만든다.
+// 문서 저장소의 Markdown 문서로 정적 사이트를 만든다.
 //
 // 템플릿은 이 폴더의 template.html, 화면 코드는 assets/, Markdown 문법은 markdown.js에 있다.
 //
@@ -38,11 +38,13 @@ const FOLDER_NAMES = {
 
 const SKIP = new Set(['.git', '.github', 'node_modules', '__pycache__', '.venv', '_build', 'site', 'configure.yaml']);
 
-// 연구 저장소 맨 위의 configure.yaml에서 읽는 설정(없으면 기본값)
+// 문서 저장소 맨 위의 configure.yaml에서 읽는 설정(없으면 기본값)
 const CONFIG_KEYS = {
   title: null,            // 사이트 이름. 없으면 README.md의 H1
   home: null,             // 첫 화면으로 쓸 문서. 없으면 README.md
-  authors: [],            // 저자. 이름이나 {name, orcid, affiliation}. 비우면 저자를 뺀다. authors, doi, license는 적지 않으면 CITATION.cff에서 읽는다
+  version: null,          // 판 번호. 새 값으로 올리면 정식 판을 낸다. false면 판을 관리하지 않는다(editions.js가 커밋에서 읽는다)
+  metadata: null,         // CITATION.cff의 경로. 저자, DOI, 라이선스를 읽고, version이 있으면 위의 값 대신 쓴다
+  authors: [],            // 저자. 이름이나 {name, orcid, affiliation}. 비우면 저자를 뺀다. authors, doi, license는 적지 않으면 metadata에서 읽는다
   doi: null,              // DOI. 문서 머리말에서 바꿀 수 있다(authors, license도)
   license: null,          // CC-BY-4.0 같은 이름이나 {name, url}
   bibliography: [],       // 참고문헌 BibTeX 파일
@@ -98,8 +100,8 @@ const META_MARK = '<!--rs-meta-->';
 const BACKLINKS_MARK = '<!--rs-backlinks-->';  // 템플릿에서 본문 바로 뒤
 
 // 모든 페이지의 푸터에 붙는다. configure.yaml의 footer가 있으면 그 옆에 놓인다.
-const POWERED_BY = '<p class="powered-by">Powered by <a href="https://github.com/Easy-H/research-site-kit" '
-  + 'target="_blank" rel="noopener">research-site-kit</a></p>';
+const POWERED_BY = '<p class="powered-by">Powered by <a href="https://github.com/Easy-H/docvenance" '
+  + 'target="_blank" rel="noopener">docvenance</a></p>';
 
 const nfc = s => s.normalize('NFC');
 const list = v => typeof v === 'string' ? [v] : v;
@@ -264,15 +266,34 @@ function addDataDates(text, page, site, docs, commitOf, changes) {
 
 // ---------------------------------------------------------------- 설정
 
-/** 문서 폴더나 저장소 맨 위의 CITATION.cff에서 읽은 저자, DOI, 라이선스. 폴더 하나만 사이트로 만들어도 이 파일은 저장소 맨 위에 있다. */
-function loadCff(docs, notice) {
-  const top = gitlog.git(docs, 'rev-parse', '--show-toplevel')?.toString().replace(/\n$/, '');
-  const file = [docs, top].filter(Boolean).map(d => path(d, 'CITATION.cff')).find(f => existsSync(f));
-  return file ? paper.fromCff(loose(readFileSync(file)), notice) : {};
+/** metadata에 적은 CITATION.cff에서 읽은 저자, DOI, 라이선스.
+ *  legacy면 발행한 판을 다시 만드는 것이라, 두 설정이 없던 때의 커밋은 그때처럼 문서 폴더나 저장소 맨 위의 것을 읽는다. */
+function loadMetadata(docs, raw, legacy, warn, notice) {
+  const read = (file, name) => paper.fromCff(loose(readFileSync(file)), notice, name);
+  const top = () => gitlog.git(docs, 'rev-parse', '--show-toplevel')?.toString().replace(/\n$/, '');
+  if (!Object.hasOwn(raw, 'metadata')) {
+    const file = [docs, top()].filter(Boolean).map(d => path(d, 'CITATION.cff')).find(f => existsSync(f));
+    if (!file) return {};
+    if (legacy && !Object.hasOwn(raw, 'version')) return read(file, 'CITATION.cff');
+    notice('CITATION.cff는 configure.yaml의 metadata에 적어야 읽습니다. 읽지 않으려면 metadata: false를 적습니다');
+    return {};
+  }
+  const ref = raw.metadata;
+  if (ref === false || ref == null) return {};
+  if (typeof ref !== 'string') {
+    warn('configure.yaml: metadata에는 CITATION.cff의 경로나 false를 적습니다');
+    return {};
+  }
+  const prefix = gitlog.git(docs, 'rev-parse', '--show-prefix')?.toString().trim() ?? '';
+  if (paper.metadataPath(prefix, ref) === null || !existsSync(path(docs, ref))) {
+    warn(`configure.yaml: metadata의 파일이 저장소에 없습니다: ${ref}`);
+    return {};
+  }
+  return read(path(docs, ref), ref);
 }
 
-/** configure.yaml을 읽어 기본값과 합친다. 적지 않은 저자, DOI, 라이선스는 CITATION.cff에서 읽는다. 모르는 키는 경고만 한다. */
-function loadConfig(docs, warn, notice) {
+/** configure.yaml을 읽어 기본값과 합친다. 적지 않은 저자, DOI, 라이선스는 metadata에서 읽는다. 모르는 키는 경고만 한다. */
+function loadConfig(docs, warn, notice, legacy) {
   const file = path(docs, 'configure.yaml');
   let raw = {};
   try {
@@ -284,7 +305,7 @@ function loadConfig(docs, warn, notice) {
     warn('configure.yaml에는 「이름: 값」을 적습니다');
     raw = {};
   }
-  for (const [k, v] of Object.entries(loadCff(docs, notice))) raw[k] ??= v;
+  for (const [k, v] of Object.entries(loadMetadata(docs, raw, legacy, warn, notice))) raw[k] ??= v;
   if (typeof raw.time_machine === 'boolean') raw.time_machine = { enabled: raw.time_machine };
   const kinds = Object.keys(CONFIG_KEYS.number_captions), given = raw.number_captions;
   if (typeof given === 'boolean') {
@@ -423,8 +444,8 @@ function pageMeta({ source, repo, ref, commit, cite, info, seen, retracted, stag
 export const RETRACTED = '<div class="retracted"><strong>철회된 문서입니다.</strong> 인용하기 전에 철회한 까닭을 확인하세요.</div>';
 
 const BETA_NOTES = {
-  unpublished: '베타 · 아직 정식 판본이 없습니다. 연구 중인 자료로, 내용과 데이터가 바뀔 수 있습니다.',
-  beta: '베타 · 연구 중인 문서입니다. 내용과 데이터가 바뀔 수 있습니다. 인용할 때는 정식 판본을 확인해 주세요.',
+  unpublished: '베타 · 아직 정식 판본이 없습니다. 작성 중인 자료로, 내용과 데이터가 바뀔 수 있습니다.',
+  beta: '베타 · 작성 중인 문서입니다. 내용과 데이터가 바뀔 수 있습니다. 인용할 때는 정식 판본을 확인해 주세요.',
 };
 
 
@@ -663,15 +684,16 @@ function searchEntry(url, title, body) {
  *  endpoint: 제안 접수처 주소. 비우면 제안하기 버튼을 넣지 않는다.
  *  base: 견줄 커밋. 적으면 그 뒤로 바뀐 데이터를 쓴 절을 알린다.
  *  stills가 false면 인쇄용 정적 그림을 만들지 않는다.  quiet: 잘못과 알림만 적는다.
- *  stage: 판의 상태(editions.js가 넣는다). {kind, …}. result: 적으면 만든 것의 정보를 담는다. */
-export async function build({ docs, repo, endpoint = '', out, base = null, stills = true, quiet = false, log = 'all', stage = null, result = null }) {
+ *  stage: 판의 상태(editions.js가 넣는다). {kind, …}. result: 적으면 만든 것의 정보를 담는다.
+ *  legacy: 옛 커밋을 다시 만든다(loadMetadata). sized: 사이트 크기를 알린다. */
+export async function build({ docs, repo, endpoint = '', out, base = null, stills = true, quiet = false, log = 'all', stage = null, result = null, legacy = false, sized = !stage }) {
   docs = resolve(docs);
   out = resolve(out);
   if (!statSync(docs, { throwIfNoEntry: false })?.isDirectory()) throw new Problem(`${docs} 폴더가 없습니다`);
   if ((docs + sep).startsWith(out + sep)) throw new Problem(`${out}에는 문서가 있어 사이트를 만들 수 없습니다(만들기 전에 비우는 폴더입니다)`);
   const warnings = [], notices = [], snaps = [];  // warnings: 하나라도 있으면 빌드가 실패한다  notices: 알리기만 한다
   const warn = w => warnings.push(w), notice = w => notices.push(w);
-  const cfg = loadConfig(docs, warn, notice), tm = cfg.time_machine;
+  const cfg = loadConfig(docs, warn, notice, legacy), tm = cfg.time_machine;
   if (tm.enabled) notice('configure.yaml: time_machine은 없어졌습니다. 지난 판은 정식 판본으로 보고 비교합니다');
   const isStable = stage?.kind === 'stable', isBeta = stage?.kind === 'beta', ref = stage?.ref ?? 'main';
 
@@ -887,7 +909,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
   }
   if (changes.length && !files.has('data-feed.xml')) writeFileSync(path(out, 'data-feed.xml'), feed.dataAtom(changes, siteName, quote(site.url, ':/'), repo.split('/')[0]));
   writeFileSync(path(out, '.nojekyll'), '');
-  if (!stage) size.report(out, false, { notice, warn, say: quiet ? () => {} : s => console.log(s) });
+  if (sized) size.report(out, false, { notice, warn, say: quiet ? () => {} : s => console.log(s) });
 
   if (base) report(review(docs, base, docsRead, { number_sections: cfg.number_sections, number_captions: captionKinds(cfg), bib: refs }), notice, s => console.log(s));
 

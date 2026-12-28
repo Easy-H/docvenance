@@ -75,7 +75,7 @@ function references(d, source) {
 
 /** llms.txt와 index.md에 적는 판의 상태. */
 export const status = ({ kind, version }) => kind === 'stable' ? `정식 판본 ${version}. 인용 전에 정정·철회 이력을 확인해 주세요.`
-  : kind === 'beta' ? '베타 · 연구 중인 문서입니다. 내용과 데이터가 바뀔 수 있습니다.' : '베타 · 아직 정식 판본이 없습니다.';
+  : kind === 'beta' ? '베타 · 작성 중인 문서입니다. 내용과 데이터가 바뀔 수 있습니다.' : '베타 · 아직 정식 판본이 없습니다.';
 
 const TYPES = { correction: '정정한 문서입니다', retraction: '철회된 문서입니다' };
 
@@ -136,7 +136,7 @@ export function index(site, { status: state = '', siteName, summary, docs, about
   const section = (name, rows) => rows.length ? `\n## ${name}\n\n${rows.join('\n')}\n` : '';
   return `# ${squeeze(siteName)}\n\n${summary ? `> ${squeeze(summary)}\n\n` : ''}`
     + `${state || '지금 공개된 문서다. 내용은 바뀔 수 있으므로, 인용할 때는 각 문서 첫머리의 「인용한 판」 주소를 확인한다.'}${corrections ? ' 정정과 철회 이력도 함께 확인한다.' : ''}\n`
-    + section('연구 문서', docs.filter(d => !retracted(d)).map(entry))
+    + section('문서', docs.filter(d => !retracted(d)).map(entry))
     + section('근거 자료', [...data, ...dictionaries(site, data, read)].map(file))
     + section('인용과 검증', cite)
     + section('철회된 문서', docs.filter(retracted).map(entry));

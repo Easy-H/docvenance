@@ -22,7 +22,7 @@ const FILES = {
   '거둠.md': '# 거둔 글\n\n틀린 결론.\n', '사유.md': '# 사유\n\n중복 집계.\n', '숨김.md': '# 숨김\n\n숨긴말 [표](data/b.csv)\n',
   'data/a.csv': 'x\n1\n', 'data/b.csv': 'x\n1\n', 'data/datapackage.json': '{"resources": [{"path": "a.csv", "schema": {"fields": [{"name": "x"}]}}]}',
   'r.bib': '@book{k, title={책}, author={홍길동}, year={2020}}\n', 'CITATION.cff': 'cff-version: 1.2.0\nauthors: [{family-names: 홍, given-names: 길동}]\n',
-  'configure.yaml': 'bibliography: r.bib\nnav: {hide: [숨김.md]}\ncorrections:\n  - {doc: 거둠.md, type: retraction, date: 2026-01-02, notice: 사유.md}\n',
+  'configure.yaml': 'bibliography: r.bib\nmetadata: CITATION.cff\nnav: {hide: [숨김.md]}\ncorrections:\n  - {doc: 거둠.md, type: retraction, date: 2026-01-02, notice: 사유.md}\n',
 };
 
 test('llms.txt와 문서별 Markdown을 만들고, 숨긴 문서는 색인과 검색에서 뺀다', async () => {
@@ -58,7 +58,7 @@ test('llms.txt와 문서별 Markdown을 만들고, 숨긴 문서는 색인과 �
 
 test('발행한 판의 Markdown은 그 판의 것이다', async () => {
   const make = maker(), archive = join(make.top, 'archive'), args = ['--no-stills', '--archive', archive];
-  await make({ 'README.md': '# 가\n\n옛 글\n\n[표](a.csv)\n', 'a.csv': 'x\n1\n', 'CITATION.cff': 'version: "1"\n' });
+  await make({ 'README.md': '# 가\n\n옛 글\n\n[표](a.csv)\n', 'a.csv': 'x\n1\n', 'configure.yaml': 'version: "1"\n' });
   commit(make.docs, '처음');
   await make({}, args);
   writeFiles(make.docs, { 'README.md': '# 가\n\n새 글\n' });

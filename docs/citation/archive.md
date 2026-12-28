@@ -1,10 +1,15 @@
 # 정식 판본과 베타
 
-`CITATION.cff`의 `version`을 새 값으로 올려 배포하면 그때의 사이트를 정식 판본으로 고정한다. 인용한 주소는 뒤에 문서를 고쳐도 그대로 열리고, 그 뒤의 수정은 `/beta/`에 따로 보인다.
+`configure.yaml`의 `version`을 새 값으로 올려 배포하면 그때의 사이트를 정식 판본으로 고정한다. 인용한 주소는 뒤에 문서를 고쳐도 그대로 열리고, 그 뒤의 수정은 `/beta/`에 따로 보인다.
 
 ```yaml
-cff-version: 1.2.0
-version: "1.0"        # 따옴표로 감싼다. 이 값을 바꾸면 새 판이 나온다
+version: 1.0          # 이 값을 바꾸면 새 판이 나온다. false면 판을 관리하지 않는다
+```
+
+`CITATION.cff`에서 번호를 관리하려면 그 경로를 `metadata`에 적는다. 그 파일에 `version`이 있으면 `configure.yaml`의 `version`보다 우선한다.
+
+```yaml
+metadata: CITATION.cff
 ```
 
 `site.yml`에는 판을 저장할 권한과 배포가 겹치지 않게 하는 설정을 적는다.
@@ -20,7 +25,7 @@ concurrency:
   queue: max
 jobs:
   site:
-    uses: Easy-H/research-site-kit/.github/workflows/build.yml@v2
+    uses: Easy-H/docvenance/.github/workflows/build.yml@v2
 ```
 
 ## 주소
@@ -32,16 +37,22 @@ jobs:
 | `<사이트>/v/<판>/` | 발행한 때 그대로의 사이트 한 벌. 다시 만들지 않는다 |
 | `<사이트>/versions/` | 판본 목록과, 판마다 앞 판과 달라진 내용 |
 
-**첫 판을 발행하기 전**에는 가장 최근 커밋을 `<사이트>/`에 보이고 「베타 · 아직 정식 판본이 없습니다」라고 적는다. 이때는 「인용」이 없다. 「베타 링크 복사」는 처음부터 `/beta/` 주소를 복사하므로, 발행한 뒤에도 그 링크는 최신 작업본을 가리킨다.
+**판 번호는 있는데 첫 판을 아직 발행하지 못했으면**(권한이 없거나 원고에 잘못이 있을 때) 가장 최근 커밋을 `<사이트>/`에 보이고 「베타 · 아직 정식 판본이 없습니다」라고 적는다. 이때는 「인용」이 없다. 「베타 링크 복사」는 처음부터 `/beta/` 주소를 복사하므로, 발행한 뒤에도 그 링크는 최신 작업본을 가리킨다.
 
 ## 판이 나오는 때
 
-| `version` | 하는 일 |
+| 판 번호 | 하는 일 |
 | --- | --- |
 | 처음 쓰는 값 | 그 값이 처음 적힌 커밋을 새 판으로 발행한다 |
-| 마지막 판과 같음, 전에 쓴 값, 없음, 읽을 수 없음 | 새 판을 내지 않고 지금의 정식 판을 그대로 둔다. 까닭은 빌드 기록에 적는다 |
+| 마지막 판과 같음, 전에 쓴 값 | 새 판을 내지 않고 지금의 정식 판을 그대로 둔다 |
+| `metadata`의 파일이 없거나 읽을 수 없음 | 위와 같다. 까닭은 빌드 기록에 적는다 |
+| 없음, `version: false` | 판을 관리하지 않는다. 이미 낸 판이 있으면 새 판만 내지 않고 그대로 둔다 |
 
-- 문서 폴더의 `CITATION.cff`를 먼저 읽고, 없으면 저장소 맨 위의 것을 읽는다. `cff-version`, `preferred-citation`, DOI, git 태그는 판 번호로 보지 않는다.
+**판을 관리하지 않으면**(기본값) 가장 최근 커밋을 `<사이트>/`에 보이고, 「인용」에는 그 커밋의 주소가 들어간다. 「베타」 표시, `/beta/`, `/versions/`는 없다.
+
+- `version: false`는 `metadata`의 `version`보다 우선한다.
+- `metadata`의 경로는 문서 폴더에서 본 것이다. 저장소 맨 위의 파일은 `../CITATION.cff`처럼 적는다.
+- `cff-version`, `preferred-citation`, DOI, git 태그는 판 번호로 보지 않는다.
 - 판 번호를 올린 커밋과 그 뒤의 수정을 한꺼번에 올려도, 뒤의 수정은 그 판에 섞이지 않고 `/beta/`에만 보인다.
 - 발행할 커밋에 끊긴 링크 같은 잘못이 있으면 발행하지 않는다. 고쳐서 올리면 그 판 번호로 발행한다.
 - 워크플로에 `contents: write`가 없으면 배포는 하되 새 판을 내지 않고 알린다.
@@ -71,14 +82,14 @@ on:
         default: false
 jobs:
   site:
-    uses: Easy-H/research-site-kit/.github/workflows/build.yml@v2
+    uses: Easy-H/docvenance/.github/workflows/build.yml@v2
     with:
       notices_only: ${{ inputs.notices_only || false }}
 ```
 
 ## 저장
 
-발행한 판은 연구 저장소의 GitHub Release에 저장한다. 직접 만들거나 올릴 것은 없다.
+발행한 판은 문서 저장소의 GitHub Release에 저장한다. 직접 만들거나 올릴 것은 없다.
 
 - 새 판을 발행하면 `edition/<판>` 태그의 Release(「1.0 판」)가 생기고 `site-archive-<판 수>.zip`이 붙는다. ZIP 하나에 지금까지의 모든 판이 담겨, 배포할 때는 가장 최근의 것만 받는다. 일반 수정 배포는 Release를 만들지 않는다.
 - 이 Release와 `edition/` 태그는 지우지 않는다. 지우면 인용한 주소가 열리지 않는다. 태그는 있는데 판을 찾을 수 없거나 Release 목록을 읽지 못하면 배포하지 않는다.
@@ -92,6 +103,7 @@ jobs:
 
 ## 전에 쓰던 방식에서 옮기기
 
+- `CITATION.cff`만 두던 저장소는 `configure.yaml`에 `metadata: CITATION.cff`를 적는다. 적지 않으면 판 번호, 저자, DOI, 라이선스를 읽지 않고 빌드 기록에 알린다. 적기 전에 낸 판은 그때처럼 `CITATION.cff`를 읽어 다시 만든다.
 - `archive_versions` 입력은 없어졌다. `site.yml`에 적혀 있으면 지운다.
 - 전에 보관한 `<사이트>/v/<커밋>/` 페이지는 그대로 열린다. `site-archive` 브랜치에 있던 것은 첫 판을 발행할 때 ZIP에 함께 담는다. 더는 브랜치에 쓰지 않으므로, 첫 판의 Release가 생기고 옛 주소가 열리는 것을 확인한 뒤에는 브랜치를 지워도 된다.
 - 타임머신은 없어졌다. `configure.yaml`의 `time_machine`은 있어도 빌드가 실패하지 않는다. 타임머신으로 복사한 `?v=<커밋>` 주소는 최신 정식 판을 열고, 그 판이 아니라는 것과 GitHub의 그 커밋을 알린다.

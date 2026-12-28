@@ -128,7 +128,7 @@ test('잘못 적은 datapackage.json도 빌드를 막지 않는다', async () =>
 });
 
 browserTest('열 설명은 접혀 있고, 옛 판에서는 그때의 설명을 보이며, 펼쳐 둔 것만 인쇄한다', async open => {
-  const make = maker(), files = title => ({ 'README.md': DOC + title, 'g.vl.json': GRAPH, 'data/a.csv': CSV, 'CITATION.cff': `version: "${title === '옛 이름' ? 1 : 2}"\n`,
+  const make = maker(), files = title => ({ 'README.md': DOC + title, 'g.vl.json': GRAPH, 'data/a.csv': CSV, 'configure.yaml': `version: "${title === '옛 이름' ? 1 : 2}"\n`,
     'data/datapackage.json': pack({ path: 'a.csv', schema: { fields: [FIELDS[0], { ...FIELDS[1], title }] } }) });
   let r;
   for (const title of ['옛 이름', '새 이름']) {

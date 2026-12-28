@@ -1,11 +1,13 @@
-# research-site-kit
+# docvenance
 
-연구 저장소의 Markdown 문서를 웹 사이트로 만들고, 사이트에서 받은 제안을 해당 저장소의 GitHub 이슈로 등록한다. 연구 저장소에는 문서와 짧은 호출 워크플로 하나만 둔다.
+**근거와 변경 이력을 추적할 수 있는 문서 사이트를 자동으로 만든다.** 문서가 쓰는 데이터와 출처, 바뀐 값, 정정과 철회, 인용할 수 있는 정식 판을 사이트에서 확인한다. 연구 기록, 보고서, 정책과 규격 문서처럼 「무엇을 근거로, 언제 바뀌었는가」가 중요한 글에 쓴다.
+
+문서 저장소의 Markdown 문서를 웹 사이트로 만들고, 사이트에서 받은 제안을 해당 저장소의 GitHub 이슈로 등록한다. 문서 저장소에는 문서와 짧은 호출 워크플로 하나만 둔다.
 
 **그림은 코드가 아니라 선언으로 적는다.** 무엇을 어떻게 보일지 적은 파일을 저장소에 두고, 문서에서는 링크만 건다. 빌더가 그 자리에 그림을 펼친다. 그래프는 Vega-Lite, 순서도는 Mermaid 같은 선언적 시각화 문법을 쓰므로 이 빌더가 없어도 다른 도구에서 열 수 있다.
 
 ```
-.github/workflows/build.yml  재사용 워크플로. 연구 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
+.github/workflows/build.yml  재사용 워크플로. 문서 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
 site/                        사이트 빌더(명령 cli.js, build.js와 기능별 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 docs/                        기능별 문서
@@ -17,12 +19,12 @@ docs/                        기능별 문서
 tests/                       빌더 테스트
 ```
 
-처음이라면 [연구 저장소에 사이트 붙이기](docs/setup/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
+처음이라면 [문서 저장소에 사이트 붙이기](docs/setup/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
 
-배포하기 전에 내 컴퓨터에서 바로 볼 수도 있다. 연구 저장소 폴더에서 실행한다([자세히](docs/setup/preview.md)).
+배포하기 전에 내 컴퓨터에서 바로 볼 수도 있다. 문서 저장소 폴더에서 실행한다([자세히](docs/setup/preview.md)).
 
 ```sh
-npx github:Easy-H/research-site-kit preview
+npx github:Easy-H/docvenance preview
 ```
 
 ## 문서
@@ -31,7 +33,7 @@ npx github:Easy-H/research-site-kit preview
 
 | 문서 | 내용 |
 | --- | --- |
-| [연구 저장소에 사이트 붙이기](docs/setup/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
+| [문서 저장소에 사이트 붙이기](docs/setup/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
 | [설정(configure.yaml)](docs/setup/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, CSS, 목차 순서 |
 | [내 컴퓨터에서 미리 보기](docs/setup/preview.md) | 저장할 때마다 새로고침되는 사이트로 보며 글쓰기 |
 | [PR 검증](docs/setup/pull-request.md) | 합치기 전에 배포 없이 빌드를 확인하고 미리보기 받기 |
@@ -72,8 +74,8 @@ npx github:Easy-H/research-site-kit preview
 
 | 문서 | 내용 |
 | --- | --- |
-| [수정일, 인용, 저자 정보](docs/citation/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스, `CITATION.cff` |
-| [정식 판본과 베타](docs/citation/archive.md) | `CITATION.cff`의 `version`으로 판을 고정하고, 앞 판과 비교하기 |
+| [수정일, 인용, 저자 정보](docs/citation/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스, `metadata`로 읽는 `CITATION.cff` |
+| [정식 판본과 베타](docs/citation/archive.md) | `version`으로 판을 고정하고, 앞 판과 비교하기 |
 | [AI 도구용 안내](docs/setup/llms.md) | `llms.txt`와 문서별 Markdown을 자동으로 만들기 |
 | [정정과 철회](docs/citation/corrections.md) | 고치거나 거둔 결과를 문서 위와 모은 페이지에 알리기 |
 | [버전과 자료 묶음](docs/citation/release.md) | 태그를 올리면 GitHub Release에 자료 ZIP을 붙이기, Zenodo로 DOI 받기 |
@@ -93,6 +95,6 @@ npx github:Easy-H/research-site-kit preview
 
 ## 라이선스
 
-[MIT](LICENSE). 이 빌더로 만든 연구 문서와 데이터에는 적용되지 않는다. 문서의 라이선스는 [`configure.yaml`](docs/citation/page-info.md)에 따로 적는다.
+[MIT](LICENSE). 이 빌더로 만든 문서와 데이터에는 적용되지 않는다. 문서의 라이선스는 [`configure.yaml`](docs/citation/page-info.md)에 따로 적는다.
 
 지도 바탕의 해안선(`site/assets/land.json`)은 퍼블릭 도메인인 [Natural Earth](https://www.naturalearthdata.com) 1:50m 자료다.

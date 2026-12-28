@@ -2,7 +2,7 @@
 
 저장소 안의 끊긴 링크는 빌드할 때마다 찾는다. 바깥 사이트의 주소는 상대 서버의 사정에 따라 결과가 달라지므로 빌드에서 검사하지 않는다. 필요할 때 [lychee](https://github.com/lycheeverse/lychee)로 직접 확인한다.
 
-연구 저장소에 `.github/workflows/links.yml`을 추가하고, 확인할 때 저장소의 Actions에서 「외부 링크」를 골라 「Run workflow」를 누른다.
+문서 저장소에 `.github/workflows/links.yml`을 추가하고, 확인할 때 저장소의 Actions에서 「외부 링크」를 골라 「Run workflow」를 누른다.
 
 ```yaml
 name: 외부 링크
@@ -32,7 +32,7 @@ jobs:
 
 - 사라진 페이지는 [Internet Archive](https://web.archive.org)에서 옛 모습을 찾아 그 주소로 바꾼다. 앞으로 인용할 페이지도 여기에 저장해 두면 사라져도 확인할 수 있다.
 - 논문은 웹 주소보다 DOI로 적는 편이 오래간다.
-- 정해진 시각마다 돌리지 않는다([철칙 6번](principles.md#6-핵심-연구-기능은-정적-호스팅만으로-동작한다)).
+- 정해진 시각마다 돌리지 않는다([철칙 6번](principles.md#6-핵심-기능은-정적-호스팅만으로-동작한다)).
 
 ---
 
