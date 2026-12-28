@@ -42,7 +42,7 @@ export function writePages(job, docsRead) {
     const cut = body.startsWith('<h1') ? body.indexOf('</h1>') + '</h1>\n'.length : 0;
     const values = {
       ...commonValues(job, root), lang_switch: langSwitch(site, page), title: esc(titles.get(md)), toc: tocHtml(d.toc), nav: site.navHtml(tree, md),
-      link_preview: linkPreview(title, siteName, d.summary, d.url) + paper.head(d.info, title, d.url, commit?.date)
+      link_preview: linkPreview(title, siteName, d.summary, d.url) + paper.head(d.info, title, d.url, commit?.date, job.site.file(md) === md ? job.site.original : job.site.lang)
         + feedLink(job, root) + (isBeta ? '\n<meta name="robots" content="noindex">' : ''),
       content: body.slice(0, cut) + META_MARK + body.slice(cut),
       doc_path: esc(site.source(md)), math_css: hasMath ? MATH_CSS : '',

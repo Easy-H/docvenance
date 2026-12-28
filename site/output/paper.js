@@ -134,7 +134,8 @@ export function items(p) {
 }
 
 /** 검색 엔진과 Zotero 같은 문헌 관리 도구가 읽는 정보. */
-export function head(p, title, url, date) {
+/** language는 그 문서를 쓴 언어다. */
+export function head(p, title, url, date, language) {
   if (!p.authors.length && !p.doi && !p.license) return '';
   const tags = [['citation_title', title]];
   for (const a of p.authors) {
@@ -144,8 +145,8 @@ export function head(p, title, url, date) {
   }
   if (date) tags.push(['citation_publication_date', date.replaceAll('-', '/')]);
   if (p.doi) tags.push(['citation_doi', p.doi]);
-  tags.push(['citation_public_url', url], ['citation_language', 'ko']);
-  const data = { '@context': 'https://schema.org', '@type': 'ScholarlyArticle', headline: title, url, inLanguage: 'ko' };
+  tags.push(['citation_public_url', url], ['citation_language', language]);
+  const data = { '@context': 'https://schema.org', '@type': 'ScholarlyArticle', headline: title, url, inLanguage: language };
   if (p.authors.length) {
     data.author = p.authors.map(a => ({
       '@type': a.name.startsWith('{') ? 'Organization' : 'Person', name: bare(a.name),
