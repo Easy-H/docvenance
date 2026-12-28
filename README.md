@@ -21,6 +21,8 @@ tests/                       빌더 테스트
 
 처음이라면 [문서 저장소에 사이트 붙이기](docs/setup/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
 
+`npx github:Easy-H/docvenance init`을 실행하면 필요한 파일이 만들어진다.
+
 배포하기 전에 내 컴퓨터에서 바로 볼 수도 있다. 문서 저장소 폴더에서 실행한다([자세히](docs/setup/preview.md)).
 
 ```sh

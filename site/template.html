@@ -14,7 +14,7 @@ $custom_css
   (function () { var r = document.documentElement, t = localStorage.getItem('rs-theme') || '$default_theme'; r.classList.remove('no-js'); if (t) r.dataset.theme = t; })();
 </script>
 </head>
-<body data-ver="$ver" data-root="$root" data-repo="$repo" data-endpoint="$endpoint" data-doc="$doc_path" data-csv-rows="$csv_rows" data-aliases="$aliases">
+<body data-ver="$ver" data-root="$root" data-repo="$repo" data-endpoint="$endpoint" data-fb-via="$fb_via" data-doc="$doc_path" data-csv-rows="$csv_rows" data-aliases="$aliases">
 <header class="topbar">
   <button class="icon-btn nav-toggle" type="button" aria-label="목차 열기" data-nav-toggle><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="site-name" href="$root">$site_name</a>
@@ -75,6 +75,7 @@ $content
     <label><span>근거 자료 <span class="opt">(선택: 사료, 논문, 쪽수 등)</span></span>
       <textarea name="evidence" rows="3" maxlength="5000"></textarea>
     </label>
+    <!-- relay:start -->
     <label class="check"><input type="checkbox" name="consent"> 연락처를 공개 이슈에 함께 올리는 데 동의합니다</label>
     <label hidden data-fb-contact><span>연락처 <span class="opt">(이메일 등, 공개됩니다)</span></span>
       <input type="text" name="contact" maxlength="200" autocomplete="email">
@@ -82,7 +83,16 @@ $content
     <p class="note" data-fb-no-contact>동의하지 않으면 연락처는 받지 않습니다.</p>
     <div class="hp" aria-hidden="true"><label>웹사이트 <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <p class="note">보내 주신 내용은 이 저장소의 <strong>공개 GitHub 이슈</strong>로 올라갑니다. 로그인은 필요 없습니다.</p>
+    <!-- relay:end -->
+    <!-- github:start -->
+    <p class="note">GitHub의 새 이슈 화면이 열립니다. 거기서 확인하고 등록해야 접수됩니다. <strong>GitHub 계정</strong>이 필요하고, 내용은 공개됩니다.</p>
+    <!-- github:end -->
+    <!-- relay:start -->
     <button class="primary" type="submit">보내기</button>
+    <!-- relay:end -->
+    <!-- github:start -->
+    <button class="primary" type="submit">GitHub에서 등록하기</button>
+    <!-- github:end -->
     <p class="status" role="status" data-fb-status></p>
   </form>
 </dialog>

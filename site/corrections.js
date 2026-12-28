@@ -17,14 +17,14 @@ const dateOf = v => {
 };
 
 /** 설정을 읽어 최신부터 [{doc, type, date, notice, versions, replacement}]. 잘못 적은 것은 알리고 뺀다. */
-export function read(given, docs, warn) {
+export function read(given, docs, warn, at = () => 'configure.yaml: ') {
   const out = [];
   if (!Array.isArray(given)) {
-    warn('configure.yaml: corrections에는 정정과 철회의 목록을 적습니다');
+    warn(`${at('corrections')}corrections에는 정정과 철회의 목록을 적습니다`, 'corrections:\n    - {doc: a.md, type: correction, date: 2026-01-31, notice: notice.md}');
     return out;
   }
   given.forEach((c, i) => {
-    const wrong = [], where = `configure.yaml: corrections의 ${i + 1}번째`;
+    const wrong = [], where = `${at('corrections', i)}corrections의 ${i + 1}번째`;
     if (!isObject(c)) return warn(`${where}: doc, type, date, notice를 적습니다`);
     for (const k of Object.keys(c)) if (!KEYS.includes(k)) wrong.push(`알 수 없는 항목 ${k}`);
     const file = k => typeof c[k] === 'string' && c[k].trim() ? normal(c[k].trim()) : null, date = dateOf(c.date), versions = c.versions ?? [];

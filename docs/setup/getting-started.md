@@ -1,5 +1,17 @@
 # 문서 저장소에 사이트 붙이기
 
+## 명령으로 만들기
+
+문서 저장소 폴더에서 실행한다(Node.js 22 이상). 문서를 폴더 하나에만 두었으면 `init docs`처럼 폴더를 적는다.
+
+```sh
+npx github:Easy-H/docvenance init
+```
+
+`.github/workflows/`의 `site.yml`(배포)과 `check.yml`([PR 검증](pull-request.md)), 에이전트 지침 파일만 [사이트에서 빼는](configuration.md#사이트에서-빼기) [`configure.yaml`](configuration.md)을 만들고, `README.md`가 없으면 첫 화면도 만든다. 이미 있는 파일은 고치지 않는다. 그다음 Settings → Pages에서 Source를 「GitHub Actions」로 고르고 push한다.
+
+## 직접 만들기
+
 1. `.github/workflows/site.yml`을 추가한다.
 
    ```yaml
@@ -34,7 +46,7 @@
 
 | 입력 | 기본값 | 뜻 |
 | --- | --- | --- |
-| `feedback_endpoint` | 비어 있음 | 제안 접수처 주소. 비우면 제안하기 버튼과 모달을 넣지 않는다 |
+| `feedback_endpoint` | 비어 있음 | 제안 접수처 주소. 비우면 [`configure.yaml`의 `feedback`](../operation/feedback.md)을 따른다 |
 | `docs_dir` | 비어 있음 | 사이트로 만들 폴더. 비우면 저장소 전체([폴더 하나만 사이트로 만들기](#폴더-하나만-사이트로-만들기)) |
 | `site_repository` | `Easy-H/docvenance` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
 | `site_ref` | `v2` | 빌더의 브랜치나 태그 |
