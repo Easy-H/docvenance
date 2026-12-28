@@ -2,3 +2,11 @@
 exclude: [operation/development.md, operation/principles.md]   # 빌더를 고치는 사람이 볼 문서는 GitHub에서 본다
 feedback:
   mode: github-url   # 접수처 없이 GitHub의 새 이슈 화면을 연다
+nav:
+  order: [setup, writing, visuals, citation, operation]   # docs/README.md의 「문서」 차례와 같게 둔다
+  folders:
+    setup: 시작과 설정
+    writing: 글쓰기
+    visuals: 그림과 데이터
+    citation: 인용과 판본
+    operation: 제안 받기와 운영
