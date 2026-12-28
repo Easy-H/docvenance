@@ -16,7 +16,7 @@ bibliography: refs.bib            # 참고문헌 BibTeX 파일. 여럿이면 [a.
 url: https://example.com/         # 사이트 주소. 없으면 https://<주인>.github.io/<저장소>/
 footer: |                         # 모든 페이지 아래에 붙는 Markdown. 옆에 「Powered by docvenance」가 붙는다
   ○○대학교 △△연구실 · [홈페이지](https://example.com) · 문의 lab@example.com
-language: ko                      # ko | en. 화면의 언어. 아래 「화면의 언어」
+language: ko                      # ko | en. 문서와 화면의 언어. 아래 「화면의 언어」
 theme:
   accent: "#3949ab"               # 강조색(링크, 버튼, 현재 위치)
   accent_dark: "#8c9eff"          # 어두운 테마의 강조색. 없으면 accent
@@ -28,7 +28,7 @@ theme:
 exclude: [AGENTS.md, CLAUDE.md, drafts]   # 사이트에 넣지 않을 파일이나 폴더. 아래 「사이트에서 빼기」
 nav:
   hide: [README.md]               # 목차에서 뺄 문서(페이지는 만든다)
-  folders:                        # README 없는 폴더의 표시 이름
+  folders:                        # README 없는 폴더의 표시 이름.
     cases: 사례
   order: [cases, sources]         # 절(폴더) 순서. 적지 않으면 README.md에 링크한 차례(getting-started.md의 「목차 규칙」)
 backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다
@@ -50,7 +50,7 @@ number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같�
 
 `language: en`을 적으면 버튼, 검색, 변경 이력, 인용, 판본, 정정 안내, 그림과 표의 번호(Figure 1, Table 1, Chart 1) 같은 화면의 글이 영어가 된다. 피드, `llms.txt`, 문서별 Markdown의 안내도 영어다.
 
-- 문서의 글은 번역하지 않는다. 저장소 전체에 하나의 언어를 쓴다.
+- `language`는 문서를 쓴 언어다. 빌더가 문서를 번역하지는 않는다. 다른 언어로도 보이려면 [번역 문서](../writing/translation.md)를 더한다.
 - 링크의 글에 번호를 적었으면 영어 표기(`Table 1`, `Figure 2`, `Chart 3`, `Eq. (1)`, `Section 1.2`)를 실제 번호로 바꾼다.
 - 빌드 경고와 명령의 안내는 한국어다.
 - 접수처를 쓰면 등록되는 이슈의 항목 이름은 한국어다. `feedback.mode: github-url`은 영어로 적는다.

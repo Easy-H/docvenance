@@ -42,7 +42,10 @@ export async function buildStable(options, record, edition, out, more = {}, log 
     url: `rs-site:versions/${e.dir}/changes/`, pages: c.pages.map(p => ({ title: p.title, url: `rs-site:${quote(under(p.page), '/')}` })) })));
   const good = await atCommit(options.docs, commit, docs => build({ ...options, docs, out, base: null, quiet: true, log: 'none', result, legacy: true, ...log,
     stage: { kind: 'stable', version: edition.version, dir: edition.dir, date: edition.date, ref: commit, changes, ...more } }));
-  if (existsSync(path(out, 'data-feed.xml'))) writeFileSync(path(out, 'data-feed.xml'), read(path(out, 'data-feed.xml')).replaceAll('rs-site:', quote(result.url, ':/')));
+  for (const prefix of ['', ...Object.keys(result.translated).map(l => `${l}/`)]) {
+    const feed = path(out, prefix, 'data-feed.xml');
+    if (existsSync(feed)) writeFileSync(feed, read(feed).replaceAll('rs-site:', quote(result.url, ':/')));
+  }
   return { good, result };
 }
 

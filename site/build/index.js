@@ -32,7 +32,8 @@ import { loadExtras, loadProject } from './project.js';
 import { fillSnaps } from './snaps.js';
 import { lastCommits } from './sources.js';
 import { HERE, loadTemplate, shellOf } from './template.js';
-import { language } from '../shared/i18n.js';
+import { language, setLanguage } from '../shared/i18n.js';
+import { reportTranslations } from './translations.js';
 
 const list = v => typeof v === 'string' ? [v] : v;
 const nfc = s => s.normalize('NFC');
@@ -44,20 +45,23 @@ const nfc = s => s.normalize('NFC');
  *  stills가 false면 인쇄용 정적 그림을 만들지 않는다.  quiet: 잘못과 알림만 적는다.
  *  stage: 판의 상태(editions/가 넣는다). {kind, …}. result: 적으면 만든 것의 정보를 담는다.
  *  legacy: 옛 커밋을 다시 만든다(config.js의 loadMetadata). sized: 사이트 크기를 알린다. */
-export async function build({ docs, repo, endpoint = '', out, base = null, stills = true, quiet = false, log = 'all', stage = null, result = null, legacy = false, sized = !stage, feedback = null }) {
+export async function build({ docs, repo, endpoint = '', out, base = null, stills = true, quiet = false, log = 'all', stage = null, result = null, legacy = false, sized = !stage, feedback = null, lang = '' }) {
   docs = resolve(docs);
   out = resolve(out);
   if (!statSync(docs, { throwIfNoEntry: false })?.isDirectory()) throw new Problem(`${docs} 폴더가 없습니다`);
   if ((docs + sep).startsWith(out + sep)) throw new Problem(`${out}에는 문서가 있어 사이트를 만들 수 없습니다(만들기 전에 비우는 폴더입니다)`);
   const warnings = [], notices = [], snaps = [];  // warnings: 하나라도 있으면 빌드가 실패한다  notices: 알리기만 한다
-  const warn = (w, fix) => warnings.push(withFix(w, fix)), notice = w => notices.push(w);
+  // 번역 사이트의 알림은 번역 파일의 이름으로 적는다.
+  let named = w => w;
+  const warn = (w, fix) => warnings.push(withFix(named(w), fix)), notice = w => notices.push(named(w));
   const isStable = stage?.kind === 'stable', isBeta = stage?.kind === 'beta', ref = stage?.ref ?? 'main';
 
   // 한 번의 빌드에서 단계마다 더해 가며 함께 쓰는 값
-  const job = { docs, out, repo, endpoint, feedback, stage, isStable, isBeta, ref, legacy, warn, notice, warnings, notices, snaps };
+  const job = { docs, out, repo, endpoint, feedback, stage, isStable, isBeta, ref, legacy, lang, warn, notice, warnings, notices, snaps };
   Object.assign(job, loadProject(job));
   Object.assign(job, loadExtras(job));
   const { cfg, site, mdList, other, titles, aliases, aliasText } = job, { files } = site;
+  if (lang) named = w => w.replace(/^([^:\n]+\.md):/, (_, md) => `${site.file(md)}:`);
   job.siteName = String(cfg.title || titles.get('README.md') || repo.split('/')[1]);
   job.tree = site.tree();
   Object.assign(job, loadTemplate(job));
@@ -70,7 +74,9 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
 
   const commits = lastCommits(docs);
   job.refs = loadBibliography(list(cfg.bibliography), docs, warn);
-  job.commitOf = md => commits.get(nfc(md)) ?? null;
+  job.commitOf = md => commits.get(nfc(site.file(md))) ?? null;
+  job.commitOf.original = md => commits.get(nfc(md)) ?? null;
+  if (!lang) reportTranslations(site.translations, mdList, p => commits.get(nfc(p)) ?? null, notice);
   if (stage) {
     const taken = ['beta', 'v', 'versions'].filter(d => [...mdList, ...other].some(p => p.split('/')[0] === d));
     if (taken.length) warn(`맨 위에 ${taken.join(', ')} 폴더가 없어야 합니다(판본의 주소로 씁니다)`);
@@ -94,12 +100,26 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
   finishPages(job, docsRead);
   const shell = shellOf(job);
   writeSiteFiles(job, docsRead, shell);
+
+  // 번역이 있는 언어마다 한 벌 더 만든다. 원문 사이트와 같은 알림은 한 번만 적는다.
+  const translated = {};
+  for (const other of lang ? [] : site.translations.keys()) {
+    if (existsSync(path(out, other))) {
+      warn(`맨 위에 ${other} 폴더가 없어야 합니다(번역의 주소로 씁니다)`);
+      continue;
+    }
+    const made = translated[other] = {};
+    await build({ docs, repo, endpoint, out: path(out, other), stills, quiet: true, log: 'none', stage: stage && { ...stage, prefix: `${other}/` }, result: made, legacy, sized: false, feedback, lang: other });
+    warnings.push(...made.warnings.filter(w => !warnings.includes(w)));
+    notices.push(...made.notices.filter(w => !notices.includes(w)));
+  }
+  setLanguage(cfg.language);  // 부른 쪽(editions/)은 원문 사이트의 언어로 덧붙인다
   if (sized) size.report(out, false, { notice, warn, say: quiet ? () => {} : s => console.log(s) });
 
   if (base) report(review(docs, base, docsRead, { number_sections: cfg.number_sections, number_captions: captionKinds(cfg), bib: job.refs }), notice, s => console.log(s));
 
   printMessages(job, log);
   if (!quiet) console.log(`${mdList.length}개 문서, ${other.length}개 파일 → ${out}`);
-  if (result) Object.assign(result, summarize(job, docsRead, shell));
+  if (result) Object.assign(result, summarize(job, docsRead, shell), { notices, translated });
   return !warnings.length;
 }

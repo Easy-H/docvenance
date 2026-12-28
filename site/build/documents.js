@@ -13,7 +13,7 @@ export function readDocuments({ cfg, site, mdList, sources, titles, refs, read, 
   const tables = new Map(), docsRead = mdList.map(md => {
     const source = sources.get(md), page = site.page(md), title = plainTitle(titles.get(md));
     const env = { xref: new Map(), docs: tables, number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, warn, notice, bib: refs,
-      read, has: rel => files.has(rel) || site.md.has(rel) || site.dirs.has(rel), page, md, snaps };
+      read, has: rel => files.has(rel) || site.md.has(rel) || site.dirs.has(rel) || site.translated.has(rel), canon: rel => site.canon(rel), page, md, snaps };
     checkBlocks(md, source, warn);
     for (const [i, mark] of missingFootnotes(source).entries()) warn(`${md}: ${lineIn(source, [mark], missingFootnotes(source).slice(0, i).filter(m => m === mark).length)}내용이 없는 각주 ${mark}`, `문서 아래에 「${mark}: 각주 내용」을 적습니다`);
     const tokens = parse(source, env);

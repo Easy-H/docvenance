@@ -7,7 +7,7 @@ import { esc, quote, sha256 } from '../shared/text.js';
 import { filesIn } from './archive.js';
 import { read, write } from './common.js';
 import { Diff, MAJOR } from './diff.js';
-import { tr } from '../shared/i18n.js';
+import { LANGUAGES, tr } from '../shared/i18n.js';
 
 /** 앞 판과 견주어 tree에 <페이지>/_diff.json과 _data/<파일>.json을 만든다. 달라진 문서의 목록을 돌려준다. */
 export function compare(folder, tree, before, after) {
@@ -48,6 +48,7 @@ export function compare(folder, tree, before, after) {
 
 /** 판의 비교를 tree의 화면에 잇는다. 「앞 판과 비교」 버튼과, 표와 그래프의 「바뀐 값」 주소를 넣는다. */
 export function linkCompare(tree, fromDir, libs) {
+  const translated = file => LANGUAGES.some(l => file.startsWith(`${l}/`) && existsSync(path(tree, l, 'assets')));
   for (const file of filesIn(tree).filter(f => f.endsWith('index.html'))) {
     const at = path(tree, file), text = read(at), page = file === 'index.html' ? '' : file.slice(0, -'index.html'.length);
     const button = fromDir && existsSync(path(tree, page, '_diff.json'))
@@ -55,7 +56,8 @@ export function linkCompare(tree, fromDir, libs) {
     const next = text.replace('<!--rs-compare-->', button)
       .replace(/ data-changes="([^"]*)"/g, (_, list) => {
         const found = list.split(' ').map(x => `_data/${x.slice('rs-data:'.length)}.json`).filter(f => existsSync(path(tree, f)));
-        return found.length ? ` data-changes="${found.join(' ')}"` : '';
+        // 번역 페이지는 비교 기록이 없어 GitHub의 변경 이력으로 간다.
+        return found.length && !translated(file) ? ` data-changes="${found.join(' ')}"` : '';
       });
     if (next !== text) writeFileSync(at, next);
   }

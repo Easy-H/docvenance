@@ -17,6 +17,7 @@ import { tocHtml } from './site.js';
 import { addDataDates, linkedFiles } from './sources.js';
 import { BACKLINKS_MARK, commonValues, feedLink, fill } from './template.js';
 import { tr } from '../shared/i18n.js';
+import { langSwitch, translationNote } from './translations.js';
 
 const META_MARK = '<!--rs-meta-->';
 
@@ -40,7 +41,7 @@ export function writePages(job, docsRead) {
     // 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
     const cut = body.startsWith('<h1') ? body.indexOf('</h1>') + '</h1>\n'.length : 0;
     const values = {
-      ...commonValues(job, root), title: esc(titles.get(md)), toc: tocHtml(d.toc), nav: site.navHtml(tree, md),
+      ...commonValues(job, root), lang_switch: langSwitch(site, page), title: esc(titles.get(md)), toc: tocHtml(d.toc), nav: site.navHtml(tree, md),
       link_preview: linkPreview(title, siteName, d.summary, d.url) + paper.head(d.info, title, d.url, commit?.date)
         + feedLink(job, root) + (isBeta ? '\n<meta name="robots" content="noindex">' : ''),
       content: body.slice(0, cut) + META_MARK + body.slice(cut),
@@ -92,16 +93,16 @@ export function finishPages(job, docsRead) {
     const { md, page, title, commit, info } = d, dest = path(out, page, 'index.html');
     let text = readFileSync(dest, 'utf8');
     // 정식 판의 주소는 발행한 판의 것이다. 첫 발행 전과 베타에는 정식 인용이 없다.
-    const pinned = isStable ? `${rootUrl}v/${stage.dir}/${page === '.' ? '' : page + '/'}` : '';
+    const pinned = isStable ? `${rootUrl}v/${stage.dir}/${stage.prefix ?? ''}${page === '.' ? '' : page + '/'}` : '';
     const quoted = !stage || isStable;
-    const cite = quoted ? citation({ md, source: site.source(md), title, siteName, authors: info.authors.map(a => a.name), url: site.pageUrl(md), repo, commit, doi: info.doi, version: pinned, edition: isStable ? stage.version : null }) : null;
+    const cite = quoted ? citation({ md, source: site.source(md), title, siteName, authors: info.authors.map(a => a.name), url: site.pageUrl(md), repo, commit, doi: info.doi, version: pinned, edition: isStable ? stage.version : null, lang: site.lang }) : null;
     if (isStable && / data-key="[\d,]+"/.test(d.body)) cite.parts.rows = true;
     // 문장을 골라 보낸 제안에 남길 판. 정식 판이 아니면 GitHub의 그 커밋으로 잇는다.
     const seen = commit ? { name: (isStable ? stage.version : commit.sha.slice(0, 7)), url: pinned || `https://github.com/${repo}/blob/${commit.sha}/${quote(site.source(md), '/')}` } : { name: '', url: '' };
     // 정식 판의 정정 안내는 배포할 때마다 지금의 것을 넣는다(editions/).
     const said = isStable ? [] : about.get(md) ?? [];
     text = replaceOnce(text, META_MARK, (isStable ? '<!--rs-corrections-->' : corrections.banner(said, linksFrom(job, page)))
-      + pageMeta({ md, source: site.source(md), repo, ref, commit, cite, info, seen, retracted: said.some(c => c.type === 'retraction'), stage, page }));
+      + translationNote(site, md, page, commitOf) + pageMeta({ md, source: site.source(md), repo, ref, commit, cite, info, seen, retracted: said.some(c => c.type === 'retraction'), stage, page }));
     if (stage && !isStable) text = replaceOnce(text, '<article class="markdown">\n', `<article class="markdown">\n<p class="beta-note" role="note">${tr(BETA_NOTES[stage.kind])}</p>\n`);
     // 정식 판의 「바뀐 값」은 판끼리 견준 것이다. 견줄 것이 있는 파일은 editions/가 주소를 넣는다.
     text = addDataDates(text, page, site, docs, commitOf, isStable ? file => `rs-data:${sha256(file).slice(0, 12)}` : () => '');

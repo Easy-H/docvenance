@@ -46,6 +46,7 @@ npx github:Easy-H/docvenance#v2 preview
 | [상호 참조와 미리보기](writing/references.md) | 그림·표·수식·절 번호, `[@이름]`, 다른 문서 참조, 이 문서를 언급한 문서, 링크가 가리키는 문서와 파일의 미리보기 |
 | [참고문헌](writing/bibliography.md) | BibTeX, `[@인용키]`, 문헌 목록 |
 | [주장과 근거 비교](writing/claims.md) | 문헌마다 다른 주장과 이 연구의 판단을 표로 보이기 |
+| [번역 문서](writing/translation.md) | `a.md`의 번역 `a.en.md`, 언어 고르기, 빠졌거나 오래된 번역 |
 
 ### 그림과 데이터
 

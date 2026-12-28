@@ -21,7 +21,7 @@ export function resolveLinks(tokens, env) {
     kids.forEach((c, k) => {
       const found = c.type === 'link_open' ? linkTarget(c.attrGet('href'), env.md) : null;
       if (!found) return;
-      const { path, name } = found;
+      const { name } = found, path = env.canon?.(found.path) ?? found.path;
       const md = [path, join(path, 'README.md')].find(p => env.docs.has(p));
       if (!md) {
         if (fileKind(path) && fileKind(path) !== 'notebook' && !path.startsWith('..')) c.attrSet('data-preview', fileKind(path));

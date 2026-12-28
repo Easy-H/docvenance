@@ -51,7 +51,7 @@ function rewriter(site, md, page) {
   return url => {
     const plain = unesc(url);
     if (!plain || plain[0] === '#' || isOutside(plain)) return url;
-    const rel = linkTarget(plain, md).path, cut = plain.indexOf('#'), hash = cut < 0 ? '' : plain.slice(cut);
+    const rel = site.canon(linkTarget(plain, md).path), cut = plain.indexOf('#'), hash = cut < 0 ? '' : plain.slice(cut);
     const doc = [rel, join(rel, 'README.md')].find(p => site.md.has(p));
     if (doc) return address(relative(markdownPath(site.page(doc)), page)) + hash;
     if (site.files.has(rel)) return address(relative(rel, page)) + hash;

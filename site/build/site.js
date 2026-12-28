@@ -4,6 +4,7 @@ import { lineIn } from '../shared/report.js';
 import { compare, compareAll, esc, isOutside, join, normal, parent, quote, relative, unesc, unquote } from '../shared/text.js';
 import { siteUrl } from './config.js';
 import { tr } from '../shared/i18n.js';
+import { across } from './translations.js';
 
 const FOLDER_NAMES = {
   cases: '사례', sources: '자료', primary: '1차 사료', literature: '연구 문헌', data: '데이터', analysis: '분석', fetch: '수집',
@@ -14,7 +15,9 @@ export const blobUrl = (repo, commit, p, kind = 'blob') => `https://github.com/$
 
 /** 한 번의 빌드에서 바뀌지 않는 것: 저장소 이름, 문서와 파일, 설정, 주소 규칙 */
 export class Site {
-  constructor(repo, place, cfg, titles, md, other) {
+  constructor(repo, place, cfg, titles, md, other, { translations = new Map(), original = cfg.language, lang = '' } = {}) {
+    // lang은 만들고 있는 번역 사이트의 언어다. 원문 사이트는 ''다.
+    Object.assign(this, { translations, original, lang, translated: new Map([...translations].flatMap(([l, files]) => [...files].map(([base, file]) => [file, { lang: l, base }]))) });
     Object.assign(this, { repo, place, cfg, titles, md: new Set(md), files: new Set(other), home: null, links: new Map() });
     this.dirs = new Set();
     for (const f of [...md, ...other]) for (let d = parent(f); d !== '.'; d = parent(d)) this.dirs.add(d);
@@ -24,7 +27,24 @@ export class Site {
 
   /** 문서 폴더에서 본 경로 → 저장소 맨 위에서 본 경로. 저장소 밖이면 '..'로 시작한다. */
   source(p) {
-    return join(this.place.prefix, p);
+    return join(this.place.prefix, this.file(p));
+  }
+
+  /** 지금 언어로 그 문서를 읽는 파일. 번역이 없으면 원문이다. */
+  file(p) {
+    return this.translations.get(this.lang)?.get(p) ?? p;
+  }
+
+  /** 지금 언어의 번역 파일을 가리키는 경로는 그 원문으로 바꾼다. */
+  canon(p) {
+    const found = this.translated.get(p);
+    return found && found.lang === (this.lang || this.original) ? found.base : p;
+  }
+
+  /** 다른 언어의 번역 파일이면 그 페이지로 가는 상대 주소, 아니면 null. */
+  otherLanguage(p, page) {
+    const found = this.translated.get(p);
+    return found && this.canon(p) === p ? across(this.lang, page, found.lang === this.original ? '' : found.lang, this.page(found.base)) : null;
   }
 
   /** GitHub에 있는 파일의 주소 */
@@ -55,6 +75,8 @@ export class Site {
   rewriteLinks(body, src, { warn = () => {}, page = this.page(src), missing, source = '' } = {}) {
     const seen = new Map();
     const target = (rel, attr) => {
+      const other = this.otherLanguage(rel, page);
+      if (other) return other;
       if (this.md.has(rel)) return this.linkTo(rel, page);
       if (this.dirs.has(rel) && this.md.has(join(rel, 'README.md'))) return this.linkTo(join(rel, 'README.md'), page);
       if (this.files.has(rel)) return relative(rel, page);
@@ -68,7 +90,7 @@ export class Site {
     return body.replace(/(href|src)="([^"]*)"/g, (whole, attr, value) => {
       const url = unesc(value);
       if (!url || url[0] === '#' || isOutside(url)) return whole;
-      const cut = url.indexOf('#'), rel = join(parent(src), unquote(cut < 0 ? url : url.slice(0, cut))), known = rel.startsWith('..') || this.md.has(rel) || this.dirs.has(rel) || this.files.has(rel);
+      const cut = url.indexOf('#'), rel = this.canon(join(parent(src), unquote(cut < 0 ? url : url.slice(0, cut)))), known = rel.startsWith('..') || this.translated.has(rel) || this.md.has(rel) || this.dirs.has(rel) || this.files.has(rel);
       const to = target(rel, attr);
       if (to === null) {
         const plain = unquote(url), nth = seen.get(url) ?? 0, name = basename(plain.split('#')[0]);

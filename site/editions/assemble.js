@@ -8,7 +8,7 @@ import { esc, join, quote, relative, sha256, suffix } from '../shared/text.js';
 import { filesIn, resolveUrl } from './archive.js';
 import { ATTR, DETAIL, json, link, MD_LINK, read, RECORD, under, up, write } from './common.js';
 import * as corrections from './corrections.js';
-import { language, setLanguage, tr } from '../shared/i18n.js';
+import { language, LANGUAGES, setLanguage, tr } from '../shared/i18n.js';
 
 /** 그 판에서 문서(md)가 있던 페이지. 그 판에 없던 문서는 null. 첫 화면 설정처럼 주소를 바꾸는 것이 판마다 다를 수 있다.
  *  hidden을 적지 않은 옛 기록에서는, 목차에서 뺀 문서를 지금의 주소에서 찾되 그 자리에 다른 문서가 있으면 버린다. */
@@ -18,13 +18,16 @@ export function pagesOf(detail, current) {
 }
 
 /** 정정과 철회 안내의 링크. 영향받은 판은 사이트에 있는 것으로 잇고, 전에 보관한 페이지가 없으면 GitHub의 그 커밋으로 잇는다. */
-export function noticeLinks(out, record, current) {
+export function noticeLinks(out, record, current, prefix = '') {
+  const titles = current.translated?.[prefix.slice(0, -1)];
   const at = (dir, md) => {
     const detail = json(path(out, 'v', dir, DETAIL), null), page = detail ? pagesOf(detail, current)(md) : current.pageOf(md);
-    return page !== null && existsSync(path(out, 'v', dir, page, 'index.html')) ? `rs-top:v/${dir}/${quote(under(page), '/')}` : '';
+    const found = page !== null && [prefix, ''].find(p => existsSync(path(out, 'v', dir, p, page, 'index.html')));
+    return typeof found === 'string' ? `rs-top:v/${dir}/${found}${quote(under(page), '/')}` : '';
   };
   return {
-    link: md => link(`rs-top:beta/${quote(under(current.pageOf(md)), '/')}`, current.title(md)),
+    from: [out, record, current],
+    link: md => link(`rs-top:beta/${prefix}${quote(under(current.pageOf(md)), '/')}`, (titles ?? current).title(md)),
     version: (md, c) => at(c.slice(0, 10), md) || `https://github.com/${current.repo}/tree/${c}`,
     edition: (md, v) => at(record.editions.find(x => x.version === v)?.dir ?? '-', md),
   };
@@ -41,17 +44,22 @@ export function applyNotices(tree, list, version, current, links, pageOf = null)
   const about = Map.groupBy(shown, c => pageOf(c.doc));
   // 고정본(v/)과 베타는 저마다의 판으로 따로 다룬다.
   for (const file of filesIn(tree).filter(f => /(^|\/)index\.(html|md)$/.test(f) && !/^(v|beta)\//.test(f))) {
-    const page = dirname(file), said = about.get(page) ?? [], at = path(tree, file), text = read(at);
+    // 번역 사이트(<언어>/)의 페이지에는 같은 문서의 안내를 그 언어로 붙인다.
+    const prefix = LANGUAGES.map(l => `${l}/`).find(p => file.startsWith(p) && existsSync(path(tree, p, 'assets'))) ?? '';
+    const page = dirname(file.slice(prefix.length)), said = about.get(page) ?? [], at = path(tree, file), text = read(at);
     if (!text.includes('<!--rs-corrections-->')) continue;
+    const html = path(tree, dirname(file), 'index.html');
+    if (existsSync(html)) setLanguage(read(html).match(/<html lang="(\w+)"/)?.[1]);
     let next;
     if (file.endsWith('.html')) {
-      next = text.replace('<!--rs-corrections-->', corrections.banner(said, links));
+      next = text.replace('<!--rs-corrections-->', corrections.banner(said, prefix ? noticeLinks(...links.from, prefix) : links));
       if (said.some(c => c.type === 'retraction')) next = next.replace(/(<dialog class="fb cite" id="cite"[^]*?<\/div>\s*<div>)/, `$1${retractedNote()}`);
     } else {
       next = text.replace('<!--rs-corrections-->', said.map(c => `> **${tr(c.type === 'retraction' ? '철회된 문서입니다' : '정정한 문서입니다')}** (${c.date}). ${tr('사유:')} ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}\n>\n`).join(''));
     }
     writeFileSync(at, next);
   }
+  if (existsSync(index)) setLanguage(read(index).match(/<html lang="(\w+)"/)?.[1]);
   const file = path(tree, 'llms.txt'), here = shown.filter(c => !detail || detail.pages[pageOf(c.doc)]);
   if (here.length && existsSync(file)) {
     let text = read(file);
