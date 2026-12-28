@@ -71,4 +71,4 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 
 ---
 
-[← 기능 차례](../../README.md#문서)
+[← 기능 차례](../README.md#문서)

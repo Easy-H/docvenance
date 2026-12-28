@@ -67,4 +67,4 @@ npx serve _build/site
 
 ---
 
-[← 기능 차례](../../README.md#문서)
+[← 기능 차례](../README.md#문서)

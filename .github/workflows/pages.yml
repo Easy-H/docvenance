@@ -1,4 +1,4 @@
-# 이 저장소의 문서를 GitHub Pages에 올린다. 문서 저장소가 부르는 build.yml을 지금 커밋의 빌더로 그대로 쓴다.
+# 이 저장소의 사용 설명서(docs/)를 GitHub Pages에 올린다. 문서 저장소가 부르는 build.yml을 지금 커밋의 빌더로 그대로 쓴다.
 name: 문서 배포
 
 on:
@@ -20,5 +20,6 @@ jobs:
     if: github.repository == 'Easy-H/docvenance'   # 포크에서는 돌지 않는다
     uses: ./.github/workflows/build.yml
     with:
+      docs_dir: docs
       site_repository: ${{ github.repository }}
       site_ref: ${{ github.sha }}

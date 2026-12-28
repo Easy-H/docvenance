@@ -83,4 +83,4 @@ npx github:Easy-H/docvenance init
 
 ---
 
-[← 기능 차례](../../README.md#문서)
+[← 기능 차례](../README.md#문서)
