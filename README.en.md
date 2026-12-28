@@ -13,8 +13,8 @@ It turns the Markdown documents of a repository into a website, and files sugges
 **[User guide](https://easy-h.github.io/docvenance/en/)** — the `docs/` folder of this repository built with docvenance. On GitHub, start from the [table of contents](docs/README.en.md).
 
 <p>
-  <a href="https://easy-h.github.io/docvenance/en/"><img src="docs/images/screenshot.png" width="76%" alt="First page of the user guide on a desktop: document list on the left; text with last-updated date, history and cite button in the middle; table of contents of the page on the right"></a>
-  <a href="https://easy-h.github.io/docvenance/en/"><img src="docs/images/screenshot-mobile.png" width="22%" alt="The same page on a phone: the document list opens from the menu button at the top and the text fills the width"></a>
+  <a href="https://easy-h.github.io/docvenance/en/"><img src="docs/images/screenshot.en.png" width="76%" alt="First page of the user guide on a desktop: document list on the left; text with last-updated date, history and cite button in the middle; table of contents of the page on the right"></a>
+  <a href="https://easy-h.github.io/docvenance/en/"><img src="docs/images/screenshot-mobile.en.png" width="22%" alt="The same page on a phone: the document list opens from the menu button at the top and the text fills the width"></a>
 </p>
 
 ## Getting started
