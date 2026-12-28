@@ -75,7 +75,8 @@ export function pageMeta({ md, source, repo, ref, commit, cite, info, seen, retr
   const link = (kind, text) => `<a href="${esc(blobUrl(repo, ref, source, kind))}" target="_blank" rel="noopener">${text}</a>`;
   const published = stage?.kind === 'beta' || stage?.kind === 'stable', at = page === '.' ? '' : page + '/';
   // 정식 판에서 이 문서가 있는 자리는 지금의 주소와 다를 수 있다.
-  const released = stage?.stable?.get(md), under = (stage?.prefix ?? '') + (released === '.' ? '' : released + '/');
+  const released = stage?.stable?.get(md), prefix = released && stage.releasedIn(stage.prefix ?? '', released) ? stage.prefix ?? '' : '';
+  const under = prefix + (released === '.' ? '' : released + '/');
   const items = [
     ...(commit ? [`<span>${tr('doc.lastUpdated')} <time datetime="${commit.date}">${commit.date}</time></span>`, link('commits', tr('doc.history'))] : []),
     ...(published ? [`<a href="rs-top:versions/">${tr('editions.title')}</a>`, ...(stage.kind === 'stable' ? ['<!--rs-compare-->'] : [])] : []),

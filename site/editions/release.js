@@ -1,5 +1,5 @@
 // 발행한 판이 있는 사이트: 기본 주소에는 마지막 판을, /beta/에는 지금 원고를 두고, v/에 지난 판을 넣는다.
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join as path } from 'node:path';
 import { build } from '../build/index.js';
@@ -17,7 +17,9 @@ async function buildBeta({ options, folder, latest, record, head, temp, out, not
   // 기본 주소에 있는 문서. 베타의 「정식 판 보기」가 가리킨다.
   const detail = json(path(folder, latest.dir, DETAIL));
   const stable = new Map([...Object.entries(detail.hidden ?? {}), ...Object.entries(detail.pages).map(([page, d]) => [d.md, page])]);
-  const stage = { kind: 'beta', stable, betaUrl: '' };
+  // 정식 판에 그 번역 사이트가 없을 수 있다. 판을 낸 뒤에 처음 번역한 때다.
+  const releasedIn = (prefix, page) => existsSync(path(folder, latest.dir, prefix, page, 'index.html'));
+  const stage = { kind: 'beta', stable, releasedIn, betaUrl: '' };
   // 공지만 낼 때는 지금의 원고를 먼저 만들어, 정정과 철회와 사이트 주소를 얻는다.
   const notices = {};
   let from = head;
@@ -40,7 +42,7 @@ async function buildBeta({ options, folder, latest, record, head, temp, out, not
       copied.add(c.notice);
     }
     const pageOf = md => (copied.has(md) ? null : kept.get(md)) ?? notices.pageOf(md);
-    Object.assign(current, { corrected: notices.corrected, pageOf, title: notices.title, docs: notices.docs });
+    Object.assign(current, { corrected: notices.corrected, pageOf, title: notices.title, docs: notices.docs, translated: notices.translated });
   }
   return { good, from, current };
 }

@@ -309,3 +309,43 @@ test('마지막 판 뒤로 바뀐 문서와 자료의 수를 알린다', async (
   r = await p.step({ 'README.md': doc(15), 'data/p.csv': data(15), '조사.md': '# 조사\n' });
   assert.match(r.said, /1 판 뒤로 문서 수정 1개, 문서 추가 1개, 문서 삭제 1개, 자료 수정 1개/);
 });
+
+test('번역 사이트도 정식 판 링크, 빌드 요약, 판 비교, 철회 안내, AI 색인이 원문 사이트처럼 동작한다', async () => {
+  const p = project({ raw: true });
+  const config = (version, more = '') => ({ 'configure.yaml': `version: "${version}"\n${more}` });
+  const english = text => `# Method\n\n${text}\n\n![A figure](fig.png)\n\n[Population](a.csv)\n`;
+  const ok = r => (assert.equal(r.code, 0, r.said), r);
+  ok(await p.step({ 'README.md': '# 연구\n\n[방법](method.md)\n', 'method.md': '# 방법\n\n![그림](fig.png)\n\n[인구](a.csv)\n', 'fig.png': 'png', 'a.csv': 'a,b\n1,2\n', ...config(1) }));
+
+  // 최초의 영어 번역: 1판에는 영어 사이트가 없으므로 원문의 정식 판을 가리킨다.
+  let r = ok(await p.step({ 'method.en.md': english('We count people.') }));
+  assert.match(r.said, /1 판 뒤로 번역 변경 1개/);
+  assert.match(p.out('beta/en/method/index.html'), /<a href="\.\.\/\.\.\/\.\.\/method\/">View released edition/);
+  checkLinks(p.make.out);
+
+  ok(await p.step(config(2)));
+  assert.match(p.out('versions/2/changes/index.html'), /v\/2\/en\/method\/">방법|v\/2\/en\/method\/">Method \(English\)/);
+
+  // 번역만 고친 새 판
+  r = ok(await p.step({ 'method.en.md': english('We count households.'), ...config(3) }));
+  assert.match(p.out('versions/3/changes/index.html'), /v\/3\/en\/method\/">Method \(English\)/);
+  for (const at of ['en/method', 'v/3/en/method']) {
+    assert.match(p.out(at, 'index.html'), /data-compare [^>]*>Compare with previous edition/, at);
+    const diff = JSON.parse(p.out(at, '_diff.json'));
+    assert.match(diff.html, /<ins>households/, at);
+    for (const [, url] of diff.html.matchAll(/\s(?:href|src)="([^"#]+)"/g)) assert.ok(existsSync(join(p.make.out, at, url)), `${at}: ${url}`);
+  }
+  assert.doesNotMatch(p.out('v/3/method/index.html'), /data-compare /);
+  checkLinks(p.make.out);
+
+  // 철회: 영어 색인에서도 일반 목록에서 빼고, 사유는 영어 사이트로 잇는다.
+  ok(await p.step({ 'why.md': '# 사유\n', ...config(3, 'corrections:\n  - {doc: method.md, type: retraction, date: 2026-01-02, notice: why.md}\n') }));
+  for (const at of ['', 'v/2/', 'v/3/']) {
+    const [listed, rest] = p.out(at, 'en/llms.txt').split('## Retracted');
+    assert.ok(!listed.includes('[Method]') && !listed.includes('a.csv') && rest?.includes('[Method]'), `${at}en/llms.txt: ${p.out(at, 'en/llms.txt')}`);
+    assert.match(p.out(at, 'en/llms.txt'), /\/beta\/en\/why\//, at);
+    assert.match(p.out(at, 'en/method/index.md'), /This document has been retracted\*\*.*\/beta\/en\/why\//, at);
+    assert.match(p.out(at, 'method/index.md'), /\/beta\/why\//, at);
+  }
+  checkLinks(p.make.out);
+});

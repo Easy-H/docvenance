@@ -42,7 +42,7 @@ export function freeze(folder, tree, edition, fixed, latest) {
         out = out.replace('</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(latest + quote(page, '/'))}">\n</head>`)
           .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${tr('editions.thisIs', { version: esc(edition.version), date: edition.date })} <a href="rs-top:${esc(quote(page, '/'))}">${tr('editions.viewLatest')}</a> · <a href="rs-top:versions/">${tr('editions.all')}</a></p>\n`);
       }
-    } else if (file.endsWith('.md') || file === 'llms.txt') {
+    } else if (/(\.md|(^|\/)llms\.txt)$/.test(file)) {
       out = read(path(tree, file)).replace(MD_LINK, (whole, open, url) => {
         const next = moveTo(url, x => x);
         return next === null ? whole : open + next;

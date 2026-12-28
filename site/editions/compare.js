@@ -7,11 +7,14 @@ import { esc, quote, sha256 } from '../shared/text.js';
 import { filesIn } from './archive.js';
 import { read, write } from './common.js';
 import { Diff, MAJOR } from './diff.js';
-import { LANGUAGES, tr } from '../shared/i18n.js';
+import { NAMES } from '../build/translations.js';
+import { language, LANGUAGES, setLanguage, tr } from '../shared/i18n.js';
+
+const inLang = (lang, page) => page === '.' ? lang : `${lang}/${page}`;
 
 /** 앞 판과 견주어 tree에 <페이지>/_diff.json과 _data/<파일>.json을 만든다. 달라진 문서의 목록을 돌려준다. */
 export function compare(folder, tree, before, after) {
-  const old = new Map(Object.entries(before.detail.pages).map(([page, d]) => [d.md, { ...d, page }]));
+  const byMd = pages => new Map(Object.entries(pages).map(([page, d]) => [d.md, { ...d, page }]));
   const data = new Map(), changes = [], from = before.version, to = after.version;
   for (const [file, now] of Object.entries(after.detail.data)) {
     const was = before.detail.data[file];
@@ -25,20 +28,42 @@ export function compare(folder, tree, before, after) {
     if (compared) write(path(tree, `_data/${sha256(file).slice(0, 12)}.json`), JSON.stringify({ file: file.split('/').at(-1), more: false, versions: [{ sha: after.commit, date: after.date, title: `${from} → ${to}`, ...compared }] }));
   }
   const rows = [];
+  /** 두 본문이 다르면 <at>/_diff.json을 만들고 목록에 넣는다. */
+  const changed = (at, was, now, title) => {
+    const diff = new Diff(was.body, now.body);
+    if (diff.same) return;
+    const major = diff.ratio > MAJOR;
+    write(path(tree, at, '_diff.json'), JSON.stringify({ from, to, major, ...(!major && { html: diff.html }) }));
+    return { how: 'changed', title, diff: true };
+  };
+  const old = byMd(before.detail.pages);
   for (const [page, now] of Object.entries(after.detail.pages)) {
     const was = old.get(now.md);
     old.delete(now.md);
-    if (!was) {
-      rows.push({ how: 'added', page, title: now.title });
-      continue;
+    if (!was) rows.push({ how: 'added', page, title: now.title });
+    else {
+      const row = changed(page, was, now, now.title);
+      if (row) rows.push({ ...row, page, was: was.page });
     }
-    const diff = new Diff(was.body, now.body);
-    if (diff.same) continue;
-    const major = diff.ratio > MAJOR;
-    write(path(tree, page, '_diff.json'), JSON.stringify({ from, to, major, ...(!major && { html: diff.html }) }));
-    rows.push({ how: 'changed', page, title: now.title, was: was.page, diff: true });
   }
   for (const d of old.values()) rows.push({ how: 'removed', title: d.title, was: d.page });
+  // 번역 페이지. 번역이 없어 원문을 보이는 페이지의 변화는 위에 이미 적었다. 번역 본문을 기록하기 전의 판과는 견주지 않는다.
+  for (const lang of before.detail.translated ? LANGUAGES : []) {
+    const then = byMd(before.detail.translated[lang]?.pages ?? {});
+    const named = d => `${d.title} (${NAMES[lang]})`;
+    for (const [page, now] of Object.entries(after.detail.translated[lang]?.pages ?? {})) {
+      const was = then.get(now.md), at = inLang(lang, page);
+      then.delete(now.md);
+      if (now.translated && !was?.translated) rows.push({ how: 'added', page: at, title: named(now) });
+      else if (now.translated) {
+        const row = changed(at, was, now, named(now));
+        if (row) rows.push({ ...row, page: at, was: inLang(lang, was.page) });
+      } else if (was?.translated) rows.push({ how: 'removed', title: named(was), was: inLang(lang, was.page) });
+    }
+    for (const d of then.values()) {
+      if (d.translated) rows.push({ how: 'removed', title: named(d), was: inLang(lang, d.page) });
+    }
+  }
   for (const [file, { how }] of data) {
     const pages = Object.entries(after.detail.pages).filter(([, d]) => d.data.includes(file)).map(([page, d]) => ({ page, title: d.title }));
     if (pages.length) changes.push({ file, how, pages });
@@ -49,8 +74,10 @@ export function compare(folder, tree, before, after) {
 /** 판의 비교를 tree의 화면에 잇는다. 「앞 판과 비교」 버튼과, 표와 그래프의 「바뀐 값」 주소를 넣는다. */
 export function linkCompare(tree, fromDir, libs) {
   const translated = file => LANGUAGES.some(l => file.startsWith(`${l}/`) && existsSync(path(tree, l, 'assets')));
+  const before = language();
   for (const file of filesIn(tree).filter(f => f.endsWith('index.html'))) {
     const at = path(tree, file), text = read(at), page = file === 'index.html' ? '' : file.slice(0, -'index.html'.length);
+    setLanguage(text.match(/<html lang="(\w+)"/)?.[1]);
     const button = fromDir && existsSync(path(tree, page, '_diff.json'))
       ? `<button type="button" data-compare data-from="rs-top:v/${esc(fromDir)}/${esc(quote(page, '/'))}" data-libs="${esc(JSON.stringify(libs))}">${tr('editions.comparePrevious')}</button>` : '';
     const next = text.replace('<!--rs-compare-->', button)
@@ -61,4 +88,5 @@ export function linkCompare(tree, fromDir, libs) {
       });
     if (next !== text) writeFileSync(at, next);
   }
+  setLanguage(before);
 }

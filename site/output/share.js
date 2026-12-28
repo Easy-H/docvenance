@@ -11,6 +11,22 @@ const TYPES = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', 
 const CODE = ['assets/site.js', 'assets/style.css', 'assets/map.js', 'assets/land.json'];
 const ATTR = /\b(href|src|poster|srcset)="([^"]*)"/g;
 
+/** <lang>/<page>의 주소를 moved에 있는 파일은 원문 사이트의 것으로 바꾸는 함수. */
+function mover(lang, dir, moved) {
+  return (url, encode) => {
+    const p = resolveUrl(dir, url);
+    return p !== null && moved(p) ? encode(quote(relative(p.slice(lang.length + 1), dir)) + unesc(url).slice(unesc(url).split(/[?#]/)[0].length)) : url;
+  };
+}
+
+const inHtml = (text, next) => text.replace(ATTR, (_, attr, value) => `${attr}="${attr === 'srcset' ? value.split(',').map(one => one.trim().replace(/^\S+/, url => next(url, esc))).join(', ') : next(value, esc)}"`);
+
+/** 번역 본문은 파일을 빼기 전의 것이라, 판 비교에 쓰기 전에 out에 만든 페이지와 같은 주소로 바꾼다. */
+export function sharedBody(out, lang, page, body) {
+  const gone = p => p.startsWith(`${lang}/`) && !existsSync(path(out, p)) && existsSync(path(out, p.slice(lang.length + 1)));
+  return inHtml(body, mover(lang, join(lang, page), gone));
+}
+
 /** out의 langs 사이트에서 원문 사이트와 겹치는 파일을 뺀다.
  *  fixed: 그래프와 웹 페이지가 상대 주소로 읽어 제자리에 있어야 하는 파일. css: 저장소의 CSS(그 안의 url()은 원문 사이트에서 찾는다). */
 export function shareTranslations(out, langs, fixed, css) {
@@ -27,12 +43,9 @@ export function shareTranslations(out, langs, fixed, css) {
     }
     for (const file of files.filter(f => /\.(html|md)$|(^|\/)llms\.txt$/.test(f))) {
       const at = path(root, file), dir = join(lang, file, '..'), text = readFileSync(at, 'utf8');
-      const next = (url, encode) => {
-        const p = resolveUrl(dir, url);
-        return p !== null && moved.has(p) ? encode(quote(relative(p.slice(lang.length + 1), dir)) + unesc(url).slice(unesc(url).split(/[?#]/)[0].length)) : url;
-      };
+      const next = mover(lang, dir, p => moved.has(p));
       const changed = file.endsWith('.html')
-        ? text.replace(ATTR, (_, attr, value) => `${attr}="${attr === 'srcset' ? value.split(',').map(one => one.trim().replace(/^\S+/, url => next(url, esc))).join(', ') : next(value, esc)}"`)
+        ? inHtml(text, next)
         : text.replace(MD_LINK, (_, open, url) => open + next(url, x => x));
       if (changed !== text) writeFileSync(at, changed);
     }
