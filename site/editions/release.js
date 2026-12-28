@@ -36,7 +36,7 @@ async function buildBeta({ options, folder, latest, record, head, temp, out, not
     for (const c of notices.corrected) {
       const page = notices.pageOf(c.notice);
       if (current.docs.some(d => d.page === page && d.md !== c.notice)) continue;  // 다른 문서의 자리는 덮지 않는다
-      copyPage(path(temp, 'now'), out, page);
+      for (const prefix of ['', ...Object.keys(notices.translated).map(l => `${l}/`)]) copyPage(path(temp, 'now'), out, prefix ? join(prefix, page) : page);
       copied.add(c.notice);
     }
     const pageOf = md => (copied.has(md) ? null : kept.get(md)) ?? notices.pageOf(md);

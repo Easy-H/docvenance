@@ -135,6 +135,13 @@ globalThis.rsEn = {
   '쓰인 문서:': 'Used in:',
   '변경 내역': 'Changes',
 
+  // 번역
+  '언어': 'Language',
+  '원문 페이지 보기': 'Read the original',
+  '이 문서는 아직 영어로는 지원되지 않습니다. 원문을 보여 줍니다.': 'This page is not yet available in English. The original is shown below.',
+  '이 문서는 아직 한국어로는 지원되지 않습니다. 원문을 보여 줍니다.': 'This page is not yet available in Korean. The original is shown below.',
+  '원문이 이 번역보다 뒤에({date}) 바뀌어 내용이 다를 수 있습니다.': 'The original was changed ({date}) after this translation, so the two may differ.',
+
   // 번호, 참조, 알림 상자, 참고문헌
   '그림': 'Figure',
   '그래프': 'Chart',

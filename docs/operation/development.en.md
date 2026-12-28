@@ -1,0 +1,99 @@
+# Local checks and builder layout
+
+Before adding a feature, check the [rules for adding features](principles.en.md).
+
+## Checking locally
+
+You need Node.js 22 or later and Chrome.
+
+```sh
+npm install
+
+# View the documents of a document repository. Editing not only the documents but also site/ in this repository rebuilds and reloads
+node site/cli.js preview ../manchurian-expansion
+
+# Build exactly like the deployed site, static images included (without --endpoint, no suggestion button)
+node site/cli.js build ../manchurian-expansion --endpoint https://research-site-relay.revulet.workers.dev
+
+# Intake service (returns what it would create in the response instead of creating an issue)
+cd relay
+npm install
+npm run dev   # http://localhost:8787
+```
+
+After running `npm link` once, you can call the builder you are editing as `docvenance` from any folder. Commands and options are in [Previewing on your computer](../setup/preview.en.md).
+
+## Tests
+
+```sh
+npm test                                              # takes 4–5 minutes
+node --test tests/build.test.js                       # one file
+node --test --test-name-pattern=검색 tests/*.test.js   # only those with 검색 (search) in the name
+```
+
+- The tests build a site from the example documents in `tests/_docs/` and check it. When you add a feature, add example documents and tests too.
+
+| File | What it checks |
+| --- | --- |
+| `build.test.js` | Built files and commands |
+| `embeds.test.js` | Expanded files and static images |
+| `browser.test.js`, `browser-embeds.test.js` | Screen behavior in Chrome |
+| `editions.test.js`, `archive.test.js`, `store.test.js` | Releasing editions and beta, files shared between editions, site size, storing in Releases |
+| `datadict.test.js`, `usage.test.js`, `data-feed.test.js`, `bundle.test.js` | Data checks, where data is used, data feed, data bundle |
+| `corrections.test.js`, `rows.test.js`, `aliases.test.js` | Corrections and retractions, citing table rows, searching by other spellings |
+| `language.test.js`, `translations.test.js` | Screen language, translated documents |
+| `static.test.js` | Working without the intake service or outside services, cited editions remaining |
+| `preview.test.js` | Preview |
+| `llms.test.js`, `notebook.test.js`, `datadiff.test.js` | `llms.txt` and per-document Markdown, Jupyter notebooks, changed values in data |
+| `feedback.test.js`, `report.test.js` | How suggestions are received, the text that reports what to fix, and `init` |
+
+- They also run in GitHub Actions when you push to `main` or open a PR. Only what the changed files need is run.
+
+| Changed | Tests (`test.yml`) | Build check (`build-check.yml`) |
+| --- | --- | --- |
+| `site/`, `package.json`, `build.yml` | Run | Run |
+| `tests/` | Run | |
+| `release.yml`, `docs/`, top-level `*.md` | | Run |
+| Anything else (`relay/`, images, etc.) | | |
+
+- "Build check" (빌드 확인) runs the `build.yml` and `release.yml` that document repositories call, against this repository's documents, without deploying. You can run either by hand, as in `gh workflow run 테스트 --ref <branch>` (테스트 is the name of the test workflow).
+- Outside addresses are blocked during tests, but tests that load libraries such as KaTeX, Vega, PDF and 3D use the internet. If only those fail, a CDN may be briefly down.
+- Merging to `main` does not reach document repositories right away. They use the builder at the `v2` tag ([Releasing](#releasing)).
+
+## Releasing
+
+The workflow of a document repository calls `build.yml@v2`, and the builder is also fetched from `v2` by default (`site_ref`). Moving the `v2` tag makes those repositories use the new builder from their next deployment.
+
+```sh
+git fetch origin
+gh run list --branch main --limit 5   # check that the last "테스트" (tests) and "빌드 확인" (build check) passed
+git tag -f v2 origin/main
+git push -f origin refs/tags/v2
+```
+
+- Until the tag is moved, fixes do not reach users. After fixing a bug, merge and then move the tag too.
+- To roll back, write the commit that was `v2` before in place of `origin/main`. Note it with `git rev-parse v2` before moving.
+- If settings or addresses change incompatibly, leave `v2` and make a new tag (`v3`). Then also update the `site_ref` defaults of `build.yml` and `release.yml`, `site/init.js`, and `@v2` and `#v2` in the documents and `site/cli.js`.
+
+## Builder layout
+
+No site generator is used; `site/build/` builds everything itself. External packages are `markdown-it` and its footnote extension for Markdown, `yaml` for configuration files, `saxes` for checking XML, `entities` for HTML character references, and `playwright-core` for static images.
+
+At the top of `site/` are the commands (`cli.js`, `init.js`), `store.js` called by the workflow (storing in Releases), `template.html` and the screen code in `assets/`; the rest is in folders by role.
+
+| Folder | What it does |
+| --- | --- |
+| `build/` | Builds one set of the site. `index.js` sets the order. Configuration (`config.js`), collecting documents (`project.js`, `sources.js`), addresses and table of contents (`site.js`), body (`documents.js`, `body.js`), pages (`template.js`, `pages.js`, `meta.js`, `backlinks.js`), site-wide files such as search and feeds (`outputs.js`), external library tags (`libs.js`), filling static images (`snaps.js`), translations (`translations.js`) |
+| `markdown/` | `index.js` registers the syntax. GitHub syntax (`github.js`), code and math blocks (`blocks.js`, `dollarmath.js`), cross-references and numbering (`refs.js`, `numbering.js`), expanding files (`embeds.js`, `check.js`, `files.js`, `notebook.js`), links between documents (`links.js`) |
+| `data/` | CSV tables, column descriptions and value checks, changed values in data, where data is used and which sections to reread, bibliography |
+| `editions/` | Releasing editions (`publish.js`, `version.js`), comparison (`compare.js`, `diff.js`, `matcher.js`), freezing and archiving (`freeze.js`, `archive.js`), assembling the last edition and beta (`release.js`, `assemble.js`), corrections and retractions (`corrections.js`) |
+| `output/` | `llms.txt` and per-document Markdown, sitemap and feeds, authors and DOI, the data bundle of a Release, site size |
+| `preview/` | Preview and server, static images of expanded files (Chrome) |
+| `shared/` | The text that reports what to fix, text, address and path functions, reading git, screen language |
+
+- Change the design through the variables (fonts, body width, colors) at the top of `site/assets/style.css`. The [`theme.css`](../setup/configuration.en.md#changing-the-design-with-css) of document repositories uses these variables, so don't change their names or meanings. Screen behavior (theme, search, table of contents, top and bottom buttons, suggestions) is in `site/assets/site.js`.
+- CSS and JS addresses get a `?v=` value that changes with their content. Even though GitHub Pages caches files for 10 minutes, old CSS is not mixed in right after a deployment.
+
+---
+
+[← Feature list](../README.en.md#documents)

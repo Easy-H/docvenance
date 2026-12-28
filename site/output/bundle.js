@@ -14,6 +14,7 @@ import { compare, isObject, loose, normal, parseYaml, Problem, sha256 } from '..
 import { git } from '../shared/gitlog.js';
 import { placeText, review, scanAll } from '../data/usage.js';
 import { setLanguage, tr } from '../shared/i18n.js';
+import { splitTranslations } from '../build/translations.js';
 
 const LEGAL = /^(licen[cs]e|copying|citation\.cff)/i, MANIFEST = 'MANIFEST.json';
 
@@ -97,7 +98,7 @@ export function bundle({ docs, repo, version, out }, notice = s => console.log(`
   const cfg = configOf(tree);
   setLanguage(cfg.language);
   const hidden = new Set([cfg.nav?.hide ?? []].flat().map(p => normal(String(p)))), titles = new Map();
-  const mds = [...tree.names].filter(p => p.endsWith('.md') && !p.split('/').some(s => /^[._]/.test(s) || s === 'node_modules')), env = { bib: new Map() };
+  const { mdList: mds } = splitTranslations([...tree.names].filter(p => p.endsWith('.md') && !p.split('/').some(s => /^[._]/.test(s) || s === 'node_modules')), cfg.language ?? 'ko'), env = { bib: new Map() };
   for (const f of [cfg.bibliography ?? []].flat()) for (const [k, e] of bib.parse(loose(tree.read(normal(String(f))) ?? Buffer.alloc(0)))[0]) env.bib.set(k, e);
   for (const md of mds) titles.set(md, plainTitle(frontMatter(loose(tree.read(md)))[1].match(/^# (.*)$/m)?.[1].replace(/\[\^[^\]\s]+\]/g, '').trim() || basename(md, '.md')));
   const pages = scanAll(mds.filter(md => !hidden.has(md)), tree.has, tree.read, env, md => titles.get(md));

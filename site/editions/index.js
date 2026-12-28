@@ -32,7 +32,7 @@ async function buildUnpublished(options, folder, quiet) {
     const at = path(out, file), text = read(at);
     if (text.includes(' data-beta-link="')) writeFileSync(at, text.replace(/ data-beta-link="/, ` data-beta-link="${esc(result.url)}beta/`));
   }
-  writeStubs(out, result.docs.map(d => d.page));
+  writeStubs(out, ['', ...Object.keys(result.translated).map(l => `${l}/`)].flatMap(prefix => result.docs.map(d => prefix ? path(prefix, d.page) : d.page)));
   copyArchive(folder, out);
   return good;
 }

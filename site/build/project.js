@@ -9,33 +9,41 @@ import { configAt, loadAliases, loadConfig } from './config.js';
 import { h1 } from './meta.js';
 import { Site } from './site.js';
 import { checkPages, collect, readmeLinks, repoPlace } from './sources.js';
+import { LANGUAGES, setLanguage } from '../shared/i18n.js';
+import { splitTranslations } from './translations.js';
 
 const list = v => typeof v === 'string' ? [v] : v;
 
 /** configure.yaml을 읽고 문서를 모아 Site를 만든다. {cfg, site, mdList, other, front, sources, titles, rootUrl} */
-export function loadProject({ docs, repo, isBeta, ref, legacy, warn, notice }) {
-  const cfg = loadConfig(docs, warn, notice, legacy), tm = cfg.time_machine;
+export function loadProject({ docs, repo, isBeta, ref, legacy, lang, warn, notice }) {
+  const cfg = loadConfig(docs, warn, notice, legacy), tm = cfg.time_machine, original = cfg.language;
+  if (lang) setLanguage(cfg.language = lang);
   if (tm.enabled) notice('configure.yaml: time_machine은 없어졌습니다. 지난 판은 정식 판본으로 보고 비교합니다');
 
   const given = list(cfg.exclude), excluded = new Set();
   if (Array.isArray(given) && given.every(p => typeof p === 'string')) {
     for (const p of given) excluded.add(normal(p.replace(/^\//, '')).normalize('NFC'));  // 없는 것을 적어도 된다
+    // 뺀 문서의 번역도 뺀다.
+    for (const p of [...excluded].filter(p => p.endsWith('.md'))) {
+      for (const l of LANGUAGES) if (l !== original) excluded.add(`${p.slice(0, -3)}.${l}.md`);
+    }
   } else {
     warn(`${configAt(docs)('exclude')}exclude에는 파일이나 폴더의 경로를 목록으로 적습니다`, 'exclude: [AGENTS.md, drafts]');
   }
-  const { md: mdList, other } = collect(docs, excluded);
+  const { md: all, other } = collect(docs, excluded), { mdList, translations } = splitTranslations(all, original);
   const front = new Map(), sources = new Map(), titles = new Map();
   for (const md of mdList) {
-    const [data, text] = paper.frontMatter(readText(path(docs, md)));
+    const [data, text] = paper.frontMatter(readText(path(docs, translations.get(lang)?.get(md) ?? md)));
     front.set(md, data);
     sources.set(md, text);
     titles.set(md, h1(text) ?? basename(md, '.md'));
   }
-  const site = new Site(repo, repoPlace(docs), cfg, titles, mdList, other);
+  const site = new Site(repo, repoPlace(docs), cfg, titles, mdList, other, { translations, original, lang });
   site.ref = ref;
-  site.links = readmeLinks(sources);
+  site.links = new Map([...readmeLinks(sources)].map(([dir, links]) => [dir, links.map(to => site.canon(to))]));
   const rootUrl = site.url;
   if (isBeta) site.url += 'beta/';
+  if (lang) site.url += `${lang}/`;
   if (cfg.home) {
     site.home = normal(cfg.home);
     if (!site.md.has(site.home)) {

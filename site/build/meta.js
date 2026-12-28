@@ -40,7 +40,7 @@ const texEscape = s => s.replace(/[\\~^&%$#_{}]/g, c => TEX[c] ?? '\\' + c);
 const readableUrl = url => url.replace(/[\0-\x7f]/g, c => quote(c, ':/?=-._~'));
 
 /** {text: 인용문, bibtex, parts}. parts는 그림과 표의 인용문을 만들 조각이다(assets/site.js). source는 저장소 맨 위에서 본 문서의 경로다. 문서는 계속 바뀌므로 지금 판을 가리키는 주소도 넣는다. 보관한 판(version)이 없으면 GitHub의 원문이다. */
-export function citation({ md, source, title, siteName, authors, url, repo, commit, doi, version, edition }) {
+export function citation({ md, source, title, siteName, authors, url, repo, commit, doi, version, edition, lang }) {
   version ||= commit ? `https://github.com/${repo}/blob/${commit.sha}/${source}` : '';
   const parts = {
     head: [...(authors.length ? [authors.map(paper.bare).join(', ')] : []), tr('「{title}」', { title })].join('. '),
@@ -64,7 +64,7 @@ export function citation({ md, source, title, siteName, authors, url, repo, comm
   fields.push(['url', `{${quoted(url)}}`]);
   if (version) fields.push(['note', `{Version: \\url{${quoted(version)}}}`]);
   // 같은 저장소의 문서끼리 겹치지 않게 경로로 만든 값을 붙인다.
-  const key = [repo.split('/')[1], ...(commit ? [commit.date.slice(0, 4)] : []), sha256(md).slice(0, 6)].join('-');
+  const key = [repo.split('/')[1], ...(commit ? [commit.date.slice(0, 4)] : []), sha256(md).slice(0, 6), ...(lang ? [lang] : [])].join('-');
   return { text, bibtex: `@misc{${key},\n${fields.map(([k, v]) => `  ${k} = ${v}`).join(',\n')}\n}`, parts: { ...parts, key } };
 }
 
@@ -75,13 +75,13 @@ export function pageMeta({ md, source, repo, ref, commit, cite, info, seen, retr
   const link = (kind, text) => `<a href="${esc(blobUrl(repo, ref, source, kind))}" target="_blank" rel="noopener">${text}</a>`;
   const published = stage?.kind === 'beta' || stage?.kind === 'stable', at = page === '.' ? '' : page + '/';
   // 정식 판에서 이 문서가 있는 자리는 지금의 주소와 다를 수 있다.
-  const released = stage?.stable?.get(md), under = released === '.' ? '' : released + '/';
+  const released = stage?.stable?.get(md), under = (stage?.prefix ?? '') + (released === '.' ? '' : released + '/');
   const items = [
     ...(commit ? [`<span>${tr('최종 수정')} <time datetime="${commit.date}">${commit.date}</time></span>`, link('commits', tr('변경 이력'))] : []),
     ...(published ? [`<a href="rs-top:versions/">${tr('판본')}</a>`, ...(stage.kind === 'stable' ? ['<!--rs-compare-->'] : [])] : []),
     link('blob', tr('원문 보기')), paper.items(info).join(''),
     ...(cite ? [`<button type="button" aria-haspopup="dialog" data-cite>${tr('인용')}</button>`] : []),
-    ...(stage && stage.kind !== 'stable' ? [`<button type="button" data-beta-link="${esc(stage.betaUrl + quote(at, '/'))}">${tr('베타 링크 복사')}</button>`] : []),
+    ...(stage && stage.kind !== 'stable' ? [`<button type="button" data-beta-link="${esc(stage.betaUrl + quote((stage.prefix ?? '') + at, '/'))}">${tr('베타 링크 복사')}</button>`] : []),
     ...(stage?.kind === 'beta' ? [stage.stable.has(md) ? `<a href="rs-top:${esc(quote(under, '/'))}">${tr('정식 판 보기')}</a>` : `<span>${tr('아직 발행한 판이 없는 문서')}</span>`] : []),
     `<button type="button" data-print>${tr('인쇄·PDF')}</button>`];
   const meta = `${paper.byline(info)}<div class="page-meta" data-version="${esc(seen.name)}" data-version-url="${esc(seen.url)}">${items.join('')}</div>\n`;

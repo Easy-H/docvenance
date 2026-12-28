@@ -670,6 +670,16 @@ window.rsRenderEmbeds = (function () {
   var DOC = body.dataset.doc;
   var $ = function (sel, el) { return (el || document).querySelector(sel); };
 
+  // ------------------------------------------------------------ 언어
+  var languages = $('[data-lang-switch]');
+  if (languages) {
+    languages.addEventListener('change', function () { location.href = languages.value; });
+    // 뒤로 돌아오면 고른 값이 남아 있으므로 이 페이지의 언어로 되돌린다.
+    addEventListener('pageshow', function () {
+      Array.prototype.forEach.call(languages.options, function (o) { o.selected = o.defaultSelected; });
+    });
+  }
+
   // ------------------------------------------------------------ 테마
   $('[data-theme-toggle]').addEventListener('click', function () {
     var root = document.documentElement;

@@ -43,11 +43,11 @@ export function loadTemplate({ docs, cfg, cssFiles, endpoint, feedback, warn }) 
 
 /** 어느 페이지나 같은 값. root는 사이트 맨 위로 가는 상대 주소다. */
 export function commonValues(job, root) {
-  const { cfg, repo, siteName, ver, aliases, aliasText, asks, footer, isStable, stage, corrected, hasFeed, changes, css } = job;
+  const { lang, cfg, repo, siteName, ver, aliases, aliasText, asks, footer, isStable, stage, corrected, hasFeed, changes, css } = job;
   return {
-    site_name: esc(siteName), root, ver, aliases: aliases.length ? sha256(aliasText).slice(0, 8) : '', repo: esc(repo), endpoint: esc(asks.endpoint), fb_via: asks.mode, csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
+    site_name: esc(siteName), lang_switch: '', root, ver, aliases: aliases.length ? sha256(aliasText).slice(0, 8) : '', repo: esc(repo), endpoint: esc(asks.endpoint), fb_via: asks.mode, csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
     theme_style: themeStyle(cfg.theme), default_theme: ['light', 'dark'].includes(cfg.theme.default) ? cfg.theme.default : '', html_class: cfg.theme.animation ? '' : ' no-motion',
-    footer: `<footer class="site-footer">${footer}${(isStable ? stage.notices : corrected.length) ? `<p class="feed-link"><a href="${root}${corrections.PAGE}/">${tr('정정과 철회')}</a></p>` : ''}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">${tr('Atom 피드')}</a></p>` : ''}${changes.length ? `<p class="feed-link"><a href="${root}data-feed.xml">${tr('데이터 피드')}</a></p>` : ''}</footer>`,
+    footer: `<footer class="site-footer">${footer}${(isStable ? stage.notices : corrected.length) ? `<p class="feed-link"><a href="${root}${isStable && lang ? '../' : ''}${corrections.PAGE}/">${tr('정정과 철회')}</a></p>` : ''}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">${tr('Atom 피드')}</a></p>` : ''}${changes.length ? `<p class="feed-link"><a href="${root}data-feed.xml">${tr('데이터 피드')}</a></p>` : ''}</footer>`,
     custom_css: css ? `<link rel="stylesheet" href="${root}${esc(quote(css))}?v=${ver}">` : '',
   };
 }

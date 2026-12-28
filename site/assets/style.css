@@ -263,6 +263,9 @@ tr:hover > td > .row-cite, .row-cite:focus-visible { opacity: 1; }
 .data-used ul ul { padding-left: 1rem; list-style: none; }
 :is(.backlinks, .data-used) span { color: var(--fg-soft); }
 .preview .references li, .preview { text-indent: 0; }
+.translation-note { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid #9a6700; border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
+.lang-switch { height: 2rem; padding: 0 .25rem; border: 1px solid var(--line); border-radius: .375rem; background: var(--bg); color: var(--fg-soft); font: inherit; font-size: .85rem; cursor: pointer; }
+.no-js .lang-switch { display: none; }
 .beta-note { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid #9a6700; border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
 .old-version { padding: .6rem 1rem; border: 1px solid var(--line); border-left: .25rem solid var(--accent); border-radius: .375rem; background: var(--bg-soft); font-size: .9rem; }
 .markdown .correction p { margin: .15rem 0; }

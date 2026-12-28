@@ -41,6 +41,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `editions.test.js`, `archive.test.js`, `store.test.js` | 판본 발행과 베타, 판이 함께 쓰는 파일, 사이트 크기, Release에 저장하기 |
 | `datadict.test.js`, `usage.test.js`, `data-feed.test.js`, `bundle.test.js` | 데이터 검사, 데이터가 쓰인 곳, 데이터 피드, 자료 묶음 |
 | `corrections.test.js`, `rows.test.js`, `aliases.test.js` | 정정과 철회, 표의 행 인용, 다른 표기 검색 |
+| `language.test.js`, `translations.test.js` | 화면의 언어, 번역 문서 |
 | `static.test.js` | 접수처와 외부 서비스 없이 되는지, 인용한 판이 남는지 |
 | `preview.test.js` | 미리보기 |
 | `llms.test.js`, `notebook.test.js`, `datadiff.test.js` | `llms.txt`와 문서별 Markdown, Jupyter 노트북, 데이터에서 바뀐 값 |
@@ -82,13 +83,13 @@ git push -f origin refs/tags/v2
 
 | 폴더 | 하는 일 |
 | --- | --- |
-| `build/` | 사이트 한 벌 만들기. `index.js`가 순서를 정한다. 설정(`config.js`), 문서 모으기(`project.js`, `sources.js`), 주소와 목차(`site.js`), 본문(`documents.js`, `body.js`), 페이지(`template.js`, `pages.js`, `meta.js`, `backlinks.js`), 검색·피드 같은 전체 파일(`outputs.js`), 외부 라이브러리 태그(`libs.js`), 정적 그림 채우기(`snaps.js`) |
+| `build/` | 사이트 한 벌 만들기. `index.js`가 순서를 정한다. 설정(`config.js`), 문서 모으기(`project.js`, `sources.js`), 주소와 목차(`site.js`), 본문(`documents.js`, `body.js`), 페이지(`template.js`, `pages.js`, `meta.js`, `backlinks.js`), 검색·피드 같은 전체 파일(`outputs.js`), 외부 라이브러리 태그(`libs.js`), 정적 그림 채우기(`snaps.js`), 번역 문서(`translations.js`) |
 | `markdown/` | `index.js`가 문법을 등록한다. GitHub 문법(`github.js`), 코드·수식 블록(`blocks.js`, `dollarmath.js`), 상호 참조와 번호(`refs.js`, `numbering.js`), 파일 펼치기(`embeds.js`, `check.js`, `files.js`, `notebook.js`), 문서 사이의 링크(`links.js`) |
 | `data/` | CSV 표, 열 설명과 값 검사, 데이터에서 바뀐 값, 데이터가 쓰인 곳과 다시 읽을 절, 참고문헌 |
 | `editions/` | 판 발행(`publish.js`, `version.js`), 비교(`compare.js`, `diff.js`, `matcher.js`), 고정과 보관(`freeze.js`, `archive.js`), 마지막 판과 베타 모으기(`release.js`, `assemble.js`), 정정과 철회(`corrections.js`) |
 | `output/` | `llms.txt`와 문서별 Markdown, 사이트맵과 피드, 저자와 DOI, Release의 자료 묶음, 사이트 크기 |
 | `preview/` | 미리보기와 서버, 펼친 파일의 정적 그림(Chrome) |
-| `shared/` | 고칠 곳을 알리는 글, 글·주소·경로 함수, git 읽기 |
+| `shared/` | 고칠 곳을 알리는 글, 글·주소·경로 함수, git 읽기, 화면의 언어 |
 
 - 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 문서 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.
