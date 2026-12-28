@@ -1,0 +1,17 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/runs.csv"},
+  "params": [{
+    "name": "shown",
+    "select": {"type": "point", "fields": ["리그"], "toggle": "true", "clear": false},
+    "bind": {"legend": "click[event.item && event.item.datum && (event.item.datum.value == 'MLB' || event.item.datum.value == 'KBO')]"},
+    "value": [{"리그": "MLB"}, {"리그": "KBO"}]
+  }],
+  "transform": [{"filter": {"param": "shown", "empty": false}}],
+  "mark": "line",
+  "encoding": {
+    "x": {"field": "연도", "type": "quantitative", "scale": {"domain": [1982, 2025]}, "axis": {"format": "d"}},
+    "y": {"field": "득점", "type": "quantitative", "scale": {"domain": [0, 6]}},
+    "color": {"field": "리그", "scale": {"domain": ["MLB", "KBO"]}}
+  }
+}

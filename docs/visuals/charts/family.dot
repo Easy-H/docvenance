@@ -1,0 +1,7 @@
+digraph {
+  rankdir=LR
+  누르하치 -> 홍타이지 [label="여덟째 아들"]
+  누르하치 -> 다이샨 [label="둘째 아들"]
+  홍타이지 -> 순치제 [style=dashed]
+  홍타이지 [style=filled, fillcolor="#fff2cc"]
+}
