@@ -46,7 +46,16 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `llms.test.js`, `notebook.test.js`, `datadiff.test.js` | `llms.txt`와 문서별 Markdown, Jupyter 노트북, 데이터에서 바뀐 값 |
 | `feedback.test.js`, `report.test.js` | 제안을 받는 방법, 고칠 곳을 알리는 글과 `init` |
 
-- `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. 이때 문서 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.
+- `main`에 push하거나 PR을 열면 GitHub Actions에서도 돈다. 바뀐 파일에 따라 필요한 것만 돈다.
+
+| 바꾼 것 | 테스트(`test.yml`) | 빌드 확인(`build-check.yml`) |
+| --- | --- | --- |
+| `site/`, `package.json`, `build.yml` | 돈다 | 돈다 |
+| `tests/` | 돈다 | |
+| `release.yml`, `docs/`, 맨 위의 `*.md` | | 돈다 |
+| 그 밖(`relay/`, 그림 등) | | |
+
+- 「빌드 확인」은 문서 저장소가 부르는 `build.yml`과 `release.yml`을 이 저장소의 문서로 배포 없이 돌려 본다. 어느 것이든 `gh workflow run 테스트 --ref <브랜치>`처럼 직접 실행할 수 있다.
 - 바깥 주소는 막고 돌리지만, KaTeX, Vega, PDF, 3D 같은 라이브러리를 불러오는 테스트는 인터넷을 쓴다. 이것들만 실패하면 CDN이 잠시 멈춘 것일 수 있다.
 - `main`에 합쳐도 문서 저장소에는 바로 반영되지 않는다. 문서 저장소는 `v2` 태그의 빌더를 쓴다([내보내기](#내보내기)).
 
@@ -56,7 +65,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 
 ```sh
 git fetch origin
-gh run list --branch main --workflow 테스트 --limit 1   # 내보낼 커밋의 테스트가 통과했는지 본다
+gh run list --branch main --limit 5   # 마지막 「테스트」와 「빌드 확인」이 통과했는지 본다
 git tag -f v2 origin/main
 git push -f origin refs/tags/v2
 ```

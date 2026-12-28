@@ -10,6 +10,8 @@
 
 **[사용 설명서](https://easy-h.github.io/docvenance/)** — 이 저장소의 `docs/`를 docvenance로 만든 사이트다. GitHub에서는 [문서 차례](docs/README.md)부터 읽는다.
 
+[![docvenance로 만든 사용 설명서 사이트의 첫 화면. 왼쪽에 문서 목차, 가운데에 본문과 최종 수정일·변경 이력·인용 버튼, 오른쪽에 이 문서의 목차가 있다](docs/images/screenshot.png)](https://easy-h.github.io/docvenance/)
+
 ## 시작하기
 
 코드를 다루지 않는다면 [코드를 몰라도 시작하기](docs/setup/without-code.md)를 따라 한다. 브라우저만으로도 시작할 수 있다.
