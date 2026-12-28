@@ -24,6 +24,7 @@ import { table } from './csvtable.js';
 import * as datadict from './datadict.js';
 import * as corrections from './corrections.js';
 import * as paper from './paper.js';
+import { annotation, closest, lineIn, withFix, yamlError, yamlLine } from './report.js';
 import { compare, compareAll, esc, isObject, isOutside, join, loose, normal, parent, parseYaml, Problem, quote, readText, relative, replaceOnce, sha256,
   squeeze, stripFootnoteMarks, stripTags, suffix, unesc, unquote } from './text.js';
 import * as size from './size.js';
@@ -59,6 +60,7 @@ const CONFIG_KEYS = {
     animation: true,      // false면 애니메이션을 끈다
     css: null,            // 기본 CSS 뒤에 불러올 저장소 안의 CSS 파일
   },
+  exclude: [],            // 사이트에 넣지 않을 파일이나 폴더. nav.hide와 달리 페이지를 만들지 않는다
   nav: {
     hide: [],             // 목차에서 뺄 문서(페이지는 만든다)
     folders: {},          // README 없는 폴더의 표시 이름
@@ -70,6 +72,10 @@ const CONFIG_KEYS = {
     hide_commits: [],     // 데이터 피드에서 뺄 커밋(해시 앞 7자 이상, 따옴표로 감싼다)
   },
   backlinks: true,        // false면 이 문서를 언급한 문서와 같은 문헌을 인용한 문서를 보이지 않는다
+  feedback: {             // 제안하기. 배포할 때는 지난 판의 화면에도 지금의 값을 쓴다(editions.js)
+    endpoint: null,       // 접수처 주소. 워크플로의 feedback_endpoint(--endpoint)를 적으면 그것이 먼저다
+    mode: null,           // github-url이면 접수처 없이 GitHub의 새 이슈 화면을 연다
+  },
   corrections: [],        // 정정과 철회. {doc, type, date, notice, versions, replacement}의 목록
   feed: true,             // false면 바뀐 문서와 데이터를 알리는 Atom 피드(feed.xml, data-feed.xml)를 만들지 않는다
   llms: true,             // false면 AI 도구가 읽는 llms.txt와 문서별 Markdown(<페이지>/index.md)을 만들지 않는다
@@ -138,12 +144,13 @@ async function fillSnaps(out, repo, snaps, notice, stills) {
 // ---------------------------------------------------------------- 문서 모으기
 
 /** 문서와 그 밖의 파일. 폴더 이름부터 견주는 순서로 늘어놓는다. */
-function collect(docs) {
+function collect(docs, excluded = new Set()) {
   const md = [], other = [];
   const walk = folder => {
     for (const { name } of readdirSync(path(docs, folder), { withFileTypes: true }).sort((a, b) => compare(a.name, b.name))) {
       if (SKIP.has(name) || /^[._]/.test(name)) continue;
       const p = join(folder, name), stat = statSync(path(docs, p), { throwIfNoEntry: false });
+      if (excluded.has(p.normalize('NFC'))) continue;
       if (stat?.isDirectory()) walk(p);
       else if (stat?.isFile()) (name.endsWith('.md') ? md : other).push(p);
     }
@@ -201,16 +208,17 @@ function repoPlace(docs) {
 }
 
 function loadBibliography(paths, docs, warn) {
+  const at = configAt(docs);
   const refs = new Map();
   for (const p of paths) {
     if (!statSync(path(docs, p), { throwIfNoEntry: false })?.isFile()) {
-      warn(`configure.yaml: bibliography 파일 ${p}가 없습니다`);
+      warn(`${at('bibliography')}bibliography 파일 ${p}가 없습니다`, '저장소에 있는 파일의 경로를 적습니다. 예: bibliography: refs.bib');
       continue;
     }
     const [entries, errors] = bib.parse(readText(path(docs, p)));
-    for (const e of errors) warn(`${p}: ${e}`);
+    for (const e of errors) warn(`${p}: ${e}`, '항목은 @book{인용키, title = {제목}, year = {2020}} 꼴로 적고 괄호를 닫습니다');
     for (const [key, entry] of entries) {
-      if (refs.has(key)) warn(`${p}: 다른 파일에도 있는 인용 키 ${key}`);
+      if (refs.has(key)) warn(`${p}: 다른 파일에도 있는 인용 키 ${key}`, '한쪽의 인용 키를 바꿉니다');
       else refs.set(key, entry);
     }
   }
@@ -222,7 +230,7 @@ function loadAliases(file, docs, warn, notice) {
   if (file === null) return [];
   const ok = typeof file === 'string' && !isOutside(file) && /\.(csv|tsv)$/i.test(file) && !normal(file).startsWith('..');
   if (!ok || !statSync(path(docs, file), { throwIfNoEntry: false })?.isFile()) {
-    warn(`configure.yaml: search_aliases에는 저장소 안의 CSV 파일 하나를 적습니다: ${file}`);
+    warn(`${configAt(docs)('search_aliases')}search_aliases에는 저장소 안의 CSV 파일 하나를 적습니다: ${file}`, 'search_aliases: names.csv');
     return [];
   }
   const found = table(readFileSync(path(docs, file)), file), all = new Map();
@@ -281,15 +289,51 @@ function loadMetadata(docs, raw, legacy, warn, notice) {
   const ref = raw.metadata;
   if (ref === false || ref == null) return {};
   if (typeof ref !== 'string') {
-    warn('configure.yaml: metadata에는 CITATION.cff의 경로나 false를 적습니다');
+    warn(`${configAt(docs)('metadata')}metadata에는 CITATION.cff의 경로나 false를 적습니다`, 'metadata: CITATION.cff');
     return {};
   }
   const prefix = gitlog.git(docs, 'rev-parse', '--show-prefix')?.toString().trim() ?? '';
   if (paper.metadataPath(prefix, ref) === null || !existsSync(path(docs, ref))) {
-    warn(`configure.yaml: metadata의 파일이 저장소에 없습니다: ${ref}`);
+    warn(`${configAt(docs)('metadata')}metadata의 파일이 저장소에 없습니다: ${ref}`, '파일을 올리거나 metadata: false를 적습니다');
     return {};
   }
   return read(path(docs, ref), ref);
+}
+
+/** configure.yaml의 keys 자리를 가리키는 알림의 앞부분(「configure.yaml: 3행: 」) */
+function configAt(docs) {
+  let text = '';
+  try {
+    text = readText(path(docs, 'configure.yaml'));
+  } catch { /* 없거나 읽지 못한다 */ }
+  return (...keys) => `configure.yaml: ${yamlLine(text, keys)}`;
+}
+
+/** 제안을 받는 방법: {mode: 'relay' | 'github-url' | '', endpoint}. input(--endpoint)이 configure.yaml보다 먼저다. */
+function feedbackOf({ endpoint, mode } = {}, input, warn = () => {}, at = () => 'configure.yaml: ') {
+  if (mode != null && mode !== 'github-url') warn(`${at('feedback', 'mode')}feedback.mode에는 github-url만 적습니다: ${mode}`, 'mode: github-url (접수처를 쓰면 mode 줄을 지우고 endpoint를 적습니다)');
+  if (endpoint != null && !(typeof endpoint === 'string' && /^https?:\/\//i.test(endpoint))) {
+    warn(`${at('feedback', 'endpoint')}feedback.endpoint에는 https://로 시작하는 접수처 주소를 적습니다: ${endpoint}`, 'endpoint: https://research-site-relay.revulet.workers.dev');
+    endpoint = null;
+  }
+  const relay = (input || endpoint || '').replace(/\/+$/, '');
+  return { mode: relay ? 'relay' : mode === 'github-url' ? mode : '', endpoint: relay };
+}
+
+/** 지금 원고의 제안 설정. 잘못은 빌드할 때 알린다. */
+export function currentFeedback(docs, input) {
+  let raw;
+  try {
+    raw = parseYaml(readText(path(docs, 'configure.yaml')))?.feedback;
+  } catch { /* 파일이 없거나 읽지 못한다 */ }
+  return feedbackOf(isObject(raw) ? raw : {}, input);
+}
+
+/** 템플릿에서 제안하기의 표시 구간을 남기거나 뺀다. mode가 ''이면 제안하기 전체를 뺀다. */
+function feedbackParts(template, mode) {
+  const cut = (text, name) => text.replace(new RegExp(`[ \\t]*<!-- ${name}:start -->[^]*?<!-- ${name}:end -->\\n?`, 'g'), '');
+  if (!mode) return cut(template, 'feedback');
+  return cut(template, mode === 'relay' ? 'github' : 'relay').replace(/[ \t]*<!-- (?:relay|github):(?:start|end) -->\n/g, '');
 }
 
 /** configure.yaml을 읽어 기본값과 합친다. 적지 않은 저자, DOI, 라이선스는 metadata에서 읽는다. 모르는 키는 경고만 한다. */
@@ -299,33 +343,40 @@ function loadConfig(docs, warn, notice, legacy) {
   try {
     raw = existsSync(file) ? parseYaml(readText(file)) ?? {} : {};
   } catch (e) {
-    warn(`configure.yaml을 읽지 못했습니다: ${e.message.split('\n')[0]}`);
+    const [says, fix] = yamlError(e);
+    warn(`configure.yaml: ${says} (설정을 읽지 못했습니다)`, fix);
   }
   if (!isObject(raw)) {
-    warn('configure.yaml에는 「이름: 값」을 적습니다');
+    warn('configure.yaml: 1행: 「이름: 값」을 적습니다', 'title: 사이트 이름');
     raw = {};
   }
   for (const [k, v] of Object.entries(loadMetadata(docs, raw, legacy, warn, notice))) raw[k] ??= v;
   if (typeof raw.time_machine === 'boolean') raw.time_machine = { enabled: raw.time_machine };
+  const at = configAt(docs);
   const kinds = Object.keys(CONFIG_KEYS.number_captions), given = raw.number_captions;
   if (typeof given === 'boolean') {
     raw.number_captions = Object.fromEntries(kinds.map(k => [k, given]));
   } else if (given != null && !(isObject(given) && Object.values(given).every(v => typeof v === 'boolean'))) {
-    warn(`configure.yaml: number_captions에는 true나 false, 또는 ${kinds.join(', ')}별로 true나 false를 적습니다`);
+    warn(`${at('number_captions')}number_captions에는 true나 false, 또는 ${kinds.join(', ')}별로 true나 false를 적습니다`, 'number_captions: true');
     delete raw.number_captions;
   }
   const limit = raw.csv_row_limit;
   if (limit != null && limit !== false && !(Number.isSafeInteger(limit) && limit > 0)) {
-    warn('configure.yaml: csv_row_limit에는 1 이상의 정수나 false를 적습니다');
+    warn(`${at('csv_row_limit')}csv_row_limit에는 1 이상의 정수나 false를 적습니다`, 'csv_row_limit: 1000');
     delete raw.csv_row_limit;
   }
 
   const merge = (defaults, given, where) => {
     if (!isObject(given)) {
-      warn(`configure.yaml: ${where.slice(0, -1)}에는 「이름: 값」을 적습니다`);
+      const keys = where.slice(0, -1).split('.');
+      warn(`${at(...keys)}${keys.join('.')}에는 「이름: 값」을 적습니다`, `${keys.at(-1)}: 아래 줄에 두 칸 들여 「${Object.keys(defaults)[0]}: 값」`);
       given = {};
     }
-    for (const k of Object.keys(given)) if (!Object.hasOwn(defaults, k)) warn(`configure.yaml: 알 수 없는 설정 ${where}${k}`);
+    for (const k of Object.keys(given)) {
+      if (Object.hasOwn(defaults, k)) continue;
+      const like = closest(k, Object.keys(defaults));
+      warn(`${at(...where.split('.').filter(Boolean), k)}알 수 없는 설정 ${where}${k}`, like ? `이름을 바꿉니다: ${k} → ${like}` : '그 줄을 지우거나 설정 문서(docs/setup/configuration.md)의 이름으로 바꿉니다');
+    }
     return Object.fromEntries(Object.entries(defaults).map(([k, d]) => [k, isObject(d) && k !== 'folders' ? merge(d, given[k] || {}, `${where}${k}.`) : given[k] ?? d]));
   };
   return merge(CONFIG_KEYS, raw, '');
@@ -513,7 +564,8 @@ class Site {
 
   /** 상대 링크를 사이트 주소로 바꾼다. missing(경로)이 있으면 찾을 수 없는 링크를 그 주소로 잇고 경고하지 않는다.
    *  문서 폴더 밖의 파일은 사이트에 없으므로 GitHub의 그 파일로 잇는다. */
-  rewriteLinks(body, src, { warn = () => {}, page = this.page(src), missing } = {}) {
+  rewriteLinks(body, src, { warn = () => {}, page = this.page(src), missing, source = '' } = {}) {
+    const seen = new Map();
     const target = (rel, attr) => {
       if (this.md.has(rel)) return this.linkTo(rel, page);
       if (this.dirs.has(rel) && this.md.has(join(rel, 'README.md'))) return this.linkTo(join(rel, 'README.md'), page);
@@ -531,7 +583,11 @@ class Site {
       const cut = url.indexOf('#'), rel = join(parent(src), unquote(cut < 0 ? url : url.slice(0, cut))), known = rel.startsWith('..') || this.md.has(rel) || this.dirs.has(rel) || this.files.has(rel);
       const to = target(rel, attr);
       if (to === null) {
-        warn(`${src}: 찾을 수 없는 링크 ${url}`);
+        const plain = unquote(url), nth = seen.get(url) ?? 0, name = basename(plain.split('#')[0]);
+        seen.set(url, nth + 1);
+        const found = [...this.md, ...this.files].find(f => basename(f).toLowerCase() === name.toLowerCase());
+        warn(`${src}: ${lineIn(source, [url, plain], nth)}찾을 수 없는 링크 ${url}`,
+          found ? `${relative(found, parent(src))}를 가리키려던 것인지 확인합니다` : '파일 이름과 대소문자를 확인합니다. 경로는 이 문서가 있는 폴더를 기준으로 적습니다(예: ../notes.md)');
         return whole;
       }
       return `${attr}="${esc(to + (known && to !== '#' && cut >= 0 && cut < url.length - 1 ? url.slice(cut) : ''))}"`;
@@ -681,23 +737,30 @@ function searchEntry(url, title, body) {
 // ---------------------------------------------------------------- 빌드
 
 /** 문서 폴더(docs)로 사이트 한 벌을 out에 만든다. 잘못이 하나라도 있으면 false를 돌려준다.
- *  endpoint: 제안 접수처 주소. 비우면 제안하기 버튼을 넣지 않는다.
+ *  endpoint: 제안 접수처 주소. 비우면 configure.yaml의 feedback을 따른다.
+ *  feedback: 이미 정한 제안 방법(currentFeedback). 옛 커밋을 만들 때도 지금의 설정을 쓰게 editions.js가 준다.
  *  base: 견줄 커밋. 적으면 그 뒤로 바뀐 데이터를 쓴 절을 알린다.
  *  stills가 false면 인쇄용 정적 그림을 만들지 않는다.  quiet: 잘못과 알림만 적는다.
  *  stage: 판의 상태(editions.js가 넣는다). {kind, …}. result: 적으면 만든 것의 정보를 담는다.
  *  legacy: 옛 커밋을 다시 만든다(loadMetadata). sized: 사이트 크기를 알린다. */
-export async function build({ docs, repo, endpoint = '', out, base = null, stills = true, quiet = false, log = 'all', stage = null, result = null, legacy = false, sized = !stage }) {
+export async function build({ docs, repo, endpoint = '', out, base = null, stills = true, quiet = false, log = 'all', stage = null, result = null, legacy = false, sized = !stage, feedback = null }) {
   docs = resolve(docs);
   out = resolve(out);
   if (!statSync(docs, { throwIfNoEntry: false })?.isDirectory()) throw new Problem(`${docs} 폴더가 없습니다`);
   if ((docs + sep).startsWith(out + sep)) throw new Problem(`${out}에는 문서가 있어 사이트를 만들 수 없습니다(만들기 전에 비우는 폴더입니다)`);
   const warnings = [], notices = [], snaps = [];  // warnings: 하나라도 있으면 빌드가 실패한다  notices: 알리기만 한다
-  const warn = w => warnings.push(w), notice = w => notices.push(w);
+  const warn = (w, fix) => warnings.push(withFix(w, fix)), notice = w => notices.push(w);
   const cfg = loadConfig(docs, warn, notice, legacy), tm = cfg.time_machine;
   if (tm.enabled) notice('configure.yaml: time_machine은 없어졌습니다. 지난 판은 정식 판본으로 보고 비교합니다');
   const isStable = stage?.kind === 'stable', isBeta = stage?.kind === 'beta', ref = stage?.ref ?? 'main';
 
-  const { md: mdList, other } = collect(docs);
+  const given = list(cfg.exclude), excluded = new Set();
+  if (Array.isArray(given) && given.every(p => typeof p === 'string')) {
+    for (const p of given) excluded.add(normal(p.replace(/^\//, '')).normalize('NFC'));  // 없는 것을 적어도 된다
+  } else {
+    warn(`${configAt(docs)('exclude')}exclude에는 파일이나 폴더의 경로를 목록으로 적습니다`, 'exclude: [AGENTS.md, drafts]');
+  }
+  const { md: mdList, other } = collect(docs, excluded);
   const front = new Map(), sources = new Map(), titles = new Map();
   for (const md of mdList) {
     const [data, text] = paper.frontMatter(readText(path(docs, md)));
@@ -712,23 +775,23 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
   if (cfg.home) {
     site.home = normal(cfg.home);
     if (!site.md.has(site.home)) {
-      warn(`configure.yaml: home 문서 ${site.home}가 없습니다`);
+      warn(`${configAt(docs)('home')}home 문서 ${site.home}가 없습니다`, 'home: README.md처럼 저장소에 있는 문서의 경로를 적습니다');
       site.home = null;
     }
   }
   checkPages(site, mdList);
   if (!mdList.some(md => site.page(md) === '.')) notice('첫 화면이 없습니다. README.md를 만들거나 configure.yaml의 home에 첫 화면으로 쓸 문서를 적으세요');
-  for (const h of cfg.nav.hide) if (!site.md.has(normal(h))) warn(`configure.yaml: nav.hide의 ${h}가 없습니다`);
+  for (const h of cfg.nav.hide) if (!site.md.has(normal(h))) warn(`${configAt(docs)('nav', 'hide')}nav.hide의 ${h}가 없습니다`, '있는 문서의 경로를 적거나 목록에서 뺍니다. 예: hide: [notes.md]');
   for (const c of tm.hide_commits) {
-    if (typeof c !== 'string' || !/^[0-9a-f]{7,40}$/i.test(c)) warn(`configure.yaml: time_machine.hide_commits에는 커밋 해시를 7자 이상, 따옴표로 감싸 적습니다: ${c}`);
+    if (typeof c !== 'string' || !/^[0-9a-f]{7,40}$/i.test(c)) warn(`${configAt(docs)('time_machine', 'hide_commits')}time_machine.hide_commits에는 커밋 해시를 7자 이상, 따옴표로 감싸 적습니다: ${c}`);
   }
-  const corrected = corrections.read(cfg.corrections, site.md, warn), about = Map.groupBy(corrected, c => c.doc);
+  const corrected = corrections.read(cfg.corrections, site.md, warn, configAt(docs)), about = Map.groupBy(corrected, c => c.doc);
   // 사용자 CSS와, 그 안에서 부르는 글꼴과 이미지. 판을 보관할 때 함께 담는다.
   let css = null;
   if (cfg.theme.css !== null) {
     const given = cfg.theme.css;
-    if (typeof given !== 'string' || isOutside(given) || suffix(given) !== '.css') warn('configure.yaml: theme.css에는 저장소 안의 .css 파일 하나를 적습니다');
-    else if (!files.has(normal(given))) warn(`configure.yaml: theme.css 파일 ${given}가 없습니다(_나 .으로 시작하는 파일과 폴더는 사이트에 넣지 않습니다)`);
+    if (typeof given !== 'string' || isOutside(given) || suffix(given) !== '.css') warn(`${configAt(docs)('theme', 'css')}theme.css에는 저장소 안의 .css 파일 하나를 적습니다`, 'css: style/custom.css');
+    else if (!files.has(normal(given))) warn(`${configAt(docs)('theme', 'css')}theme.css 파일 ${given}가 없습니다(_나 .으로 시작하는 파일과 폴더는 사이트에 넣지 않습니다)`);
     else css = normal(given);
   }
   const aliases = loadAliases(cfg.search_aliases, docs, warn, notice), aliasText = JSON.stringify(aliases);
@@ -741,8 +804,10 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
   for (const f of cssFiles) digest.update(readFileSync(path(docs, f)));
   const ver = digest.digest('hex').slice(0, 10);
   let template = readFileSync(path(HERE, 'template.html'), 'utf8');
-  // 접수처가 없으면 제안하기 버튼과 모달을 넣지 않는다.
-  if (!endpoint) template = template.replace(/[ \t]*<!-- feedback:start -->[^]*?<!-- feedback:end -->\n?/g, '');
+  // 접수처도 github-url도 없으면 제안하기 버튼과 모달을 넣지 않는다.
+  const own = feedbackOf(cfg.feedback, endpoint, warn, configAt(docs)), asks = feedback ?? own;
+  const pageTemplate = template;
+  template = feedbackParts(template, asks.mode);
 
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -767,7 +832,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
     const env = { xref: new Map(), docs: tables, number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, warn, notice, bib: refs,
       read, has: rel => files.has(rel) || site.md.has(rel) || site.dirs.has(rel), page, md, snaps };
     checkBlocks(md, source, warn);
-    for (const mark of missingFootnotes(source)) warn(`${md}: 내용이 없는 각주 ${mark}`);
+    for (const [i, mark] of missingFootnotes(source).entries()) warn(`${md}: ${lineIn(source, [mark], missingFootnotes(source).slice(0, i).filter(m => m === mark).length)}내용이 없는 각주 ${mark}`, `문서 아래에 「${mark}: 각주 내용」을 적습니다`);
     const tokens = parse(source, env);
     tables.set(md, { title, xref: env.xref });
     return { md, source, page, title, env, tokens };
@@ -789,10 +854,10 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
     resolveLinks(d.tokens, d.env);
     const { body, toc } = addHeadingIds(render(d.tokens, d.env));
     for (const slug of new Set([...body.matchAll(/<h[1-6] id="([^"]+)"/g)].map(m => m[1]))) {
-      if (d.env.xref.has(slug) && body.split(` id="${slug}"`).length > 2) warn(`${d.md}: 이름 ${slug}: 절 제목의 주소와 겹칩니다`);
+      if (d.env.xref.has(slug) && body.split(` id="${slug}"`).length > 2) warn(`${d.md}: ${lineIn(d.source, [`#${slug}}`, `id=${slug}`, `(${slug})`])}이름 ${slug}: 절 제목의 주소와 겹칩니다`, `그 이름을 ${slug}-2처럼 다른 것으로 바꿉니다`);
     }
     d.toc = toc;
-    d.body = site.rewriteLinks(body, d.md, { warn });
+    d.body = site.rewriteLinks(body, d.md, { warn, source: d.source });
     bodies.set(d.md, d.body);
   }
   for (const { env } of docsRead) {
@@ -801,7 +866,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
 
   /** 어느 페이지나 같은 값. root는 사이트 맨 위로 가는 상대 주소다. */
   const common = root => ({
-    site_name: esc(siteName), root, ver, aliases: aliases.length ? sha256(aliasText).slice(0, 8) : '', repo: esc(repo), endpoint: esc(endpoint.replace(/\/+$/, '')), csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
+    site_name: esc(siteName), root, ver, aliases: aliases.length ? sha256(aliasText).slice(0, 8) : '', repo: esc(repo), endpoint: esc(asks.endpoint), fb_via: asks.mode, csv_rows: cfg.csv_row_limit || '', repo_url: esc(`https://github.com/${repo}`),
     theme_style: themeStyle(cfg.theme), default_theme: ['light', 'dark'].includes(cfg.theme.default) ? cfg.theme.default : '', html_class: cfg.theme.animation ? '' : ' no-motion',
     footer: `<footer class="site-footer">${footer}${(isStable ? stage.notices : corrected.length) ? `<p class="feed-link"><a href="${root}${corrections.PAGE}/">정정과 철회</a></p>` : ''}${hasFeed ? `<p class="feed-link"><a href="${root}feed.xml">Atom 피드</a></p>` : ''}${changes.length ? `<p class="feed-link"><a href="${root}data-feed.xml">데이터 피드</a></p>` : ''}</footer>`,
     custom_css: css ? `<link rel="stylesheet" href="${root}${esc(quote(css))}?v=${ver}">` : '',
@@ -882,11 +947,11 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
     writeFileSync(dest, replaceOnce(text, '</head>', `${discovery(page)}</head>`));
     if (cfg.llms) write(path(out, llms.markdownPath(page)), llms.page(site, d, { url: d.url, version: cite?.parts.version, said, title: titleText, status: stage ? llms.status(stage) : '', marker: isStable }));
   }
-  const plainTemplate = template.replace(/[ \t]*<!-- feedback:start -->[^]*?<!-- feedback:end -->\n?/g, '');
+  const plainTemplate = feedbackParts(pageTemplate, '');
   /** 문서가 아닌 페이지(정정 이력, 판본 목록, 비교)의 HTML. page는 페이지 폴더다. */
   const shell = (page, title, content) => {
     const root = '../'.repeat(page.split('/').length);
-    return replaceOnce(fill(plainTemplate, { ...common(root), endpoint: '', title: esc(title), toc: '', nav: site.navHtml(tree, `${page}.md`), link_preview: feedLink(root),
+    return replaceOnce(fill(plainTemplate, { ...common(root), endpoint: '', fb_via: '', title: esc(title), toc: '', nav: site.navHtml(tree, `${page}.md`), link_preview: feedLink(root),
       content, doc_path: '', math_css: '', math_js: '' }), BACKLINKS_MARK, '');
   };
   if (corrected.length && !isStable) {
@@ -919,7 +984,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
   if (log !== 'none') for (const w of warnings) {
     console.error('경고:', w);
     // 실행 요약과 PR의 Checks에 오류로 보인다.
-    if (github) console.log('::error::' + w.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A'));
+    if (github) console.log(annotation(w, site.source('.') === '.' ? '' : `${site.source('.')}/`));
   }
   if (!quiet) console.log(`${mdList.length}개 문서, ${other.length}개 파일 → ${out}`);
   if (result) {

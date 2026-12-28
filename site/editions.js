@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join as path, resolve } from 'node:path';
 import YAML from 'yaml';
 import { copyArchive, filesIn, resolveUrl, share } from './archive.js';
-import { build, RETRACTED } from './build.js';
+import { build, RETRACTED, currentFeedback } from './build.js';
 import * as corrections from './corrections.js';
 import { table } from './csvtable.js';
 import { compareTables } from './datadiff.js';
@@ -430,7 +430,8 @@ async function liveBeta(docs, url) {
  *  publish가 false면 새 판을 내지 않는다(저장할 권한이 없다). noticesOnly면 베타를 마지막으로 성공한 커밋으로 만들고, 지금의 정정과 철회만 반영한다. */
 export async function deploy({ archive, publish = true, noticesOnly = false, local = false, quiet = false, ...options }) {
   const docs = resolve(options.docs), out = resolve(options.out), folder = resolve(archive);
-  Object.assign(options, { docs, out });
+  // 지난 판의 커밋으로 다시 만드는 화면도 지금의 접수처를 쓴다.
+  Object.assign(options, { docs, out, feedback: currentFeedback(docs, options.endpoint) });
   const head = git(docs, 'log', '-1', '--format=%H')?.toString().trim();
   if (!head) throw new Problem('판을 관리하려면 git 저장소여야 합니다');
   mkdirSync(folder, { recursive: true });

@@ -41,22 +41,22 @@ export function read(cfg, front, where, warn) {
   for (const one of Array.isArray(raw) ? raw : [raw]) {
     const a = isObject(one) ? one : { name: one };
     for (const k of Object.keys(a)) {
-      if (!['name', 'orcid', 'affiliation'].includes(k)) warn(`${where}: authors의 알 수 없는 항목 ${k}`);
+      if (!['name', 'orcid', 'affiliation'].includes(k)) warn(`${where}: authors의 알 수 없는 항목 ${k}`, 'name, orcid, affiliation만 적습니다');
     }
     if (!a.name) {
-      warn(`${where}: authors에 name이 없습니다`);
+      warn(`${where}: authors에 name이 없습니다`, 'authors: [{name: 홍길동}]');
       continue;
     }
     let orcid = String(a.orcid || '').replace(/^https?:\/\/orcid\.org\//, '').toUpperCase();
     if (orcid && !orcidOk(orcid)) {
-      warn(`${where}: ORCID가 잘못되었습니다: ${orcid}`);
+      warn(`${where}: ORCID가 잘못되었습니다: ${orcid}`, 'orcid: 0000-0002-1825-0097 (마지막 검사 숫자까지 확인합니다)');
       orcid = '';
     }
     authors.push({ name: String(a.name), orcid, affiliation: String(a.affiliation || '') });
   }
   let doi = String(pick('doi') || '').trim().replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '');
   if (doi && !/^10\.\d{4,9}\/\S+$/.test(doi)) {
-    warn(`${where}: DOI가 잘못되었습니다: ${doi}`);
+    warn(`${where}: DOI가 잘못되었습니다: ${doi}`, 'doi: 10.5281/zenodo.1234567');
     doi = '';
   }
   const given = pick('license');
@@ -71,7 +71,7 @@ export function read(cfg, front, where, warn) {
       : OTHER[text.toLowerCase()] ?? [String(given), ''];
   }
   if (license?.[1] && !/^https?:\/\//.test(license[1])) {
-    warn(`${where}: 라이선스 주소는 http(s)로 시작해야 합니다: ${license[1]}`);
+    warn(`${where}: 라이선스 주소는 http(s)로 시작해야 합니다: ${license[1]}`, 'license: {name: 이름, url: https://example.com/license}');
     license = [license[0], ''];
   }
   return { authors, doi, license };

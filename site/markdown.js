@@ -51,7 +51,7 @@ rules.fence = (tokens, idx, options, env, self) => {
       return embedBox(env, { kind: 'map', line: lineOf(t), text: t.content });
     } catch (e) {
       if (!(e instanceof Problem)) throw e;
-      warnOf(env)(`${env.md}: geojson 블록(${lineOf(t)}행): ${e.message}`);
+      warnOf(env)(`${env.md}: ${lineOf(t)}행: geojson 블록: ${e.message}`);
     }
   }
   return plainFence(tokens, idx, options, env, self);
@@ -394,7 +394,7 @@ function numberRule(state) {
       const n = ++counts[kind];
       label = kind === '식' ? `식 (${n})` : `${kind} ${n}`;
     }
-    if (name && xref.has(name)) warn(`${env.md}: ${line}행: 이미 쓴 이름 ${name}`);
+    if (name && xref.has(name)) warn(`${env.md}: ${line}행: 이미 쓴 이름 ${name}`, `${name}-2처럼 다른 이름을 붙입니다`);
     else if (name) xref.set(name, kind ? place(kind, label, caption) : { text: null, why });
     return label;
   }
@@ -481,12 +481,12 @@ function numberRule(state) {
     for (const c of t.type === 'inline' ? t.children : []) {
       if (c.type !== 'xref') continue;
       const { items, src } = c.meta, keys = items.map(x => x.key);
-      const say = why => warn(`${env.md}: ${t.map ? `${lineOf(t)}행: ` : ''}참조 ${src}: ${why}`);
+      const say = (why, fix) => warn(`${env.md}: ${t.map ? `${lineOf(t)}행: ` : ''}참조 ${src}: ${why}`, fix);
       const both = keys.find(k => xref.has(k) && refs.has(k)), missing = keys.find(k => !xref.has(k) && !refs.has(k));
       if (both) {
         say(`${both}이라는 이름이 문서와 참고문헌에 모두 있습니다`);
       } else if (missing) {
-        say(`${missing}: 그런 이름이나 참고문헌이 없습니다`);
+        say(`${missing}: 그런 이름이나 참고문헌이 없습니다`, `이름은 {#${missing}}처럼 붙인 것, 인용 키는 참고문헌 파일에 있는 것을 적습니다. 글자 그대로 보이려면 \\[@${missing}]`);
       } else if (keys.every(k => refs.has(k))) {
         c.meta.mode = 'cite';
         cited.push(...keys);
@@ -627,9 +627,9 @@ export function checkBlocks(md, source, warn) {
   for (const t of parse(source)) {
     if (t.type !== 'fence') continue;
     const { kind, errors } = blockInfo(t.info), old = t.info.match(REMOVED);
-    for (const e of errors) warn(`${md}: ${kind} 블록(${lineOf(t)}행): ${e}`);
+    for (const e of errors) warn(`${md}: ${lineOf(t)}행: ${kind} 블록: ${e}`, '예: ```mermaid id=fig-a caption="설명"');
     if (old) {
-      warn(`${md}: ${squeeze(old[0])} 블록(${lineOf(t)}행)은 이제 실행하지 않습니다. 결과를 파일로 저장해 링크하세요`
+      warn(`${md}: ${lineOf(t)}행: ${squeeze(old[0])} 블록은 이제 실행하지 않습니다. 결과를 파일로 저장해 링크하세요`
         + '(그래프는 .vl.json, 조작하는 화면은 .html, 표는 .csv, 그림은 이미지)');
     }
   }

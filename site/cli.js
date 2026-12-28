@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 명령: docvenance preview, docvenance build
+// 명령: docvenance init, docvenance preview, docvenance build
 import { existsSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -7,6 +7,7 @@ import { Problem } from './text.js';
 import { git } from './gitlog.js';
 
 const HELP = `쓰는 법
+  docvenance init [문서 폴더]      사이트를 붙이는 워크플로와 설정 파일을 만든다. 이미 있는 파일은 그대로 둔다
   docvenance preview [문서 폴더]   사이트를 만들어 브라우저에 띄우고, 저장할 때마다 새로고침한다
   docvenance build [문서 폴더]     배포할 사이트를 만든다
   docvenance bundle [문서 폴더]    Release에 붙일 자료 묶음과 설명을 만든다. datapackage.json에 적은 파일을 담는다
@@ -15,7 +16,7 @@ const HELP = `쓰는 법
 
 옵션
   --repo 주인/이름    GitHub 저장소. 적지 않으면 git의 origin 주소에서 알아낸다
-  --endpoint 주소     제안 접수처. 적지 않으면 제안하기 버튼을 넣지 않는다
+  --endpoint 주소     제안 접수처. 적지 않으면 configure.yaml의 feedback을 따른다
 
 preview의 옵션
   --port 번호         기본값 8000. 쓰고 있으면 다음 번호를 쓴다
@@ -36,6 +37,7 @@ bundle의 옵션
 `;
 
 const OPTIONS = {
+  init: {},
   preview: { port: { type: 'string', default: '8000' }, 'no-open': { type: 'boolean' } },
   build: { out: { type: 'string' }, archive: { type: 'string' }, base: { type: 'string' }, 'no-stills': { type: 'boolean' }, 'no-publish': { type: 'boolean' }, 'notices-only': { type: 'boolean' }, local: { type: 'boolean' }, quiet: { type: 'boolean' } },
   bundle: { out: { type: 'string' }, version: { type: 'string' } },
@@ -58,6 +60,18 @@ async function main([command, ...args]) {
   }
   if (positionals.length > 1) throw new Problem(`문서 폴더는 하나만 적습니다: ${positionals.join(' ')}`);
   const docs = resolve(positionals[0] ?? '.'), { endpoint } = values;
+  if (command === 'init') {
+    const { init } = await import('./init.js');
+    const { made, kept, dir } = init(docs), name = values.repo ?? originOf(docs);
+    for (const f of made) console.log(`만듦     ${f}`);
+    for (const f of kept) console.log(`이미 있음 ${f} (고치지 않았습니다)`);
+    console.log(`
+다음에 할 일
+  1. 미리 보기: npx github:Easy-H/docvenance preview${dir ? ` ${dir}` : ''}
+  2. ${name ? `https://github.com/${name}/settings/pages` : 'GitHub 저장소의 Settings → Pages'}에서 Source를 「GitHub Actions」로 고릅니다
+  3. 만든 파일을 커밋하고 push합니다`);
+    return true;
+  }
   // 미리보기에서는 저장소 이름을 몰라도 볼 수 있게 한다. 원문 보기 같은 GitHub 링크만 맞지 않는다.
   const repo = values.repo ?? originOf(docs) ?? (command === 'preview' ? `local/${basename(docs)}` : '');
   if (!/^[^/]+\/[^/]+$/.test(repo)) throw new Problem('--repo에 GitHub 저장소를 주인/이름으로 적으세요');

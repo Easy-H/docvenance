@@ -24,12 +24,16 @@ theme:
   default: auto                   # auto(기기 설정) | light | dark
   animation: true                 # false면 애니메이션을 끈다
   css: style/custom.css           # 기본 디자인에 덧붙일 CSS 파일. 아래 「CSS로 디자인 고치기」
+exclude: [AGENTS.md, CLAUDE.md, drafts]   # 사이트에 넣지 않을 파일이나 폴더. 아래 「사이트에서 빼기」
 nav:
   hide: [README.md]               # 목차에서 뺄 문서(페이지는 만든다)
   folders:                        # README 없는 폴더의 표시 이름
     cases: 사례
   order: [cases, sources]         # 절(폴더) 순서. 적지 않은 폴더는 뒤에 이름순
 backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다
+feedback:                       # 제안하기. 없으면 「!」 버튼을 넣지 않는다
+  endpoint: https://research-site-relay.revulet.workers.dev   # 접수처 주소
+  # mode: github-url            # 접수처 없이 GitHub의 새 이슈 화면을 연다
 corrections: []                 # 정정하거나 철회한 문서. 쓰는 법은 「정정과 철회」
 feed: true                      # false면 바뀐 문서와 데이터를 알리는 Atom 피드를 만들지 않는다
 llms: true                      # false면 AI 도구가 읽는 llms.txt와 문서별 Markdown을 만들지 않는다
@@ -40,6 +44,18 @@ number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같�
 ```
 
 모르는 설정이나 없는 문서를 적으면 빌드가 경고를 내고 실패한다.
+
+## 사이트에서 빼기
+
+| 설정 | 페이지와 파일 | 목차, 검색, 피드 |
+| --- | --- | --- |
+| `nav.hide` | 만든다. 주소를 알면 볼 수 있다 | 뺀다 |
+| `exclude` | 만들지 않는다 | 뺀다 |
+
+- `exclude`에는 문서 폴더에서 본 경로를 적는다. 폴더를 적으면 그 안의 것을 모두 뺀다. `*` 같은 무늬는 쓰지 않는다.
+- 없는 파일을 적어도 된다. 뺀 파일을 가리키는 링크는 「찾을 수 없는 링크」가 된다.
+- 판을 관리하는 저장소에서는 `/beta/`에 바로 적용되고 기본 주소에는 다음 판부터 적용된다. 이미 보관한 판에는 남는다.
+- 저장소가 공개라면 뺀 파일도 GitHub에서는 볼 수 있다.
 
 ## CSS로 디자인 고치기
 

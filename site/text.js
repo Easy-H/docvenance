@@ -83,7 +83,8 @@ export function parseJson(text) {
   try {
     return JSON.parse(text);
   } catch (e) {
-    throw new Problem(`JSON이 아닙니다: ${e.message}`);
+    const line = e.message.match(/\(line (\d+)/)?.[1];
+    throw new Problem(`JSON이 아닙니다: ${line ? `${line}행: ` : ''}${e.message}. 마지막 항목 뒤의 쉼표, 따옴표, 괄호를 확인하세요`);
   }
 }
 

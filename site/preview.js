@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { filesIn } from './archive.js';
 import { createServer, listen } from './server.js';
+import { currentFeedback } from './build.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EVENTS = '/__preview';
@@ -70,7 +71,7 @@ export async function preview({ docs, repo, endpoint, port, open }) {
     const out = join(temp, String(++count)), start = Date.now();
     // 커밋이 있으면 배포본처럼 판과 /beta/를 나눈다. 만든 판은 남겨 두고 새 판만 더 만든다.
     head = headOf(docs);
-    const cache = head && cacheOf(docs, [repo, endpoint]);
+    const cache = head && cacheOf(docs, [repo, currentFeedback(docs, endpoint)]);
     if (cache) writeFileSync(cache.building, '');
     // 빌더의 코드를 고쳐도 바로 적용되게 따로 띄운다.
     builder = spawn(process.execPath, [join(HERE, 'cli.js'), 'build', docs, '--repo', repo, '--endpoint', endpoint, '--out', out, '--no-stills', '--quiet', ...(cache ? ['--archive', cache.archive, '--local'] : [])],

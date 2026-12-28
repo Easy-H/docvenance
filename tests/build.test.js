@@ -418,9 +418,9 @@ for (const [text, message] of [
   ['[@nokey]', '그런 이름이나 참고문헌이 없습니다'],
   ['각주[^x]', '내용이 없는 각주'],
   ['[끊김](없음.csv)', '찾을 수 없는 링크'],
-  ['```python run\n1\n```', 'python run 블록(3행)은 이제 실행하지 않습니다'],
-  ['```js run id=a\n1\n```', 'js run 블록(3행)은 이제 실행하지 않습니다'],
-  ['- 가\n\n  ```js  static\n  1\n  ```', 'js static 블록(5행)은 이제 실행하지 않습니다'],
+  ['```python run\n1\n```', '3행: python run 블록은 이제 실행하지 않습니다'],
+  ['```js run id=a\n1\n```', '3행: js run 블록은 이제 실행하지 않습니다'],
+  ['- 가\n\n  ```js  static\n  1\n  ```', '5행: js static 블록은 이제 실행하지 않습니다'],
   ['```mermaid id=a color=red\npie\n```', '모르는 옵션 color=red'],
   ['```geojson\n{"type": 1\n```', 'JSON이 아닙니다'],
 ]) {
@@ -479,7 +479,7 @@ test('읽을 수 없는 설정 파일', async () => {
 test('GitHub에서는 잘못을 실행 요약에 적는다', async () => {
   const r = await maker()({ 'README.md': '# 가\n\n[끊김](%EA%B0%80.md)\n' }, [], { GITHUB_ACTIONS: 'true' });
   assert.equal(r.code, 1);
-  assert.equal(r.stdout.split('\n').filter(line => line.startsWith('::error::README.md') && line.includes('%25EA')).length, 1);
+  assert.equal(r.stdout.split('\n').filter(line => line.startsWith('::error file=README.md,line=3::README.md') && line.includes('%25EA')).length, 1);
 });
 
 

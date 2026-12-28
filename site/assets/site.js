@@ -660,6 +660,7 @@ window.rsRenderEmbeds = (function () {
   var ROOT = body.dataset.root;
   var REPO = body.dataset.repo;
   var ENDPOINT = body.dataset.endpoint;
+  var VIA_GITHUB = body.dataset.fbVia === 'github-url'; // 접수처 없이 GitHub의 새 이슈 화면을 연다
   var DOC = body.dataset.doc;
   var $ = function (sel, el) { return (el || document).querySelector(sel); };
 
@@ -2086,12 +2087,12 @@ window.rsRenderEmbeds = (function () {
 
   // ------------------------------------------------------------ 제안하기
   var dialog = $('[data-fb]');
-  if (!dialog) return; // 접수처가 없는 사이트
+  if (!dialog) return; // 제안하기가 없는 사이트
   var form = $('[data-fb-form]');
   var countBadges = document.querySelectorAll('[data-fb-count]'); // 제안하기 버튼과 접힌 버튼
   var issuesBox = $('[data-fb-issues]');
   var list = $('[data-fb-list]');
-  var CACHE_KEY = 'rs-open-issues:' + REPO;
+  var CACHE_KEY = 'rs-open-issues:' + (VIA_GITHUB ? 'all:' : '') + REPO;
   var CACHE_MS = 5 * 60 * 1000;
 
 
@@ -2246,7 +2247,8 @@ window.rsRenderEmbeds = (function () {
       var c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
       if (c && Date.now() - c.at < CACHE_MS) return Promise.resolve(c.issues);
     } catch (e) { /* 캐시 무시 */ }
-    var url = 'https://api.github.com/repos/' + REPO + '/issues?labels=' + encodeURIComponent('제안') + '&state=open&per_page=100';
+    // 주소로 연 이슈에는 외부 사람이 라벨을 붙일 수 없어, 라벨 없이 읽고 본문의 표시로 고른다.
+    var url = 'https://api.github.com/repos/' + REPO + '/issues?state=open&per_page=100' + (VIA_GITHUB ? '' : '&labels=' + encodeURIComponent('제안'));
     return fetch(url, { headers: { Accept: 'application/vnd.github+json' } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (all) {
@@ -2285,16 +2287,51 @@ window.rsRenderEmbeds = (function () {
   var status = $('[data-fb-status]');
   var submit = $('button[type=submit]', form);
 
-  consent.addEventListener('change', function () {
+  if (consent) consent.addEventListener('change', function () {
     contactBox.hidden = !consent.checked;
     noContact.hidden = consent.checked;
     if (!consent.checked) form.elements.contact.value = '';
   });
 
+  // 이보다 긴 주소는 GitHub이 거절한다(로그인하기 전에는 7,000자 안팎부터).
+  var URL_MAX = 6000;
+  function openIssue() {
+    var title = document.title.split(' · ')[0];
+    var evidence = form.elements.evidence.value.trim();
+    var head = '**대상 문서**: [' + title.replace(/[\[\]]/g, '') + '](' + location.origin + location.pathname + ')\n\n';
+    var content = '### 제안 내용\n\n' + quoted() + form.elements.body.value.trim() + (evidence ? '\n\n### 근거 자료\n\n' + evidence : '');
+    var mark = DOC ? '\n\n<!-- doc: ' + DOC + ' -->' : '';
+    function address(text) {
+      return 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent(('[제안] ' + title).slice(0, 200).toWellFormed())
+        + '&body=' + encodeURIComponent((head + text + mark).toWellFormed());
+    }
+    function show(url, message) {
+      status.textContent = message + ' ';
+      var a = document.createElement('a');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '새 이슈 화면 열기';
+      status.append(a);
+      sessionStorage.removeItem(CACHE_KEY);
+    }
+    var url = address(content);
+    if (url.length <= URL_MAX) {
+      window.open(url, '_blank', 'noopener');
+      show(url, '열린 화면에서 등록해 주세요. 열리지 않으면 누르세요.');
+      return;
+    }
+    // 긴 글은 주소에 담지 못하므로 복사해 두고 붙여 넣게 한다. 복사가 끝난 뒤에 창을 열면 팝업 차단에 걸리므로 링크로 보인다.
+    var short = address('(여기에 복사한 내용을 붙여 넣어 주세요)');
+    Promise.resolve().then(function () { return navigator.clipboard.writeText(content); }).then(function () {
+      show(short, '내용이 길어 복사해 두었습니다. 새 화면의 본문에 붙여 넣어 주세요.');
+    }, function () {
+      show(short, '내용이 길어 주소에 담지 못합니다. 위에 적은 글을 직접 복사해 붙여 넣어 주세요.');
+    });
+  }
+
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     // 인용문만 있는 제안이 되지 않게 한다.
     if (!form.elements.body.value.trim()) { status.textContent = '제안 내용을 적어 주세요.'; form.elements.body.focus(); return; }
+    if (VIA_GITHUB) { openIssue(); return; } // 등록했는지 알 수 없으므로 적은 글은 남겨 둔다
     var payload = {
       repo: REPO,
       doc_path: DOC,
