@@ -28,7 +28,7 @@ theme:
 exclude: [AGENTS.md, CLAUDE.md, drafts]   # 사이트에 넣지 않을 파일이나 폴더. 아래 「사이트에서 빼기」
 nav:
   hide: [README.md]               # 목차에서 뺄 문서(페이지는 만든다)
-  folders:                        # README 없는 폴더의 표시 이름. 언어마다 다르게 적으려면 {ko: 사례, en: Cases}
+  folders:                        # README 없는 폴더의 표시 이름.
     cases: 사례
   order: [cases, sources]         # 절(폴더) 순서. 적지 않으면 README.md에 링크한 차례(getting-started.md의 「목차 규칙」)
 backlinks: true                 # false면 「이 문서를 언급한 문서」와 같은 문헌을 인용한 문서를 보이지 않는다

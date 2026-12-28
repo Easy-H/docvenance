@@ -28,7 +28,7 @@ theme:
 exclude: [AGENTS.md, CLAUDE.md, drafts]   # files or folders left out of the site. See "Leaving files out of the site" below
 nav:
   hide: [README.md]               # documents left out of the table of contents (pages are still made)
-  folders:                        # display names of folders without a README. Per language: {ko: 사례, en: Cases}
+  folders:                        # display names of folders without a README
     cases: Cases
   order: [cases, sources]         # order of sections (folders). Default: the order of links in README.md ("Table of contents rules" in getting-started.en.md)
 backlinks: true                 # false hides "Documents that mention this page" and documents citing the same literature

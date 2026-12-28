@@ -12,7 +12,7 @@ docs/
 - The suffixes are `ko` and `en`. An `a.en.md` with no original is treated as an ordinary document.
 - If there is at least one translation file, a language menu appears next to the theme button at the top. It moves to the same document in the other language.
 - Leaving an original out with [`exclude`](../setup/configuration.en.md#leaving-files-out-of-the-site) leaves out its translations too.
-- Names of folders without a README can be written per language in `nav.folders` of [`configure.yaml`](../setup/configuration.en.md), as in `cases: {ko: 사례, en: Cases}`. The site name (`title`) and `footer` are shared between languages.
+- To name a folder in the table of contents, put `README.md` and `README.en.md` in it: each H1 is the name in that language. The site name (`title`) and `footer` are shared between languages.
 - Addresses of originals do not change; translations are built under `<site>/en/…`. The table of contents, search, feeds, `llms.txt` and screen text follow that language.
 - Edition numbers and [corrections and retractions](../citation/corrections.en.md) are shared between languages. A correction notice of the original also appears on its translation.
 
@@ -25,7 +25,7 @@ docs/
 ## When translations are missing
 
 - A document without a translation shows the original on that language's site, with a notice that it is not yet available.
-- If the original was committed later than the translation, the translated page says the two may differ. Even a typo fix in the original does this. Check the translation and commit it again to clear the notice.
+- If the original was committed later than the translation, the translated page says the two may differ. Even a typo fix in the original does this. Committing an updated translation clears the notice. If nothing needs changing, add or update an invisible comment such as `<!-- checked against the original: 2026-12-28 -->` in the translation and commit it.
 - The build lists, per language, the documents without a translation and those whose original changed later. It does not block deployment.
 
 ---

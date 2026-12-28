@@ -46,13 +46,6 @@ test('exclude로 뺀 문서는 번역도 뺀다', async () => {
   assert.ok(!existsSync(join(made.out, 'note.en')) && !existsSync(join(made.out, 'en')));
 });
 
-test('README가 없는 폴더의 이름은 언어마다 적을 수 있다', async () => {
-  const made = await maker()({ 'README.md': '# 가\n', 'cases/a.md': '# 나\n', 'cases/a.en.md': '# B\n', 'configure.yaml': 'nav:\n  folders:\n    cases: {ko: 모음, en: Collection}\n' }, ['--no-stills']);
-  assert.equal(made.code, 0, made.said);
-  assert.match(made.page(), /<span>모음<\/span>/);
-  assert.match(made.page('en'), /<span>Collection<\/span>/);
-});
-
 test('번역이 없는 사이트에는 언어 고르기가 없다', async () => {
   const made = await maker()({ 'README.md': '# 가\n' }, ['--no-stills']);
   assert.equal(made.code, 0, made.said);

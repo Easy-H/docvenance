@@ -2,10 +2,3 @@
 exclude: [operation/development.md, operation/principles.md]   # 빌더를 고치는 사람이 볼 문서는 GitHub에서 본다
 feedback:
   mode: github-url   # 접수처 없이 GitHub의 새 이슈 화면을 연다
-nav:
-  folders:
-    setup: {ko: 시작과 설정, en: Setup}
-    writing: {ko: 글쓰기, en: Writing}
-    visuals: {ko: 그림과 데이터, en: Figures and data}
-    citation: {ko: 인용과 판본, en: Citation and editions}
-    operation: {ko: 제안 받기와 운영, en: Suggestions and operation}

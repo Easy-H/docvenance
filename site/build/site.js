@@ -116,12 +116,7 @@ export class Site {
 
   /** [{title, md 또는 null, children}] */
   tree() {
-    const folders = Object.fromEntries(Object.entries(FOLDER_NAMES).map(([k, v]) => [k, tr(v)])), order = this.cfg.nav.order.map(String);
-    // 폴더 이름은 글 하나(모든 언어에 쓴다)나 {ko: …, en: …}로 적는다.
-    for (const [name, label] of Object.entries(this.cfg.nav.folders)) {
-      const text = typeof label === 'object' && label ? label[this.lang || this.original] : label;
-      if (text != null) folders[name] = text;
-    }
+    const folders = { ...Object.fromEntries(Object.entries(FOLDER_NAMES).map(([k, v]) => [k, tr(v)])), ...this.cfg.nav.folders }, order = this.cfg.nav.order.map(String);
     const shown = [...this.md].filter(p => !this.hidden.has(p));
     const item = (md, title = this.titles.get(md)) => ({ title, md, children: [] });
     const walk = (dir, top) => {
