@@ -1,3 +1,4 @@
 # 이 저장소의 문서 사이트(https://easy-h.github.io/docvenance/)의 설정. 문서는 README.md와 docs/다.
+exclude: [relay, tests, package.json, package-lock.json]   # 코드는 GitHub에서 본다
 feedback:
   mode: github-url   # 접수처 없이 GitHub의 새 이슈 화면을 연다
