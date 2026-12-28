@@ -26,7 +26,7 @@ npm run dev   # http://localhost:8787
 ## 테스트
 
 ```sh
-npm test                                              # 1분 30초쯤 걸린다
+npm test                                              # 4~5분 걸린다
 node --test tests/build.test.js                       # 파일 하나
 node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 든 것만
 ```
@@ -38,16 +38,32 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `build.test.js` | 만든 파일과 명령 |
 | `embeds.test.js` | 펼친 파일과 정적 그림 |
 | `browser.test.js`, `browser-embeds.test.js` | Chrome에서 본 화면 동작 |
-| `timemachine.test.js` | 이전 판과 인용한 주소 |
 | `editions.test.js`, `archive.test.js`, `store.test.js` | 판본 발행과 베타, 판이 함께 쓰는 파일, 사이트 크기, Release에 저장하기 |
 | `datadict.test.js`, `usage.test.js`, `data-feed.test.js`, `bundle.test.js` | 데이터 검사, 데이터가 쓰인 곳, 데이터 피드, 자료 묶음 |
 | `corrections.test.js`, `rows.test.js`, `aliases.test.js` | 정정과 철회, 표의 행 인용, 다른 표기 검색 |
 | `static.test.js` | 접수처와 외부 서비스 없이 되는지, 인용한 판이 남는지 |
 | `preview.test.js` | 미리보기 |
+| `llms.test.js`, `notebook.test.js`, `datadiff.test.js` | `llms.txt`와 문서별 Markdown, Jupyter 노트북, 데이터에서 바뀐 값 |
+| `feedback.test.js`, `report.test.js` | 제안을 받는 방법, 고칠 곳을 알리는 글과 `init` |
 
 - `main`에 push하거나 PR을 열면 GitHub Actions(`.github/workflows/test.yml`)에서도 돈다. 이때 문서 저장소가 부르는 `build.yml`도 이 저장소의 문서로 배포 없이 돌려 본다.
 - 바깥 주소는 막고 돌리지만, KaTeX, Vega, PDF, 3D 같은 라이브러리를 불러오는 테스트는 인터넷을 쓴다. 이것들만 실패하면 CDN이 잠시 멈춘 것일 수 있다.
-- 문서 저장소는 `main`의 빌더를 바로 쓴다. 테스트가 실패해도 이미 push한 것은 되돌려지지 않으므로, 큰 변경은 PR로 확인한 뒤 합친다.
+- `main`에 합쳐도 문서 저장소에는 바로 반영되지 않는다. 문서 저장소는 `v2` 태그의 빌더를 쓴다([내보내기](#내보내기)).
+
+## 내보내기
+
+문서 저장소의 워크플로는 `build.yml@v2`를 부르고, 빌더도 기본으로 `v2`에서 가져온다(`site_ref`). `v2` 태그를 옮기면 그 저장소들은 다음 배포부터 새 빌더를 쓴다.
+
+```sh
+git fetch origin
+gh run list --branch main --workflow 테스트 --limit 1   # 내보낼 커밋의 테스트가 통과했는지 본다
+git tag -f v2 origin/main
+git push -f origin refs/tags/v2
+```
+
+- 태그를 옮기기 전에는 고친 것이 쓰는 사람에게 가지 않는다. 오류를 고쳤으면 병합한 뒤 태그까지 옮긴다.
+- 되돌릴 때는 `origin/main` 자리에 직전에 `v2`였던 커밋을 적는다. 옮기기 전에 `git rev-parse v2`로 적어 둔다.
+- 설정이나 주소가 호환되지 않게 바뀌면 `v2`는 그대로 두고 새 태그(`v3`)를 만든다. 이때 `build.yml`과 `release.yml`의 `site_ref` 기본값, `site/init.js`, 문서의 `@v2`를 함께 고친다.
 
 ## 빌더 구조
 
@@ -55,11 +71,13 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `cli.js` | 명령과 옵션 |
+| `cli.js`, `init.js` | 명령과 옵션, 문서 저장소에 붙이는 파일 만들기 |
 | `build.js` | 설정, 목차, 페이지, 역링크, 검색 색인 |
 | `markdown.js`, `dollarmath.js` | Markdown 문법, 상호 참조, 파일 펼치기, 수식 |
 | `jssnap.js` | 펼친 파일의 정적 그림(Chrome) |
 | `preview.js`, `server.js` | 미리보기 |
+| `llms.js` | `llms.txt`와 문서별 Markdown |
+| `report.js`, `text.js` | 고칠 곳을 알리는 글, 여러 모듈이 함께 쓰는 글·주소·경로 함수 |
 | `editions.js`, `archive.js`, `store.js`, `diff.js`, `matcher.js`, `datadiff.js`, `gitlog.js` | 판 발행과 비교, 보관, 데이터에서 바뀐 값, git 읽기 |
 | `usage.js`, `corrections.js`, `bundle.js` | 데이터가 쓰인 곳과 다시 읽을 절, 정정과 철회, Release의 자료 묶음 |
 | `size.js` | 사이트 크기 |
