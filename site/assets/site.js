@@ -1884,7 +1884,7 @@ window.rsRenderEmbeds = (function () {
   function setFabOpen(open) {
     fab.classList.toggle('open', open);
     menuBtn.setAttribute('aria-expanded', String(open));
-    menuBtn.title = open ? '버튼 닫기' : '버튼 열기';
+    menuBtn.title = rsT(open ? '버튼 닫기' : '버튼 열기');
     menuBtn.setAttribute('aria-label', menuBtn.title);
     if (!open) { tocPanel.hidden = true; tocBtn.setAttribute('aria-expanded', 'false'); }
   }
