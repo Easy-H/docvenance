@@ -1,13 +1,19 @@
 # 빌더 테스트. 문서 저장소들이 쓰는 v2 태그는 main에서 옮기므로, 고칠 때마다 확인한다.
+# 테스트가 읽는 것이 바뀐 때만 돈다. 워크플로가 실제로 도는지와 문서 빌드는 build-check.yml이 본다.
 name: 테스트
 
-# site/, tests/, relay/가 바뀐 때만 돈다. 그 밖의 것만 바꿨으면 돌지 않으므로, 필요하면 Actions 화면에서 직접 실행한다.
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'tests/**', 'relay/**']
+    paths: &paths
+      - 'site/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build.yml'   # build.test.js가 읽는다
+      - '.github/workflows/test.yml'
   pull_request:
-    paths: ['site/**', 'tests/**', 'relay/**']
+    paths: *paths
   workflow_dispatch:
 
 permissions:
@@ -36,30 +42,3 @@ jobs:
       - run: npm ci
       # Chrome은 ubuntu-latest에 들어 있다.
       - run: node --test --test-concurrency=1 --test-force-exit --test-shard=${{ matrix.shard }}/3 tests/*.test.js
-
-  # 문서 저장소가 부르는 워크플로를 이 저장소의 문서로 실제로 돌려 본다. 배포는 하지 않는다.
-  workflow:
-    uses: ./.github/workflows/build.yml
-    with:
-      site_repository: ${{ github.repository }}
-      site_ref: ${{ github.sha }}
-      deploy: false
-
-  # Release를 만드는 워크플로. 묶기만 하고 Release는 만들지 않는다.
-  release:
-    needs: workflow
-    uses: ./.github/workflows/release.yml
-    with:
-      site_repository: ${{ github.repository }}
-      site_ref: ${{ github.sha }}
-      dry_run: true
-
-  # 폴더 하나만 사이트로 만드는 경우
-  workflow-docs-dir:
-    needs: workflow
-    uses: ./.github/workflows/build.yml
-    with:
-      docs_dir: docs
-      site_repository: ${{ github.repository }}
-      site_ref: ${{ github.sha }}
-      deploy: false
