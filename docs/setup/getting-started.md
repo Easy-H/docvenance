@@ -5,10 +5,10 @@
 문서 저장소 폴더에서 실행한다(Node.js 22 이상). 문서를 폴더 하나에만 두었으면 `init docs`처럼 폴더를 적는다.
 
 ```sh
-npx github:Easy-H/docvenance init
+npx github:Easy-H/docvenance#v2 init
 ```
 
-`.github/workflows/`의 `site.yml`(배포)과 `check.yml`([PR 검증](pull-request.md)), 에이전트 지침 파일만 [사이트에서 빼는](configuration.md#사이트에서-빼기) [`configure.yaml`](configuration.md)을 만들고, `README.md`가 없으면 첫 화면도 만든다. 이미 있는 파일은 고치지 않는다. 그다음 Settings → Pages에서 Source를 「GitHub Actions」로 고르고 push한다.
+`.github/workflows/`의 `site.yml`(배포)과 `check.yml`([PR 검증](pull-request.md)), 에이전트 지침 파일만 [사이트에서 빼는](configuration.md#사이트에서-빼기) [`configure.yaml`](configuration.md)을 만들고, `README.md`가 없으면 첫 화면도 만든다. 이미 있는 파일은 고치지 않는다. 그다음 Settings → Pages에서 Source를 「GitHub Actions」로 고르고(무료 계정은 공개 저장소에서만 된다) push한다. 배포가 끝나면 `https://<주인>.github.io/<저장소>/`에서 본다. 진행 상황과 실패한 까닭은 저장소의 Actions 탭에 나온다.
 
 ## 직접 만들기
 
@@ -36,7 +36,7 @@ npx github:Easy-H/docvenance init
          feedback_endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
-2. 배포하기 전에 문서 저장소 폴더에서 `npx github:Easy-H/docvenance preview`를 실행해 사이트를 확인한다(Node.js 22 이상 필요, [자세히](preview.md)). 하지 않아도 배포된다.
+2. 배포하기 전에 문서 저장소 폴더에서 `npx github:Easy-H/docvenance#v2 preview`를 실행해 사이트를 확인한다(Node.js 22 이상 필요, [자세히](preview.md)). 하지 않아도 배포된다.
 3. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
 4. 제안을 받으려면 [접수용 GitHub App](https://github.com/apps/research-site-relay)을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다. 누구나 자기 저장소에 설치해 쓸 수 있고, 사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다.
 
@@ -69,7 +69,7 @@ npx github:Easy-H/docvenance init
 
 ## 목차 규칙
 
-목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 `site/build.js`의 `FOLDER_NAMES`(cases→사례, sources→자료 등)를 쓴다. 페이지 이름은 문서의 H1이다.
+목차는 폴더 구조로 만든다. 폴더의 `README.md`가 그 폴더의 첫 페이지이고 H1이 절 이름이 된다. README가 없는 폴더는 [`configure.yaml`](configuration.md)의 `nav.folders`에 적은 이름을 쓴다. 적지 않으면 정해 둔 이름(cases→사례, sources→자료 등)이나 폴더 이름이 나온다. 페이지 이름은 문서의 H1이다.
 
 `notes.md`와 `notes/README.md`는 주소가 둘 다 `/notes/`라서 함께 둘 수 없다. `notes/index.html` 파일도 마찬가지다. 주소가 겹치면 빌드를 멈추고 겹친 파일을 알리므로, 하나의 이름을 바꾸거나 합친다.
 
@@ -78,7 +78,7 @@ npx github:Easy-H/docvenance init
 ```
 문서 저장소에 push
   → 문서 저장소의 site.yml이 build.yml 호출
-  → 사이트 빌드, https://easy-h.github.io/<저장소>/ 에 배포
+  → 사이트 빌드, https://<주인>.github.io/<저장소>/ 에 배포
 ```
 
 ---

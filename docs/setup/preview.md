@@ -18,7 +18,7 @@ git 커밋이 있으면 GitHub에 올린 사이트처럼 [정식 판, `/beta/`, 
 [Node.js](https://nodejs.org/ko) 22 이상과 Git이 필요하다. 한 번만 설치한다.
 
 ```sh
-npm install -g github:Easy-H/docvenance
+npm install -g github:Easy-H/docvenance#v2
 ```
 
 문서 저장소에는 아무것도 더하지 않는다.
@@ -31,7 +31,7 @@ npm install -g github:Easy-H/docvenance
 docvenance preview
 ```
 
-설치하지 않고 한 번만 볼 때는 `npx github:Easy-H/docvenance preview`를 쓴다.
+설치하지 않고 한 번만 볼 때는 `npx github:Easy-H/docvenance#v2 preview`를 쓴다.
 
 | 옵션 | 뜻 |
 | --- | --- |
@@ -63,7 +63,7 @@ npx serve _build/site
 
 ## 새 버전
 
-배포는 늘 빌더의 최신 `main`을 쓰지만, 설치한 명령은 설치한 때에 머무른다. 배포본과 다르게 보이면 설치 명령을 다시 실행한다.
+배포는 늘 빌더의 `v2` 태그를 쓰지만, 설치한 명령은 설치한 때에 머무른다. 배포본과 다르게 보이면 설치 명령을 다시 실행한다.
 
 ---
 

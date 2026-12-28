@@ -92,3 +92,9 @@ export function parseJson(text) {
 export const parseYaml = text => YAML.parse(text, { version: '1.1', uniqueKeys: false, logLevel: 'error' });
 
 export const isObject = v => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** GitHub Pages의 기본 주소. 끝에 /를 붙인다. 사용자·조직 사이트 저장소(<주인>.github.io)는 맨 위에 나온다. */
+export function pagesUrl(repo) {
+  const [owner, name] = repo.split('/'), host = `${owner.toLowerCase()}.github.io`;
+  return name.toLowerCase() === host ? `https://${host}/` : `https://${host}/${name}/`;
+}
