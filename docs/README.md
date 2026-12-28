@@ -8,6 +8,8 @@
 
 ## 시작하기
 
+코드를 다루지 않는다면 [코드를 몰라도 시작하기](setup/without-code.md)를 따라 한다. 브라우저만으로도 시작할 수 있다.
+
 처음이라면 [문서 저장소에 사이트 붙이기](setup/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
 
 `npx github:Easy-H/docvenance init`을 실행하면 필요한 파일이 만들어진다.
@@ -24,6 +26,7 @@ npx github:Easy-H/docvenance preview
 
 | 문서 | 내용 |
 | --- | --- |
+| [코드를 몰라도 시작하기](setup/without-code.md) | GitHub 웹 화면에서 사이트를 만들고, GitHub Desktop과 VS Code로 글쓰기 |
 | [문서 저장소에 사이트 붙이기](setup/getting-started.md) | `site.yml`, 워크플로 입력값, 목차 규칙 |
 | [설정(configure.yaml)](setup/configuration.md) | 사이트 이름, 첫 화면, 색과 글꼴, CSS, 목차 순서 |
 | [내 컴퓨터에서 미리 보기](setup/preview.md) | 저장할 때마다 새로고침되는 사이트로 보며 글쓰기 |
