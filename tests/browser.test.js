@@ -265,8 +265,35 @@ browserTest('테마를 기억한다', async open => {
 browserTest('고른 문장으로 제안한다', async open => {
   const page = await open();
   await page.locator('article.markdown p', { hasText: '주석이 있다' }).click({ clickCount: 3 });
-  await page.locator('button.pick').click();
+  await page.getByRole('button', { name: '이 문장에 제안하기' }).click();
   await expect(page.locator('[data-fb-quote] blockquote')).toContainText('주석이 있다.');
+});
+
+browserTest('고른 문장을 인용한다', async open => {
+  const page = await open();
+  await page.locator('article.markdown p', { hasText: '주석이 있다' }).click({ clickCount: 3 });
+  await page.getByRole('button', { name: '이 문장 인용', exact: true }).click();
+  const dialog = page.locator('#cite-figure');
+  await expect(dialog.locator('.fb-head strong')).toHaveText('이 문장 인용하기');
+  await expect(dialog.locator('p').first()).toContainText('주석이 있다.');
+  const url = await dialog.locator('p', { hasText: ':~:text=' }).last().textContent();
+  assert.match(url, /\/v\/1\/.*#.*:~:text=/);
+});
+
+browserTest('인용한 주소의 텍스트 조각은 고른 문장을 가리킨다', async open => {
+  const page = await open('긴 글/');
+  // 낱말 가운데만 골라도 낱말 끝까지 넓힌다. 주소를 열면 그 문장이 화면에 보여야 한다.
+  const picked = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('article.markdown p')], p = all.filter(x => x.firstChild.nodeType === 3 && x.textContent.trim().split(' ').length > 1).pop();
+    const range = document.createRange();
+    range.setStart(p.firstChild, 1); range.setEnd(p.firstChild, p.firstChild.length - 1);
+    getSelection().removeAllRanges(); getSelection().addRange(range);
+    return p.textContent.trim();
+  });
+  await page.getByRole('button', { name: '이 문장 인용', exact: true }).click();
+  const url = await page.locator('#cite-figure p', { hasText: ':~:text=' }).last().textContent();
+  const start = decodeURIComponent(url.split(':~:text=')[1].split(',')[0]);
+  assert.ok(picked.startsWith(start.replace(/-$/, '')), `${start} / ${picked}`);
 });
 
 browserTest('보관한 지난 판', async open => {

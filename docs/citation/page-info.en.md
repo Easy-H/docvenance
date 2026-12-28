@@ -8,6 +8,15 @@ Below the title are the last-updated date, the history (GitHub) and a link to th
 
 Press "Cite" below the title to get a citation and BibTeX in a dialog, and copy it. Close it by clicking outside or pressing Esc. Since documents keep changing, the citation includes the address of the cited version along with the site address. On a [released edition](archive.en.md) it includes the edition number and the `<site>/v/<edition>/` address. There is no "Cite" before the first release or under `/beta/`.
 
+### Citing a selected passage
+
+Select text in the body and "Cite selection" appears. It shows the selected words, the citation, and an address that goes straight to that passage. There is nothing to write in the document.
+
+- The address carries a [text fragment](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment/Text_fragments) (`#:~:text=`). Browsers that support it highlight the passage; others go to the nearest section.
+- In a [released edition](archive.md) the edition's address is used, so the quoted passage stays after the document changes. Without editions it is the current page's address, and an edited passage can no longer be highlighted.
+- A selection that spans a footnote number or a formula is located by the text on either side.
+- It does not appear where there is no "Cite" button (`/beta/`, and before the first release).
+
 ### Citing one figure or table
 
 Hover over a figure, table or chart and "⋯" appears at the end of its caption (it is always visible on screens without a mouse). Cite, download, view data and the like are collected there; it is not printed. Press "Cite" for a citation pointing to that item. You write nothing extra.
