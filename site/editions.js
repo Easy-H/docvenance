@@ -17,6 +17,7 @@ import { compareTables } from './datadiff.js';
 import { Diff, MAJOR } from './diff.js';
 import * as datadict from './datadict.js';
 import { git } from './gitlog.js';
+import * as llms from './llms.js';
 import { metadataPath } from './paper.js';
 import * as size from './size.js';
 import { esc, join, loose, Problem, quote, relative, sha256, suffix, unesc } from './text.js';
@@ -236,9 +237,10 @@ async function publishEdition(options, folder, record, sha, version, dir = null)
     if (!good && !dir) return null;
     const pages = Object.fromEntries(result.docs.filter(d => !d.hidden).map(d => [d.page, { md: d.md, title: d.title, data: d.data,
       body: d.body.replace(/ data-snap="\d+"|<!--\/?rs-snap:\d+-->/g, '') }]));
+    const hidden = Object.fromEntries(result.docs.filter(d => d.hidden).map(d => [d.md, d.page]));
     await atCommit(options.docs, sha, async docs => {
       const found = [...new Set(Object.values(pages).flatMap(d => d.data))];
-      edition.detail = { pages, data: Object.fromEntries(found.map(f => [f, { hash: sha256(readFileSync(path(tree, f))), key: keyOf(f, docs) }])) };
+      edition.detail = { pages, hidden, data: Object.fromEntries(found.map(f => [f, { hash: sha256(readFileSync(path(tree, f))), key: keyOf(f, docs) }])) };
     });
     const changes = before ? compare(folder, tree, { ...before, detail: json(path(folder, before.dir, DETAIL)) }, edition) : null;
     linkCompare(tree, before?.dir, result.libs);
@@ -272,7 +274,7 @@ async function publishTagged(options, folder, record, say) {
 /** 로컬에서 남겨 둔 판을 그대로 써도 되는가. 아니면 처음부터 다시 만든다. */
 function reusable(docs, record, head) {
   const tags = git(docs, 'tag', '-l', 'edition/*')?.toString().split('\n').filter(Boolean) ?? [];
-  // 배포한 적이 없으면, 첫 배포처럼 지금 커밋을 판으로 보인다.
+  // 배포한 적이 없으면, 지금 커밋에서 첫 배포를 하는 것처럼 다시 만든다.
   if (!tags.length && record.scanned !== head) return false;
   const made = new Map(record.editions.map(e => [`edition/${e.dir}`, e.commit]));
   if (tags.some(t => made.get(t) !== git(docs, 'rev-parse', `${t}^{commit}`).toString().trim())) return false;
@@ -280,13 +282,21 @@ function reusable(docs, record, head) {
   return record.editions.every(e => tags.includes(`edition/${e.dir}`) || git(docs, 'merge-base', '--is-ancestor', e.commit, head) !== null);
 }
 
+/** 첫 발행 때 볼 커밋: history(오래된 것부터)의 끝에서, 지금의 판 번호가 이어지는 구간. 그 번호를 적기 전의 커밋은 발행하지 않는다. */
+function sinceVersion(docs, history) {
+  const head = history.length - 1, { version } = versionAt(docs, history[head]);
+  let from = head;
+  while (version && from > 0 && versionAt(docs, history[from - 1]).version === version) from--;
+  return history.slice(from);
+}
+
 /** 새로 발행할 커밋을 찾아 차례로 발행한다. 마지막으로 처리한 커밋을 돌려준다. */
 async function publishNew(options, folder, record, head, say) {
   const { docs } = options, used = new Set(record.editions.map(e => e.version));
+  const history = range => git(docs, 'rev-list', '--first-parent', '--reverse', range).toString().split('\n').filter(Boolean);
   let commits = [head];
-  if (record.scanned && git(docs, 'merge-base', '--is-ancestor', record.scanned, head) !== null) {
-    commits = git(docs, 'rev-list', '--first-parent', '--reverse', `${record.scanned}..${head}`).toString().split('\n').filter(Boolean);
-  }
+  if (record.scanned && git(docs, 'merge-base', '--is-ancestor', record.scanned, head) !== null) commits = history(`${record.scanned}..${head}`);
+  else if (!record.editions.length) commits = sinceVersion(docs, history(head));
   let waiting = null;  // 빌드가 실패해 아직 발행하지 못한 판이 처음 나온 곳의 앞 커밋
   let last = record.scanned ?? null;
   for (const sha of commits) {
@@ -312,9 +322,19 @@ async function publishNew(options, folder, record, head, say) {
 
 // ---------------------------------------------------------------- 조립
 
+/** 그 판에서 문서(md)가 있던 페이지. 그 판에 없던 문서는 null. 첫 화면 설정처럼 주소를 바꾸는 것이 판마다 다를 수 있다.
+ *  hidden을 적지 않은 옛 기록에서는, 목차에서 뺀 문서를 지금의 주소에서 찾되 그 자리에 다른 문서가 있으면 버린다. */
+function pagesOf(detail, current) {
+  const known = new Map([...Object.entries(detail.hidden ?? {}), ...Object.entries(detail.pages).map(([page, d]) => [d.md, page])]);
+  return md => known.get(md) ?? (detail.hidden || detail.pages[current.pageOf(md)] ? null : current.pageOf(md));
+}
+
 /** 정정과 철회 안내의 링크. 영향받은 판은 사이트에 있는 것으로 잇고, 전에 보관한 페이지가 없으면 GitHub의 그 커밋으로 잇는다. */
 function noticeLinks(out, record, current) {
-  const at = (dir, md) => existsSync(path(out, 'v', dir, current.pageOf(md), 'index.html')) ? `rs-top:v/${dir}/${quote(under(current.pageOf(md)), '/')}` : '';
+  const at = (dir, md) => {
+    const detail = json(path(out, 'v', dir, DETAIL), null), page = detail ? pagesOf(detail, current)(md) : current.pageOf(md);
+    return page !== null && existsSync(path(out, 'v', dir, page, 'index.html')) ? `rs-top:v/${dir}/${quote(under(page), '/')}` : '';
+  };
   return {
     link: md => link(`rs-top:beta/${quote(under(current.pageOf(md)), '/')}`, current.title(md)),
     version: (md, c) => at(c.slice(0, 10), md) || `https://github.com/${current.repo}/tree/${c}`,
@@ -323,10 +343,11 @@ function noticeLinks(out, record, current) {
 }
 
 /** tree의 정식 판(version) 화면에 지금의 정정과 철회를 덧붙인다. 원문은 고치지 않는다. */
-function applyNotices(tree, list, version, current, links) {
+function applyNotices(tree, list, version, current, links, pageOf = null) {
   const shown = list.filter(c => !c.editions.length || c.editions.includes(version));
-  const about = Map.groupBy(shown, c => current.pageOf(c.doc));
   const detail = json(path(tree, DETAIL), null);
+  pageOf ??= detail ? pagesOf(detail, current) : current.pageOf;
+  const about = Map.groupBy(shown, c => pageOf(c.doc));
   // 고정본(v/)과 베타는 저마다의 판으로 따로 다룬다.
   for (const file of filesIn(tree).filter(f => /(^|\/)index\.(html|md)$/.test(f) && !/^(v|beta)\//.test(f))) {
     const page = dirname(file), said = about.get(page) ?? [], at = path(tree, file), text = read(at);
@@ -340,9 +361,12 @@ function applyNotices(tree, list, version, current, links) {
     }
     writeFileSync(at, next);
   }
-  const llms = path(tree, 'llms.txt'), here = shown.filter(c => !detail || detail.pages[current.pageOf(c.doc)]);
-  if (here.length && existsSync(llms)) {
-    writeFileSync(llms, `${read(llms)}\n## 정정과 철회\n\n${here.map(c => `- ${c.type === 'retraction' ? '철회' : '정정'}(${c.date}): [${current.title(c.doc)}](${current.url}_corrections/), 사유: ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}`).join('\n')}\n`);
+  const file = path(tree, 'llms.txt'), here = shown.filter(c => !detail || detail.pages[pageOf(c.doc)]);
+  if (here.length && existsSync(file)) {
+    let text = read(file);
+    // 직접 작성한 색인은 고치지 않는다. 자동으로 만든 것에만 판의 상태가 적혀 있다.
+    if (detail && text.includes(llms.status({ kind: 'stable', version }))) text = llms.retract(text, detail, here.filter(c => c.type === 'retraction').map(c => pageOf(c.doc)));
+    writeFileSync(file, `${text}\n## 정정과 철회\n\n${here.map(c => `- ${c.type === 'retraction' ? '철회' : '정정'}(${c.date}): [${current.title(c.doc)}](${current.url}_corrections/), 사유: ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}`).join('\n')}\n`);
   }
 }
 
@@ -425,6 +449,19 @@ async function liveBeta(docs, url) {
   }
 }
 
+/** from 사이트의 page 문서와 그 문서가 부르는 파일을 to 사이트에 덮어쓴다. 다른 문서와, 이미 있는 화면 코드는 두고 간다. */
+function copyPage(from, to, page) {
+  const html = join(page, 'index.html'), files = [html, join(page, 'index.md')];
+  for (const [, , url] of read(path(from, html)).matchAll(ATTR)) {
+    const p = resolveUrl(page, url);
+    if (p !== null && !/(^|\/)index\.(html|md)$/.test(p) && suffix(p) && !(p.startsWith('assets/') && existsSync(path(to, p)))) files.push(p);
+  }
+  for (const file of files.filter(f => existsSync(path(from, f)))) {
+    mkdirSync(dirname(path(to, file)), { recursive: true });
+    cpSync(path(from, file), path(to, file), { preserveTimestamps: true });
+  }
+}
+
 /** 배포할 사이트를 만든다. folder는 발행한 판과 기록을 두는 폴더다.
  *  local이면 태그를 보고 발행한 판부터 다시 만든다(미리 보기).
  *  publish가 false면 새 판을 내지 않는다(저장할 권한이 없다). noticesOnly면 베타를 마지막으로 성공한 커밋으로 만들고, 지금의 정정과 철회만 반영한다. */
@@ -484,7 +521,8 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
       const beta = path(temp, 'beta'), current = {}, tree = path(temp, 'stable');
       // 기본 주소에 있는 문서. 베타의 「정식 판 보기」가 가리킨다.
       const detail = json(path(folder, latest.dir, DETAIL));
-      const stage = { kind: 'beta', stable: new Set(Object.keys(detail.pages)), betaUrl: '' };
+      const stable = new Map([...Object.entries(detail.hidden ?? {}), ...Object.entries(detail.pages).map(([page, d]) => [d.md, page])]);
+      const stage = { kind: 'beta', stable, betaUrl: '' };
       // 공지만 낼 때는 지금의 원고를 먼저 만들어, 정정과 철회와 사이트 주소를 얻는다.
       const notices = {};
       let from = head;
@@ -497,18 +535,22 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
       const run = dir => build({ ...options, docs: dir, out: beta, quiet: true, result: current, legacy: from !== head, stage: { ...stage, ref: from === head ? 'main' : from } });
       good = from === head ? await run(docs) : await atCommit(docs, from, run);
       if (noticesOnly && from !== head) {  // 지금의 정정과 철회만 가져온다
-        // 새로 쓴 사유 문서만 따로 내놓는다.
+        // 사유 문서만 지금의 것으로 바꾼다. 다른 문서는 마지막 베타 그대로 둔다.
+        const copied = new Set(), kept = new Map(current.docs.map(d => [d.md, d.page]));
         for (const c of notices.corrected) {
           const page = notices.pageOf(c.notice);
-          if (!existsSync(path(beta, page, 'index.html'))) cpSync(path(temp, 'now', page), path(beta, page), { recursive: true });
+          if (current.docs.some(d => d.page === page && d.md !== c.notice)) continue;  // 다른 문서의 자리는 덮지 않는다
+          copyPage(path(temp, 'now'), beta, page);
+          copied.add(c.notice);
         }
-        Object.assign(current, { corrected: notices.corrected, pageOf: notices.pageOf, title: notices.title, docs: notices.docs });
+        const pageOf = md => (copied.has(md) ? null : kept.get(md)) ?? notices.pageOf(md);
+        Object.assign(current, { corrected: notices.corrected, pageOf, title: notices.title, docs: notices.docs });
       }
       if (noticesOnly) record.beta = from;
       current.repo = options.repo;
-      const stable = await buildStable(options, record, latest, out, { notices: current.corrected.length > 0 });
+      const rebuilt = await buildStable(options, record, latest, out, { notices: current.corrected.length > 0 });
       // 옛 원고는 고칠 수 없으므로, 그때의 잘못으로 배포를 막지 않는다.
-      if (!stable.good) say(`${latest.version} 판의 원고에 지금 빌더가 알리는 잘못이 있습니다(배포는 계속합니다)`, true);
+      if (!rebuilt.good) say(`${latest.version} 판의 원고에 지금 빌더가 알리는 잘못이 있습니다(배포는 계속합니다)`, true);
       cpSync(path(folder, latest.dir, DETAIL), path(out, DETAIL));
       for (const file of filesIn(path(folder, latest.dir)).filter(f => f.endsWith('_diff.json') || f.startsWith('_data/'))) {
         mkdirSync(dirname(path(out, file)), { recursive: true });
@@ -516,7 +558,7 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
         // 고정본의 비교는 v/<판>/에서 본 주소이므로, 함께 쓰는 파일은 기본 주소에서 다시 잇는다.
         if (file.endsWith('_diff.json')) relink(path(out, file), join('v', latest.dir, dirname(file)), dirname(file));
       }
-      linkCompare(out, record.editions.at(-2)?.dir, stable.result.libs);
+      linkCompare(out, record.editions.at(-2)?.dir, rebuilt.result.libs);
       cpSync(beta, path(out, 'beta'), { recursive: true, preserveTimestamps: true });
       for (const file of filesIn(path(out, 'beta')).filter(f => f.endsWith('index.html'))) {
         const at = path(out, 'beta', file), text = read(at);
@@ -524,12 +566,13 @@ export async function deploy({ archive, publish = true, noticesOnly = false, loc
       }
       copyArchive(folder, out);
       const links = noticeLinks(out, record, current);
-      writePages(out, record, stable.result.shell, current);
-      applyNotices(out, current.corrected, latest.version, current, links);
+      writePages(out, record, rebuilt.result.shell, current);
+      const published = new Map(rebuilt.result.docs.map(d => [d.md, d.page]));
+      applyNotices(out, current.corrected, latest.version, current, links, md => published.get(md) ?? null);
       rmSync(path(out, DETAIL));
       for (const e of record.editions) applyNotices(path(out, 'v', e.dir), current.corrected, e.version, current, links);
-      rootIndex(out, latest, stable.result.ownLlms);
-      if (!stable.result.llms) rmSync(path(out, 'llms.txt'), { force: true });
+      rootIndex(out, latest, rebuilt.result.ownLlms);
+      if (!rebuilt.result.llms) rmSync(path(out, 'llms.txt'), { force: true });
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }

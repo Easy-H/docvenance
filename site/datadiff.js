@@ -44,7 +44,11 @@ function matchKey(a, b, names) {
 /** 똑같은 행을 지우고 남은 [뺀 행, 더한 행] */
 function leftover(before, after) {
   const text = r => JSON.stringify(r), left = new Map();
-  for (const r of before) left.set(text(r), [...(left.get(text(r)) ?? []), r]);
+  for (const r of before) {
+    const key = text(r), rows = left.get(key);
+    if (rows) rows.push(r);
+    else left.set(key, [r]);
+  }
   const added = after.filter(r => !left.get(text(r))?.pop());
   return [[...left.values()].flat(), added];
 }
