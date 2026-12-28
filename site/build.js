@@ -472,16 +472,18 @@ function citation({ md, source, title, siteName, authors, url, repo, commit, doi
 /** 제목 아래에 놓는 저자, 최종 수정일, 변경 이력, 원문 링크, 인용, 인쇄 버튼. seen은 지금 판의 {name, url}이다.
  *  stage는 판의 상태다. null은 판을 관리하지 않는 빌드, unpublished는 첫 발행 전, beta는 작업본, stable은 정식 판이다.
  *  베타에는 정식 인용이 없다(cite가 null). */
-function pageMeta({ source, repo, ref, commit, cite, info, seen, retracted, stage, page }) {
+function pageMeta({ md, source, repo, ref, commit, cite, info, seen, retracted, stage, page }) {
   const link = (kind, text) => `<a href="${esc(blobUrl(repo, ref, source, kind))}" target="_blank" rel="noopener">${text}</a>`;
   const published = stage?.kind === 'beta' || stage?.kind === 'stable', at = page === '.' ? '' : page + '/';
+  // 정식 판에서 이 문서가 있는 자리는 지금의 주소와 다를 수 있다.
+  const released = stage?.stable?.get(md), under = released === '.' ? '' : released + '/';
   const items = [
     ...(commit ? [`<span>최종 수정 <time datetime="${commit.date}">${commit.date}</time></span>`, link('commits', '변경 이력')] : []),
     ...(published ? ['<a href="rs-top:versions/">판본</a>', ...(stage.kind === 'stable' ? ['<!--rs-compare-->'] : [])] : []),
     link('blob', '원문 보기'), paper.items(info).join(''),
     ...(cite ? ['<button type="button" aria-haspopup="dialog" data-cite>인용</button>'] : []),
     ...(stage && stage.kind !== 'stable' ? [`<button type="button" data-beta-link="${esc(stage.betaUrl + quote(at, '/'))}">베타 링크 복사</button>`] : []),
-    ...(stage?.kind === 'beta' ? [stage.stable.has(page) ? `<a href="rs-top:${esc(quote(at, '/'))}">정식 판 보기</a>` : '<span>아직 발행한 판이 없는 문서</span>'] : []),
+    ...(stage?.kind === 'beta' ? [stage.stable.has(md) ? `<a href="rs-top:${esc(quote(under, '/'))}">정식 판 보기</a>` : '<span>아직 발행한 판이 없는 문서</span>'] : []),
     '<button type="button" data-print>인쇄·PDF</button>'];
   const meta = `${paper.byline(info)}<div class="page-meta" data-version="${esc(seen.name)}" data-version-url="${esc(seen.url)}">${items.join('')}</div>\n`;
   if (!cite) return meta;
@@ -936,7 +938,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
     // 정식 판의 정정 안내는 배포할 때마다 지금의 것을 넣는다(editions.js).
     const said = isStable ? [] : about.get(md) ?? [];
     text = replaceOnce(text, META_MARK, (isStable ? '<!--rs-corrections-->' : corrections.banner(said, linksFrom(page)))
-      + pageMeta({ source: site.source(md), repo, ref, commit, cite, info, seen, retracted: said.some(c => c.type === 'retraction'), stage, page }));
+      + pageMeta({ md, source: site.source(md), repo, ref, commit, cite, info, seen, retracted: said.some(c => c.type === 'retraction'), stage, page }));
     if (stage && !isStable) text = replaceOnce(text, '<article class="markdown">\n', `<article class="markdown">\n<p class="beta-note" role="note">${BETA_NOTES[stage.kind]}</p>\n`);
     // 정식 판의 「바뀐 값」은 판끼리 견준 것이다. 견줄 것이 있는 파일은 editions.js가 주소를 넣는다.
     text = addDataDates(text, page, site, docs, commitOf, isStable ? file => `rs-data:${sha256(file).slice(0, 12)}` : () => '');
@@ -965,7 +967,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
     if (corrected.length) notice('llms.txt를 직접 두었으므로 정정과 철회가 자동으로 적히지 않습니다. 정정 이력(_corrections/) 링크를 적어 두세요');
   } else if (cfg.llms && !files.has('llms.txt')) {
     const byMd = new Map(shown.map(d => [d.md, d])), inOrder = items => items.flatMap(x => [...(x.md ? [byMd.get(x.md)] : []), ...inOrder(x.children)]);
-    if (!isBeta) writeFileSync(path(out, 'llms.txt'), llms.index(site, { status: stage ? llms.status(stage) : '', siteName, summary: docsRead.find(d => d.page === '.')?.summary, docs: inOrder(tree), about, title: titleText,
+    if (!isBeta) writeFileSync(path(out, 'llms.txt'), llms.index(site, { status: stage ? llms.status(stage) : '', siteName, summary: docsRead.find(d => d.page === '.')?.summary, docs: inOrder(tree), about: isStable ? new Map() : about, title: titleText,
       bibliography: list(cfg.bibliography).map(normal), corrections: !isStable && corrected.length ? corrections.PAGE : null, read }));
   }
   if (!isBeta && !files.has('sitemap.xml')) writeFileSync(path(out, 'sitemap.xml'), feed.sitemap(shown));

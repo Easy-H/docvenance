@@ -251,3 +251,42 @@ browserTest('앞 판과 비교', async open => {
   await old.goto(url + '?v=abcdef1');
   await expect(old.locator('.tm-bar')).toContainText('더 이상 제공하지 않아');
 });
+
+test('첫 판은 판 번호를 처음 적은 커밋을 고정하고, 그 뒤의 수정은 베타에 둔다', async () => {
+  const p = project();
+  writeFiles(p.make.docs, { 'configure.yaml': METADATA, 'CITATION.cff': cff('1'), 'README.md': doc(10), 'data/p.csv': data(10) });
+  commit(p.make.docs, '승인');
+  const r = await p.step({ 'README.md': doc(15) });
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('v/1/index.html').includes('10명') && p.out('index.html').includes('10명') && p.out('beta/index.html').includes('15명'));
+});
+
+test('첫 화면을 바꿔도 지난 판의 철회 경고와 링크는 그 판의 문서를 가리킨다', async () => {
+  const p = project();
+  const files = { 'README.md': '# 개요\n\n본문.\n', 'guide.md': '# 설치\n\n[인구](data/p.csv)\n', 'data/p.csv': data(10), 'CITATION.cff': cff('1') };
+  await p.step(files);
+  const r = await p.step({ 'why.md': '# 사유\n', 'configure.yaml': 'home: guide.md\ncorrections:\n  - {doc: guide.md, type: retraction, date: 2026-01-02, notice: why.md}\n' });
+  assert.equal(r.code, 0, r.said);
+  const banner = file => p.out(file).includes('<div class="old-version correction retracted"');
+  for (const top of ['', 'v/1/']) {
+    assert.ok(banner(`${top}guide/index.html`) && p.out(`${top}guide/index.md`).includes('철회된 문서입니다'), top);
+    assert.ok(!banner(`${top}index.html`) && !p.out(`${top}index.md`).includes('철회된 문서입니다'), top);
+  }
+  assert.ok(p.out('beta/index.html').includes('<a href="../guide/">정식 판 보기</a>'));
+  // AI 색인에서도 철회한 글과 그 글만 쓴 자료를 일반 목록에서 뺀다
+  for (const file of ['llms.txt', 'v/1/llms.txt']) {
+    const [listed, rest] = p.out(file).split('## 철회된 문서');
+    assert.ok(!listed.includes('[설치]') && !listed.includes('p.csv') && listed.includes('[개요]') && rest.includes('[설치]'), file);
+  }
+  checkLinks(p.make.out);
+});
+
+test('--notices-only는 이미 있던 사유 문서도 새로 쓰고, 다른 문서는 마지막 베타로 둔다', async () => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'data/p.csv': data(10), '사유.md': '# 사유\n\n예전 까닭.\n', 'CITATION.cff': cff('1') });
+  const r = await p.step({ '사유.md': '# 사유\n\n새 까닭.\n', 'README.md': doc(99) + '\n[없음](없음.md)\n',
+    'configure.yaml': 'corrections:\n  - {doc: README.md, type: retraction, date: 2026-01-02, notice: 사유.md}\n' }, ['--notices-only']);
+  assert.equal(r.code, 0, r.said);
+  assert.ok(p.out('beta/사유/index.html').includes('새 까닭') && p.out('beta/사유/index.md').includes('새 까닭'));
+  assert.ok(p.out('beta/index.html').includes('10명') && p.out('v/1/사유/index.html').includes('예전 까닭'));
+});

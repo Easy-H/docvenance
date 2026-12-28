@@ -121,6 +121,29 @@ function dictionaries(site, data, read) {
   return [...found];
 }
 
+/** 발행한 뒤에 철회한 문서를 llms.txt의 「문서」에서 「철회된 문서」로 옮기고, 그 문서에만 쓴 자료를 뺀다.
+ *  detail은 그 판의 기록({pages: {페이지: {data: 쓴 파일}}}), pages는 철회한 문서의 페이지다. */
+export function retract(text, detail, pages) {
+  // 자료는 발행하며 함께 쓰는 자리로 옮기므로, 주소 대신 링크의 글(원래 경로)로 찾는다.
+  const gone = pages.map(p => `](${address(markdownPath(p))})`), used = new Set(Object.entries(detail.pages).flatMap(([page, d]) => pages.includes(page) ? [] : d.data));
+  const data = pages.flatMap(page => detail.pages[page]?.data ?? []).filter(f => !used.has(f)).map(f => `- [${label(f)}](`);
+  const [head, ...sections] = text.split(/\n(?=## )/), moved = [];
+  const kept = sections.map(section => {
+    const [name, ...rows] = section.trimEnd().split('\n').filter(Boolean);
+    const rest = rows.filter(line => {
+      if (name === '## 문서' && gone.some(url => line.split(': ')[0].endsWith(url))) return !moved.push(line);
+      return !(name === '## 근거 자료' && data.some(start => line.startsWith(start)));
+    });
+    return { name, rows: rest };
+  });
+  if (moved.length) {
+    const at = kept.find(s => s.name === '## 철회된 문서');
+    if (at) at.rows.push(...moved);
+    else kept.push({ name: '## 철회된 문서', rows: moved });
+  }
+  return head.trimEnd() + '\n' + kept.filter(s => s.rows.length).map(s => `\n${s.name}\n\n${s.rows.join('\n')}\n`).join('');
+}
+
 /** llms.txt의 글. docs는 목차에 보이는 문서를 목차의 순서로 늘어놓은 것이고, corrections는 정정 이력 페이지의 폴더(없으면 null)다. */
 export function index(site, { status: state = '', siteName, summary, docs, about, title, bibliography, corrections, read }) {
   const entry = d => {
