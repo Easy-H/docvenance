@@ -1,6 +1,7 @@
 // 데이터 사전. datapackage.json(Frictionless Data Package)에 적은 열의 뜻을 표와 그래프 아래에 보이고, 값이 적은 규칙에 맞는지 본다.
 import { table } from './csvtable.js';
 import { esc, isObject, isOutside, join, loose, parent } from '../shared/text.js';
+import { tr } from '../shared/i18n.js';
 
 const FILE = 'datapackage.json';
 const BIG = 20_000_000;  // 이보다 큰 데이터는 값을 보지 않는다
@@ -82,18 +83,18 @@ const TYPES = { integer: '정수', number: '수', boolean: '참·거짓', date: 
 /** 열의 규칙을 짧은 말로. */
 function rules(field) {
   const c = isObject(field.constraints) ? field.constraints : {}, out = [];
-  if (Object.hasOwn(TYPES, field.type ?? '')) out.push(TYPES[field.type]);
-  for (const [key, word] of [['minimum', '이상'], ['exclusiveMinimum', '초과'], ['maximum', '이하'], ['exclusiveMaximum', '미만']]) if (c[key] !== undefined) out.push(`${c[key]} ${word}`);
+  if (Object.hasOwn(TYPES, field.type ?? '')) out.push(tr(TYPES[field.type]));
+  for (const [key, said] of [['minimum', '{value} 이상'], ['exclusiveMinimum', '{value} 초과'], ['maximum', '{value} 이하'], ['exclusiveMaximum', '{value} 미만']]) if (c[key] !== undefined) out.push(tr(said, { value: c[key] }));
   const values = field.categories ? labelled(field.categories) : labelled(c.enum);
-  if (values.length) out.push(`가능한 값: ${values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ')}`);
-  if (c.required === true) out.push('빈 칸 없음');
-  if (c.unique === true) out.push('겹치지 않음');
+  if (values.length) out.push(tr('가능한 값: {values}', { values: values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ') }));
+  if (c.required === true) out.push(tr('빈 칸 없음'));
+  if (c.unique === true) out.push(tr('겹치지 않음'));
   const missing = labelled(field.missingValues).filter(v => v.value !== '');
   if (missing.length) out.push(missingText(missing));
   return out.join(' · ');
 }
 
-const missingText = values => `값이 없다는 표시: ${values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ')}`;
+const missingText = values => tr('값이 없다는 표시: {values}', { values: values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ') });
 
 /** 열 제목에 마우스를 올리면 뜨는 글: 열 이름 → 글. */
 export const hints = found => new Map((found?.schema.fields ?? []).map(f => [f.name.trim(), [text(f.title), text(f.description)].filter(Boolean).join(': ')]).filter(([, hint]) => hint));
@@ -106,7 +107,7 @@ export function render(found, name = '') {
     const title = text(f.title), said = text(f.description), rule = rules(f);
     return `<dt>${esc(f.name)}${title && title !== f.name ? ` <span>${esc(title)}</span>` : ''}</dt><dd>${said ? `<p>${esc(said)}</p>` : ''}${rule ? `<p class="data-rule">${esc(rule)}</p>` : ''}</dd>`;
   });
-  return `<details class="data-dict"><summary>열 설명${name ? `: ${esc(name)}` : ''}</summary>${about ? `<p>${esc(about)}</p>` : ''}<dl>${rows.join('\n')}</dl>`
+  return `<details class="data-dict"><summary>${tr('열 설명')}${name ? `: ${esc(name)}` : ''}</summary>${about ? `<p>${esc(about)}</p>` : ''}<dl>${rows.join('\n')}</dl>`
     + `${missing.length ? `<p class="data-rule">${esc(missingText(missing))}</p>` : ''}</details>\n`;
 }
 

@@ -7,6 +7,7 @@ import { esc, quote, sha256 } from '../shared/text.js';
 import { filesIn } from './archive.js';
 import { read, write } from './common.js';
 import { Diff, MAJOR } from './diff.js';
+import { tr } from '../shared/i18n.js';
 
 /** 앞 판과 견주어 tree에 <페이지>/_diff.json과 _data/<파일>.json을 만든다. 달라진 문서의 목록을 돌려준다. */
 export function compare(folder, tree, before, after) {
@@ -50,7 +51,7 @@ export function linkCompare(tree, fromDir, libs) {
   for (const file of filesIn(tree).filter(f => f.endsWith('index.html'))) {
     const at = path(tree, file), text = read(at), page = file === 'index.html' ? '' : file.slice(0, -'index.html'.length);
     const button = fromDir && existsSync(path(tree, page, '_diff.json'))
-      ? `<button type="button" data-compare data-from="rs-top:v/${esc(fromDir)}/${esc(quote(page, '/'))}" data-libs="${esc(JSON.stringify(libs))}">앞 판과 비교</button>` : '';
+      ? `<button type="button" data-compare data-from="rs-top:v/${esc(fromDir)}/${esc(quote(page, '/'))}" data-libs="${esc(JSON.stringify(libs))}">${tr('앞 판과 비교')}</button>` : '';
     const next = text.replace('<!--rs-compare-->', button)
       .replace(/ data-changes="([^"]*)"/g, (_, list) => {
         const found = list.split(' ').map(x => `_data/${x.slice('rs-data:'.length)}.json`).filter(f => existsSync(path(tree, f)));

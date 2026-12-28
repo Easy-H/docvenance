@@ -3,6 +3,7 @@
 import MarkdownIt from 'markdown-it';
 import dollarmath from './dollarmath.js';
 import { esc, isObject, loose, parseJson, Problem, unesc } from '../shared/text.js';
+import { tr } from '../shared/i18n.js';
 
 const LINES = 1000;  // 글 출력은 이만큼만 넣는다
 const MD = new MarkdownIt('commonmark', { html: true, linkify: true }).enable(['table', 'strikethrough', 'linkify']).use(dollarmath);
@@ -97,7 +98,7 @@ const plain = s => s.replace(/\x1b\][^\x07]*\x07|\x1b\[[0-9;?]*[ -/]*[@-~]/g, ''
 function pre(s, kind = '') {
   const lines = plain(s).replace(/\n+$/, '').split('\n');
   if (!lines.join('').trim()) return '';
-  const more = lines.length > LINES ? `<p class="nb-note">전체 ${lines.length.toLocaleString('en-US')}줄 중 처음 ${LINES.toLocaleString('en-US')}줄</p>\n` : '';
+  const more = lines.length > LINES ? `<p class="nb-note">${tr('전체 {total}줄 중 처음 {shown}줄', { total: lines.length.toLocaleString('en-US'), shown: LINES.toLocaleString('en-US') })}</p>\n` : '';
   return `<pre class="nb-text${kind}">${esc(lines.slice(0, LINES).join('\n'))}</pre>\n${more}`;
 }
 
@@ -123,13 +124,13 @@ function output(o, link) {
     const src = `data:${type};base64,${type === 'image/svg+xml' ? Buffer.from(raw).toString('base64') : raw.replace(/\s+/g, '')}`;
     if (!IMAGE.test(src)) continue;
     const width = Number(o.metadata?.[type]?.width ?? o.metadata?.width);
-    return `<p><img src="${src}" alt="코드의 출력"${width > 0 && width < 10_000 ? ` width="${Math.round(width)}"` : ''}></p>\n`;
+    return `<p><img src="${src}" alt="${tr('코드의 출력')}"${width > 0 && width < 10_000 ? ` width="${Math.round(width)}"` : ''}></p>\n`;
   }
   if (data['text/markdown']) return `<div class="nb-html">${markdown(text(data['text/markdown']), link)}</div>\n`;
   const latex = text(data['text/latex']).trim();
   if (latex) return markdown(/^(\$|\\begin)/.test(latex) ? latex : `$$\n${latex}\n$$`, link);
   const live = active || Object.keys(data).some(k => /^application\/(javascript|vnd\.(plotly|vega|vegalite|jupyter\.widget|bokehjs|holoviews))/.test(k));
-  return pre(text(data['text/plain'])) + (live ? '<p class="nb-note">조작하는 출력은 여기에 보이지 않습니다.</p>\n' : '');
+  return pre(text(data['text/plain'])) + (live ? `<p class="nb-note">${tr('조작하는 출력은 여기에 보이지 않습니다.')}</p>\n` : '');
 }
 
 function cellHtml(cell, language, link) {
@@ -151,11 +152,11 @@ function cellHtml(cell, language, link) {
     if (o.output_type === 'stream' && last?.output_type === 'stream' && last.name === o.name) last.text = text(last.text) + text(o.text);
     else outs.push({ ...o });
   }
-  const fold = (html, off, what) => html && off ? `<details><summary>${what} 보기</summary>\n${html}</details>\n` : html;
-  const n = Number.isInteger(cell.execution_count) ? `<span class="nb-n" aria-label="실행 순서 ${cell.execution_count}">[${cell.execution_count}]</span>` : '';
+  const fold = (html, off, what) => html && off ? `<details><summary>${tr(what)}</summary>\n${html}</details>\n` : html;
+  const n = Number.isInteger(cell.execution_count) ? `<span class="nb-n" aria-label="${tr('실행 순서 {n}', { n: cell.execution_count })}">[${cell.execution_count}]</span>` : '';
   const code = source.trim() ? `<div class="nb-in">${n}<pre><code${language ? ` class="language-${esc(language)}"` : ''}>${esc(source.replace(/\n+$/, ''))}\n</code></pre></div>\n` : '';
   const shown = outs.map(o => output(o, link)).join('');
-  return fold(code, hidden.source_hidden, '코드') + fold(shown && `<div class="nb-out">\n${shown}</div>\n`, hidden.outputs_hidden, '출력');
+  return fold(code, hidden.source_hidden, '코드 보기') + fold(shown && `<div class="nb-out">\n${shown}</div>\n`, hidden.outputs_hidden, '출력 보기');
 }
 
 function decode(s) {
@@ -179,5 +180,5 @@ export function render(data, name, href, link) {
   const cells = book.cells.filter(isObject).map(c => cellHtml(c, language, link)).join('');
   if (!cells) throw new Problem('내용이 없습니다');
   // 주석 표시는 검색 색인(build/body.js)이 이 자리를 뺄 때 쓴다.
-  return `<!--rs-nb--><div class="nb">\n${cells}</div><!--/rs-nb-->\n<div class="file-tools"><a href="${esc(href)}" download="${esc(name)}">노트북 파일 내려받기</a></div>\n`;
+  return `<!--rs-nb--><div class="nb">\n${cells}</div><!--/rs-nb-->\n<div class="file-tools"><a href="${esc(href)}" download="${esc(name)}">${tr('노트북 파일 내려받기')}</a></div>\n`;
 }

@@ -3,6 +3,7 @@
 import * as bib from '../data/bib.js';
 import { linkTarget, parse } from '../markdown/index.js';
 import { isObject, isOutside, join, loose, parent, quote, relative, squeeze, stripTags, unesc } from '../shared/text.js';
+import { tr } from '../shared/i18n.js';
 
 /** 문서의 공개용 Markdown이 놓이는 자리. page는 문서의 페이지 폴더다. */
 export const markdownPath = page => join(page, 'index.md');
@@ -69,13 +70,13 @@ function references(d, source) {
     .filter(c => c.type === 'xref' && c.meta.mode === 'cite').flatMap(c => c.meta.items.map(x => x.key)));
   if (!keys.size) return '';
   const last = source.match(/^#{1,6} .*$/gm)?.at(-1) ?? '', written = /(참고\s?(문헌|자료)|references|bibliography)\s*$/i.test(last);
-  return `\n${written ? '' : '## 참고문헌\n\n'}${bib.sort(d.env.bib, [...keys])
+  return `\n${written ? '' : `## ${tr('참고문헌')}\n\n`}${bib.sort(d.env.bib, [...keys])
     .map(k => `- [@${k}] ${referenceText(bib.full(d.env.bib.get(k), d.env.suffix.get(k)))}`).join('\n')}\n`;
 }
 
 /** llms.txt와 index.md에 적는 판의 상태. */
-export const status = ({ kind, version }) => kind === 'stable' ? `정식 판본 ${version}. 인용 전에 정정·철회 이력을 확인해 주세요.`
-  : kind === 'beta' ? '베타 · 작성 중인 문서입니다. 내용과 데이터가 바뀔 수 있습니다.' : '베타 · 아직 정식 판본이 없습니다.';
+export const status = ({ kind, version }) => kind === 'stable' ? tr('정식 판본 {version}. 인용 전에 정정·철회 이력을 확인해 주세요.', { version })
+  : tr(kind === 'beta' ? '베타 · 작성 중인 문서입니다. 내용과 데이터가 바뀔 수 있습니다.' : '베타 · 아직 정식 판본이 없습니다.');
 
 const TYPES = { correction: '정정한 문서입니다', retraction: '철회된 문서입니다' };
 
@@ -83,13 +84,13 @@ const TYPES = { correction: '정정한 문서입니다', retraction: '철회된 
 export function page(site, d, { url, version, said, title, status: state = '', marker = false }) {
   const to = rewriter(site, d.md, d.page), authors = d.authors.join(', ');
   const notes = [...said].sort((a, b) => (b.type === 'retraction') - (a.type === 'retraction')).map(c =>
-    `**${TYPES[c.type]}** (${c.date}). 사유: ${link(title(c.notice), address(relative(markdownPath(site.page(c.notice)), d.page)))}`
-    + (c.replacement ? ` · 대신 볼 문서: ${link(title(c.replacement), address(relative(markdownPath(site.page(c.replacement)), d.page)))}` : ''));
+    `**${tr(TYPES[c.type])}** (${c.date}). ${tr('사유:')} ${link(title(c.notice), address(relative(markdownPath(site.page(c.notice)), d.page)))}`
+    + (c.replacement ? ` · ${tr('대신 볼 문서:')} ${link(title(c.replacement), address(relative(markdownPath(site.page(c.replacement)), d.page)))}` : ''));
   const { doi, license } = d.info;
   if (state) notes.unshift(state);
-  notes.push(`웹 페이지: ${url}`, ...(version ? [`인용한 판: ${version}`] : []));
-  const about = [...(authors ? [`저자: ${authors}`] : []), ...(d.commit ? [`최종 수정: ${d.commit.date}`] : []),
-    ...(doi ? [`DOI: https://doi.org/${doi}`] : []), ...(license ? [`라이선스: ${license[0]}`] : [])];
+  notes.push(`${tr('웹 페이지:')} ${url}`, ...(version ? [`${tr('인용한 판:')} ${version}`] : []));
+  const about = [...(authors ? [`${tr('저자:')} ${authors}`] : []), ...(d.commit ? [`${tr('최종 수정:')} ${d.commit.date}`] : []),
+    ...(doi ? [`DOI: https://doi.org/${doi}`] : []), ...(license ? [`${tr('라이선스:')} ${license[0]}`] : [])];
   if (about.length) notes.push(about.join(' · '));
   const head = (marker ? '<!--rs-corrections-->' : '') + notes.map(n => `> ${n}`).join('\n>\n') + '\n';
   const body = publicMarkdown(d.source.replace(/\r\n?/g, '\n'), to) + references(d, d.source);
@@ -131,15 +132,15 @@ export function retract(text, detail, pages) {
   const kept = sections.map(section => {
     const [name, ...rows] = section.trimEnd().split('\n').filter(Boolean);
     const rest = rows.filter(line => {
-      if (name === '## 문서' && gone.some(url => line.split(': ')[0].endsWith(url))) return !moved.push(line);
-      return !(name === '## 근거 자료' && data.some(start => line.startsWith(start)));
+      if (name === `## ${tr('문서')}` && gone.some(url => line.split(': ')[0].endsWith(url))) return !moved.push(line);
+      return !(name === `## ${tr('근거 자료')}` && data.some(start => line.startsWith(start)));
     });
     return { name, rows: rest };
   });
   if (moved.length) {
-    const at = kept.find(s => s.name === '## 철회된 문서');
+    const at = kept.find(s => s.name === `## ${tr('철회된 문서')}`);
     if (at) at.rows.push(...moved);
-    else kept.push({ name: '## 철회된 문서', rows: moved });
+    else kept.push({ name: `## ${tr('철회된 문서')}`, rows: moved });
   }
   return head.trimEnd() + '\n' + kept.filter(s => s.rows.length).map(s => `\n${s.name}\n\n${s.rows.join('\n')}\n`).join('');
 }
@@ -147,7 +148,7 @@ export function retract(text, detail, pages) {
 /** llms.txt의 글. docs는 목차에 보이는 문서를 목차의 순서로 늘어놓은 것이고, corrections는 정정 이력 페이지의 폴더(없으면 null)다. */
 export function index(site, { status: state = '', siteName, summary, docs, about, title, bibliography, corrections, read }) {
   const entry = d => {
-    const said = (about.get(d.md) ?? []).map(c => `${c.type === 'retraction' ? '철회' : '정정'}(${c.date}), 사유: ${link(title(c.notice), address(markdownPath(site.page(c.notice))))}`);
+    const said = (about.get(d.md) ?? []).map(c => `${tr(c.type === 'retraction' ? '철회' : '정정')}(${c.date}), ${tr('사유:')} ${link(title(c.notice), address(markdownPath(site.page(c.notice))))}`);
     const notes = squeeze([...said, d.summary].filter(Boolean).join(' · '));
     return `- ${link(d.title, address(markdownPath(d.page)))}${notes ? `: ${notes}` : ''}`;
   };
@@ -155,12 +156,12 @@ export function index(site, { status: state = '', siteName, summary, docs, about
   const file = p => `- ${link(p, address(p))}`;
   const data = [...new Set(docs.filter(d => !retracted(d)).flatMap(d => d.uses.map(u => u.file)))].filter(f => site.files.has(f)).sort();
   const cite = [...['CITATION.cff', ...bibliography].filter(f => site.files.has(f)).map(file),
-    ...(corrections ? [`- ${link('정정과 철회', `${corrections}/`)}`] : [])];
+    ...(corrections ? [`- ${link(tr('정정과 철회'), `${corrections}/`)}`] : [])];
   const section = (name, rows) => rows.length ? `\n## ${name}\n\n${rows.join('\n')}\n` : '';
   return `# ${squeeze(siteName)}\n\n${summary ? `> ${squeeze(summary)}\n\n` : ''}`
-    + `${state || '지금 공개된 문서다. 내용은 바뀔 수 있으므로, 인용할 때는 각 문서 첫머리의 「인용한 판」 주소를 확인한다.'}${corrections ? ' 정정과 철회 이력도 함께 확인한다.' : ''}\n`
-    + section('문서', docs.filter(d => !retracted(d)).map(entry))
-    + section('근거 자료', [...data, ...dictionaries(site, data, read)].map(file))
-    + section('인용과 검증', cite)
-    + section('철회된 문서', docs.filter(retracted).map(entry));
+    + `${state || tr('지금 공개된 문서다. 내용은 바뀔 수 있으므로, 인용할 때는 각 문서 첫머리의 「인용한 판」 주소를 확인한다.')}${corrections ? ` ${tr('정정과 철회 이력도 함께 확인한다.')}` : ''}\n`
+    + section(tr('문서'), docs.filter(d => !retracted(d)).map(entry))
+    + section(tr('근거 자료'), [...data, ...dictionaries(site, data, read)].map(file))
+    + section(tr('인용과 검증'), cite)
+    + section(tr('철회된 문서'), docs.filter(retracted).map(entry));
 }

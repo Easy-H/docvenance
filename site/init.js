@@ -41,6 +41,7 @@ ${dir ? `      docs_dir: ${scalar(dir)}\n` : ''}`;
 const CONFIG = `# 사이트 설정. 더 쓰려는 줄은 앞의 #을 지운다. 모든 항목: https://github.com/Easy-H/docvenance/blob/main/docs/setup/configuration.md
 
 # title: 사이트 이름            # 없으면 README.md의 첫 제목
+# language: en                  # 화면의 언어. 적지 않으면 한국어(ko)
 # version: 1.0                  # 새 값으로 올리면 정식 판을 낸다
 # authors: [홍길동]
 # license: CC-BY-4.0

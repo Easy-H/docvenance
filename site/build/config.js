@@ -7,10 +7,12 @@ import * as paper from '../output/paper.js';
 import * as gitlog from '../shared/gitlog.js';
 import { closest, yamlError, yamlLine } from '../shared/report.js';
 import { isObject, isOutside, loose, normal, pagesUrl, parseYaml, readText, squeeze } from '../shared/text.js';
+import { LANGUAGES, setLanguage } from '../shared/i18n.js';
 
 // 문서 저장소 맨 위의 configure.yaml에서 읽는 설정(없으면 기본값)
 const CONFIG_KEYS = {
   title: null,            // 사이트 이름. 없으면 README.md의 H1
+  language: 'ko',         // ko | en. 읽는 사람이 보는 화면의 언어
   home: null,             // 첫 화면으로 쓸 문서. 없으면 README.md
   version: null,          // 판 번호. 새 값으로 올리면 정식 판을 낸다. false면 판을 관리하지 않는다(editions/version.js가 커밋에서 읽는다)
   metadata: null,         // CITATION.cff의 경로. 저자, DOI, 라이선스를 읽고, version이 있으면 위의 값 대신 쓴다
@@ -173,6 +175,7 @@ export function loadConfig(docs, warn, notice, legacy) {
     warn('configure.yaml: 1행: 「이름: 값」을 적습니다', 'title: 사이트 이름');
     raw = {};
   }
+  setLanguage(raw.language);  // metadata를 읽을 때부터 쓴다. 잘못 적은 것은 아래에서 알린다
   for (const [k, v] of Object.entries(loadMetadata(docs, raw, legacy, warn, notice))) raw[k] ??= v;
   if (typeof raw.time_machine === 'boolean') raw.time_machine = { enabled: raw.time_machine };
   const at = configAt(docs);
@@ -202,7 +205,12 @@ export function loadConfig(docs, warn, notice, legacy) {
     }
     return Object.fromEntries(Object.entries(defaults).map(([k, d]) => [k, isObject(d) && k !== 'folders' ? merge(d, given[k] || {}, `${where}${k}.`) : given[k] ?? d]));
   };
-  return merge(CONFIG_KEYS, raw, '');
+  const cfg = merge(CONFIG_KEYS, raw, '');
+  if (!LANGUAGES.includes(cfg.language)) {
+    warn(`${at('language')}language에는 ${LANGUAGES.join(', ')} 가운데 하나를 적습니다: ${cfg.language}`, 'language: en');
+    cfg.language = 'ko';
+  }
+  return cfg;
 }
 
 export const captionKinds = ({ number_captions: { table, graph, figure } }) => ({ 표: table, 그래프: graph, 그림: figure });

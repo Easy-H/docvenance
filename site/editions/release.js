@@ -9,6 +9,7 @@ import { applyNotices, copyPage, liveBeta, noticeLinks, relink, rootIndex, since
 import { DETAIL, json, read } from './common.js';
 import { linkCompare } from './compare.js';
 import { atCommit, buildStable } from './publish.js';
+import { setLanguage } from '../shared/i18n.js';
 
 /** 베타를 out에 만든다. {good, from: 베타를 만든 커밋, current: 지금의 문서와 정정} */
 async function buildBeta({ options, folder, latest, record, head, temp, out, noticesOnly, say }) {
@@ -49,6 +50,7 @@ async function assemble({ options, folder, latest, record, beta, current }) {
   const { out } = options;
   current.repo = options.repo;
   const rebuilt = await buildStable(options, record, latest, out, { notices: current.corrected.length > 0 });
+  setLanguage(rebuilt.result.language);  // 판본 목록과 색인은 기본 주소의 화면(마지막 판)의 언어로 쓴다
   cpSync(path(folder, latest.dir, DETAIL), path(out, DETAIL));
   for (const file of filesIn(path(folder, latest.dir)).filter(f => f.endsWith('_diff.json') || f.startsWith('_data/'))) {
     mkdirSync(dirname(path(out, file)), { recursive: true });

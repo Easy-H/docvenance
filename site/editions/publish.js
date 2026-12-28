@@ -38,7 +38,7 @@ export async function buildStable(options, record, edition, out, more = {}, log 
   const result = {}, commit = edition.commit;
   // 데이터 피드에는 판 사이의 변화만 넣는다.
   const site = record.editions;
-  const changes = site.flatMap(e => (e.changes ?? []).map(c => ({ file: c.file, how: c.how, sha: e.commit, date: e.date, title: `${e.version} 판`,
+  const changes = site.flatMap(e => (e.changes ?? []).map(c => ({ file: c.file, how: c.how, sha: e.commit, date: e.date, edition: e.version, title: `${e.version} 판`,
     url: `rs-site:versions/${e.dir}/changes/`, pages: c.pages.map(p => ({ title: p.title, url: `rs-site:${quote(under(p.page), '/')}` })) })));
   const good = await atCommit(options.docs, commit, docs => build({ ...options, docs, out, base: null, quiet: true, log: 'none', result, legacy: true, ...log,
     stage: { kind: 'stable', version: edition.version, dir: edition.dir, date: edition.date, ref: commit, changes, ...more } }));

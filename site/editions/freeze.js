@@ -4,14 +4,15 @@ import { dirname, join as path } from 'node:path';
 import { esc, join, quote, relative, suffix, unesc } from '../shared/text.js';
 import { filesIn, resolveUrl, share } from './archive.js';
 import { ATTR, DETAIL, MD_LINK, read, write } from './common.js';
+import { tr } from '../shared/i18n.js';
 
 const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
-const CODE = ['assets/site.js', 'assets/style.css'], MAP = ['assets/map.js', 'assets/land.json'];  // site.js는 map.js를 제 옆에서 찾는다
+const CODE = ['assets/site.js', 'assets/style.css'], OPTIONAL = ['assets/en.js', 'assets/map.js', 'assets/land.json'];  // 있는 사이트만. site.js는 map.js를 제 옆에서 찾는다
 
 /** 만든 사이트 tree를 <보관 폴더>/<판>/에 고정한다. 큰 파일과 화면 코드는 함께 쓰는 자리로 옮기고, 그 주소로 고쳐 적는다. */
 export function freeze(folder, tree, edition, fixed, latest) {
   const moved = new Map(), all = filesIn(tree);
-  const code = [...CODE, ...all.filter(f => MAP.includes(f))], codeAt = share(folder, tree, code);
+  const code = [...CODE, ...all.filter(f => OPTIONAL.includes(f))], codeAt = share(folder, tree, code);
   for (const p of code) moved.set(p, join(codeAt, p.split('/').at(-1)));
   for (const p of all) {
     if (SHARED.has(suffix(p)) && !fixed.has(p)) moved.set(p, join(share(folder, tree, [p]), p.split('/').at(-1)));
@@ -35,7 +36,7 @@ export function freeze(folder, tree, edition, fixed, latest) {
       if (file.endsWith('index.html')) {
         const page = file.slice(0, -'index.html'.length);
         out = out.replace('</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(latest + quote(page, '/'))}">\n</head>`)
-          .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${esc(edition.version)} 판(${edition.date})입니다. <a href="rs-top:${esc(quote(page, '/'))}">최신 판 보기</a> · <a href="rs-top:versions/">판본 목록</a></p>\n`);
+          .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${tr('{version} 판({date})입니다.', { version: esc(edition.version), date: edition.date })} <a href="rs-top:${esc(quote(page, '/'))}">${tr('최신 판 보기')}</a> · <a href="rs-top:versions/">${tr('판본 목록')}</a></p>\n`);
       }
     } else if (file.endsWith('.md') || file === 'llms.txt') {
       out = read(path(tree, file)).replace(MD_LINK, (whole, open, url) => {
