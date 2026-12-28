@@ -60,10 +60,10 @@ export function compareTables(a, b, [oldKey, newKey] = [[], []]) {
   const common = a.names.filter(n => b.names.includes(n));
   const out = { key: [], columns: { added: b.names.filter(n => !common.includes(n)), removed: a.names.filter(n => !common.includes(n)), renamed: [] }, names: b.names, oldNames: a.names };
   const declared = newKey.length > 0 && newKey.every(n => common.includes(n)), notes = [];
-  if (oldKey.length && JSON.stringify(oldKey) !== JSON.stringify(newKey)) notes.push(tr('기본 키가 바뀜: {before} → {after}', { before: oldKey.join(', '), after: newKey.join(', ') || tr('없음') }));
-  if (newKey.length && !declared) notes.push(tr('기본 키로 적은 열이 두 판에 모두 있지 않음: {columns}', { columns: newKey.filter(n => !common.includes(n)).join(', ') }));
+  if (oldKey.length && JSON.stringify(oldKey) !== JSON.stringify(newKey)) notes.push(tr('diff.keyChanged', { before: oldKey.join(', '), after: newKey.join(', ') || tr('diff.none') }));
+  if (newKey.length && !declared) notes.push(tr('diff.keyColumnsMissing', { columns: newKey.filter(n => !common.includes(n)).join(', ') }));
   const found = declared ? matchKey(a, b, newKey) : common.length ? matchRows(a, b, common) : null;
-  if (found?.loose?.some(rows => rows.length)) notes.push(tr('기본 키가 비었거나 겹치는 행은 더한 행과 뺀 행으로 보임'));
+  if (found?.loose?.some(rows => rows.length)) notes.push(tr('diff.keyDuplicate'));
   let changed = [], added, removed, rows = 0;
   if (found) {
     const matched = [...found.after].filter(([k]) => found.before.has(k)).map(([k, r]) => [found.before.get(k), r]);

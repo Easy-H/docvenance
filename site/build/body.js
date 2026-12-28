@@ -33,7 +33,7 @@ export function searchEntry(url, title, body) {
   body = body.replace(/<table class="csv-data">.*?<\/table>/gs, '').replace(/<!--rs-nb-->.*?<!--\/rs-nb-->/gs, '');
   const marks = [...body.matchAll(/<h([1-6]) id="([^"]*)">(.*?)<\/h\1>/gs)].filter(m => m.index).map(m => ({ at: m.index, slug: unesc(m[2]), name: clean(m[3]) }));
   const notes = body.match(/<section class="footnotes".*?<li id="([^"]*)"/s);
-  if (notes) marks.push({ at: notes.index, slug: unesc(notes[1]), name: tr('각주') });
+  if (notes) marks.push({ at: notes.index, slug: unesc(notes[1]), name: tr('footnote.title') });
   marks.sort((a, b) => a.at - b.at);
   marks.unshift({ at: 0, slug: '', name: '' });
   let text = '';

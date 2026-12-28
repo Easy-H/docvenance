@@ -6,28 +6,36 @@ import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 import { filesIn } from '../site/editions/archive.js';
-import '../site/assets/en.js';
 import { commit, maker, read, ROOT, serve, writeFiles } from './helpers.js';
 
 const HANGUL = /\p{Script=Hangul}/u;
 const source = name => readFileSync(join(ROOT, 'site', name), 'utf8');
 
-test('코드가 번역하는 글이 모두 영어 사전에 있다', () => {
-  const missing = [], need = (file, text) => { if (!Object.hasOwn(globalThis.rsEn, text)) missing.push(`${file}: ${text}`); };
-  for (const file of filesIn(join(ROOT, 'site')).filter(f => f.endsWith('.js') && f !== 'assets/en.js')) {
-    for (const [, , text] of source(file).matchAll(/\b(?:tr|rsT)\((['"])((?:\\.|(?!\1).)*)\1/g)) {
-      if (HANGUL.test(text)) need(file, text.replace(/\\(.)/g, '$1'));
-    }
-  }
-  // 화면 코드는 한글 글이 모두 화면에 나온다. 감싸지 않은 것도 사전에 있어야 한다.
+const locale = name => JSON.parse(readFileSync(join(ROOT, 'site/locales', `${name}.json`), 'utf8'));
+const code = () => filesIn(join(ROOT, 'site')).filter(f => f.endsWith('.js') || f === 'template.html');
+
+test('언어 파일은 키와 {자리}가 같고, 코드는 있는 키만 쓰며, 안 쓰는 키가 없다', () => {
+  const ko = locale('ko'), en = locale('en'), places = text => [...text.matchAll(/\{\w+\}/g)].map(String).sort();
+  assert.deepEqual(Object.keys(en), Object.keys(ko));
+  for (const key of Object.keys(ko)) assert.deepEqual(places(en[key]), places(ko[key]), key);
+  assert.deepEqual(Object.values(en).filter(text => HANGUL.test(text)), []);
+  const all = code().map(f => source(f).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, '')).join('\n');
+  assert.deepEqual([...all.matchAll(/\b(?:tr|rsT)\('([^'\\]*)'|\{\{([\w.]+)\}\}/g)].map(m => m[1] ?? m[2]).filter(key => !Object.hasOwn(ko, key)), []);
+  // 표를 거쳐 부르는 키도 있으므로, 따옴표나 {{ }} 안에 적혀 있으면 쓰는 것으로 본다.
+  assert.deepEqual(Object.keys(ko).filter(key => !all.includes(`'${key}'`) && !all.includes(`{{${key}}}`)), []);
+});
+
+test('화면 코드와 틀에는 언어 파일 밖의 한국어가 없다', () => {
+  // 접수처가 돌려주는 말과 GitHub 라벨 이름은 주고받는 값이라 코드에 적는다.
+  const sent = new Set([...Object.entries(locale('ko')).filter(([key]) => key.startsWith('relay.') || key === 'feedback.failed').map(([, text]) => text), '제안']);
+  const found = [];
   for (const file of ['assets/site.js', 'assets/map.js']) {
-    const code = source(file).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, '').replace(/(^|[;{}),]\s*)\/\/.*$|\/\*.*?\*\//gm, '$1').replace(/\/(\\.|\[[^\]]*\]|[^/\n\s\\[])+\/[gimu]*(?=[.,)])/g, '0');
-    for (const [, , text] of code.matchAll(/(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g)) if (HANGUL.test(text)) need(file, text);
+    const text = source(file).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, '').replace(/(^|[;{}),]\s*)\/\/.*$|\/\*.*?\*\//gm, '$1').replace(/\/(\\.|\[[^\]]*\]|[^/\n\s\\[])+\/[gimu]*(?=[.,)])/g, '0');
+    for (const [, , said] of text.matchAll(/(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g)) if (HANGUL.test(said) && !sent.has(said)) found.push(`${file}: ${said}`);
   }
-  // 틀의 글. 주석과 스크립트는 화면에 보이지 않는다.
   const markup = source('template.html').replace(/<!--[^]*?-->|<script>[^]*?<\/script>/g, '');
-  for (const [text] of markup.matchAll(/[^<>"\n]*\p{Script=Hangul}[^<>"\n]*/gu)) need('template.html', text.trim());
-  assert.deepEqual(missing, []);
+  found.push(...markup.split('\n').filter(line => HANGUL.test(line)));
+  assert.deepEqual(found, []);
 });
 
 const FILES = {
@@ -63,7 +71,7 @@ test('영어 사이트의 페이지, 색인, 피드, Markdown에는 한글이 �
   assert.deepEqual(found.slice(0, 20), []);
   const page = read(out, 'index.html');
   assert.match(page, /<html lang="en"/);
-  assert.match(page, /assets\/en\.js\?v=\w+"><\/script>\n<script src="\.\/assets\/site\.js/);
+  assert.match(page, /assets\/strings\.js\?v=\w+"><\/script>\n<script src="\.\/assets\/site\.js/);
   assert.match(page, /Table 1:/);
   assert.match(page, />Table 1<\/a>/);
   assert.match(page, /Section 1/);
@@ -91,7 +99,7 @@ test('영어 사이트의 화면 동작도 영어다', async () => {
   assert.deepEqual(errors, []);
 });
 
-test('language를 잘못 적으면 알린다. 적지 않으면 한국어이고 사전을 싣지 않는다', async () => {
+test('language를 잘못 적으면 알린다. 적지 않으면 한국어다', async () => {
   const make = maker();
   const bad = await make({ 'README.md': '# 가\n', 'configure.yaml': 'language: fr\n' }, ['--no-stills']);
   assert.equal(bad.code, 1);
@@ -99,6 +107,5 @@ test('language를 잘못 적으면 알린다. 적지 않으면 한국어이고 �
   const plain = await make({ 'configure.yaml': '' }, ['--no-stills']);
   assert.equal(plain.code, 0, plain.said);
   assert.match(plain.page(), /<html lang="ko"/);
-  assert.ok(!filesIn(plain.out).includes('assets/en.js'));
-  assert.doesNotMatch(plain.page(), /assets\/en\.js/);
+  assert.match(read(plain.out, 'assets/strings.js'), /"cite\.button":"인용"/);
 });

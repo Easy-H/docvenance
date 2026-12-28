@@ -6,18 +6,18 @@ const noteOf = t => ({ n: t.meta.id + 1, sub: t.meta.subId || 0 });
 
 export const renderFootnoteRef = (tokens, idx) => {
   const { n, sub } = noteOf(tokens[idx]);
-  return `<sup class="footnote-ref"><a href="#fn${n}" id="fnref${n}${sub ? `-${sub + 1}` : ''}" aria-label="${tr('각주 {n}', { n })}">${n}</a></sup>`;
+  return `<sup class="footnote-ref"><a href="#fn${n}" id="fnref${n}${sub ? `-${sub + 1}` : ''}" aria-label="${tr('footnote.label', { n })}">${n}</a></sup>`;
 };
 export const renderFootnoteAnchor = (tokens, idx) => {
   // 같은 각주를 여러 번 달았으면 되돌아가는 링크도 그만큼 나온다. 뒤의 글자는 iOS가 이모지로 바꾸지 않게 한다.
   const { n, sub } = noteOf(tokens[idx]);
   return ` <a href="#fnref${n}${sub ? `-${sub + 1}` : ''}" class="footnote-backref" `
-    + `aria-label="${tr('각주 {n}을 단 곳으로 돌아가기', { n })}">\u21a9\ufe0e${sub ? `<sup>${sub + 1}</sup>` : ''}</a>`;
+    + `aria-label="${tr('footnote.back', { n })}">\u21a9\ufe0e${sub ? `<sup>${sub + 1}</sup>` : ''}</a>`;
 };
-export const renderFootnoteOpen = () => `<section class="footnotes" aria-label="${tr('각주')}">\n<ol>\n`;
+export const renderFootnoteOpen = () => `<section class="footnotes" aria-label="${tr('footnote.title')}">\n<ol>\n`;
 
 // 알림 상자: GitHub과 같이 첫 줄이 > [!NOTE]인 인용문. 다른 요소 안에 있거나 내용이 없으면 보통 인용문으로 둔다.
-const ALERTS = { NOTE: '참고', TIP: '도움말', IMPORTANT: '중요', WARNING: '주의', CAUTION: '경고' };
+const ALERTS = { NOTE: 'alert.note', TIP: 'alert.tip', IMPORTANT: 'alert.important', WARNING: 'alert.warning', CAUTION: 'alert.caution' };
 
 export function alertRule({ tokens }) {
   for (let i = tokens.length - 3; i >= 0; i--) {
@@ -50,7 +50,7 @@ export function taskRule({ tokens }) {
     if (!m || first.type !== 'text' || !first.content.startsWith(m[0].trimEnd())) return;
     const done = m[1] !== ' ';
     first.content = first.content.slice(3).trimStart();
-    inline.children.unshift(token('html_inline', '', 0, { content: `<input type="checkbox" disabled${done ? ' checked' : ''} aria-label="${tr(done ? '완료' : '미완료')}"> ` }));
+    inline.children.unshift(token('html_inline', '', 0, { content: `<input type="checkbox" disabled${done ? ' checked' : ''} aria-label="${tr(done ? 'task.done' : 'task.notDone')}"> ` }));
     t.attrSet('class', 'task');
   });
 }

@@ -75,11 +75,25 @@ git push -f origin refs/tags/v2
 - 되돌릴 때는 `origin/main` 자리에 직전에 `v2`였던 커밋을 적는다. 옮기기 전에 `git rev-parse v2`로 적어 둔다.
 - 설정이나 주소가 호환되지 않게 바뀌면 `v2`는 그대로 두고 새 태그(`v3`)를 만든다. 이때 `build.yml`과 `release.yml`의 `site_ref` 기본값, `site/init.js`, 문서와 `site/cli.js`의 `@v2`, `#v2`를 함께 고친다.
 
+## 화면의 글
+
+사이트에 보이는 글은 `site/locales/ko.json`과 `en.json`에 `"키": "글"`로 적는다. 문구를 고칠 때는 이 파일만 고친다.
+
+| 쓰는 곳 | 부르는 법 |
+| --- | --- |
+| 빌더 | `tr('cite.button')` |
+| 화면 코드(`assets/`) | `rsT('cite.button')`. 빌드가 그 언어의 글을 `assets/strings.js`로 만든다 |
+| 틀(`template.html`) | `{{cite.button}}` |
+
+- 새 글은 두 파일에 같은 키로 더한다. `{name}` 같은 자리도 같아야 한다.
+- 빠지거나 남은 키, 화면 코드에 바로 적은 한국어는 `tests/language.test.js`가 잡는다.
+- 빌드 경고와 명령의 안내는 여기에 두지 않고 코드에 한국어로 적는다.
+
 ## 빌더 구조
 
 사이트 생성기를 쓰지 않고 `site/build/`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it`과 각주 확장, 설정 파일용 `yaml`, XML 검사용 `saxes`, HTML 글자 참조용 `entities`, 정적 그림용 `playwright-core`다.
 
-`site/` 맨 위에는 명령(`cli.js`, `init.js`), 워크플로가 부르는 `store.js`(Release에 저장하기), `template.html`, 화면 코드 `assets/`가 있고, 나머지는 역할별 폴더에 있다.
+`site/` 맨 위에는 명령(`cli.js`, `init.js`), 워크플로가 부르는 `store.js`(Release에 저장하기), `template.html`, 화면 코드 `assets/`, 화면의 글 `locales/`가 있고, 나머지는 역할별 폴더에 있다.
 
 | 폴더 | 하는 일 |
 | --- | --- |

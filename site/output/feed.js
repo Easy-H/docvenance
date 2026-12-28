@@ -21,10 +21,10 @@ function entryId(url, date) {
 
 /** 데이터가 바뀐 소식. changes는 [{file, sha, date, title, how, url: 변경 내역, pages: [{title, url}]}]이고 파일과 커밋마다 하나다. 바뀐 값은 넣지 않는다. */
 export function dataAtom(changes, siteName, base, owner) {
-  const recent = [...changes].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, LIMIT), name = tr('{name}: 데이터 변경', { name: siteName });
+  const recent = [...changes].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, LIMIT), name = tr('feed.dataTitle', { name: siteName });
   const rows = recent.map(c => {
-    const html = `<p>${esc(c.edition ? tr('{version} 판', { version: c.edition }) : c.title)}</p><p>${tr('쓰인 문서:')} ${c.pages.map(p => `<a href="${esc(p.url)}">${esc(p.title)}</a>`).join(', ')}</p><p><a href="${esc(c.url)}">${tr('변경 내역')}</a></p>`;
-    return `<entry>\n<id>${text(`${entryId(base, c.date.slice(0, 10))}data-feed/${c.sha.slice(0, 10)}/${quote(c.file)}`)}</id>\n<title>${text(`${c.file} ${tr(c.how === 'added' ? '추가' : '수정')}`)}</title>\n`
+    const html = `<p>${esc(c.edition ? tr('editions.editionName', { version: c.edition }) : c.title)}</p><p>${tr('feed.usedIn')} ${c.pages.map(p => `<a href="${esc(p.url)}">${esc(p.title)}</a>`).join(', ')}</p><p><a href="${esc(c.url)}">${tr('feed.changes')}</a></p>`;
+    return `<entry>\n<id>${text(`${entryId(base, c.date.slice(0, 10))}data-feed/${c.sha.slice(0, 10)}/${quote(c.file)}`)}</id>\n<title>${text(`${c.file} ${tr(c.how === 'added' ? 'changes.added' : 'changes.changed')}`)}</title>\n`
       + `<link href="${text(c.pages[0].url)}"/>\n<updated>${c.date}</updated>\n<content type="html">${text(html)}</content>\n</entry>\n`;
   }).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${language()}">\n<id>${text(base)}data-feed.xml</id>\n`

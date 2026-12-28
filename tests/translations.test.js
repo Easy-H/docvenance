@@ -46,6 +46,14 @@ test('exclude로 뺀 문서는 번역도 뺀다', async () => {
   assert.ok(!existsSync(join(made.out, 'note.en')) && !existsSync(join(made.out, 'en')));
 });
 
+test('검색 엔진에 알리는 언어는 그 문서를 쓴 언어다', async () => {
+  const made = await maker()({ 'README.md': '# 가\n', 'README.en.md': '# A\n', 'note.md': '# 나\n', 'configure.yaml': 'license: CC-BY-4.0\n' }, ['--no-stills']);
+  assert.equal(made.code, 0, made.said);
+  for (const [page, language] of [['', 'ko'], ['en', 'en'], ['en/note', 'ko']]) {
+    assert.match(made.page(page), new RegExp(`citation_language" content="${language}"[^]*"inLanguage":"${language}"`), page);
+  }
+});
+
 test('번역이 없는 사이트에는 언어 고르기가 없다', async () => {
   const made = await maker()({ 'README.md': '# 가\n' }, ['--no-stills']);
   assert.equal(made.code, 0, made.said);

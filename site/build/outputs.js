@@ -20,7 +20,7 @@ export function writeSiteFiles(job, docsRead, shell) {
   if (corrected.length && !isStable) {
     const page = corrections.PAGE, links = linksFrom(job, page), summaries = new Map(docsRead.map(d => [d.md, d.summary]));
     const groups = [...about].filter(([md]) => !site.hidden.has(md)).map(([md, list]) => ({ id: corrections.anchorOf(site.page(md)), title: site.md.has(md) ? links.link(md) : esc(md), list }));
-    write(path(out, page, 'index.html'), shell(page, tr('정정과 철회'), corrections.pageBody(groups, links, md => summaries.get(md))));
+    write(path(out, page, 'index.html'), shell(page, tr('corrections.title'), corrections.pageBody(groups, links, md => summaries.get(md))));
   }
   writeFileSync(path(out, 'assets/search.json'), JSON.stringify(docsRead.filter(d => !site.hidden.has(d.md)).map(d => d.search)));
   const shown = docsRead.filter(d => !site.hidden.has(d.md));

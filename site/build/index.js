@@ -32,7 +32,7 @@ import { loadExtras, loadProject } from './project.js';
 import { fillSnaps } from './snaps.js';
 import { lastCommits } from './sources.js';
 import { HERE, loadTemplate, shellOf } from './template.js';
-import { language, setLanguage } from '../shared/i18n.js';
+import { setLanguage, strings } from '../shared/i18n.js';
 import { reportTranslations } from './translations.js';
 
 const list = v => typeof v === 'string' ? [v] : v;
@@ -69,7 +69,7 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   cpSync(path(HERE, 'assets'), path(out, 'assets'), { recursive: true });
-  if (language() === 'ko') rmSync(path(out, 'assets/en.js'));
+  writeFileSync(path(out, 'assets/strings.js'), `window.rsStrings = ${JSON.stringify(strings())};\n`);  // 화면 코드가 읽는 글
   for (const f of other) cpSync(path(docs, f), path(out, f), { preserveTimestamps: true, dereference: true });
 
   const commits = lastCommits(docs);

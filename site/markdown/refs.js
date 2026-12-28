@@ -30,7 +30,7 @@ export const renderXref = (tokens, idx, options, env) => {
   const { mode, src, items } = tokens[idx].meta;
   if (mode === 'ref') {
     const { text } = env.xref.get(items[0].key);
-    return `<a class="xref${text.startsWith(tr('「{title}」', { title: '' })[0]) ? ' xref-title' : ''}" href="#${esc(items[0].key)}">${esc(text)}</a>`;
+    return `<a class="xref${text.startsWith(tr('cite.title', { title: '' })[0]) ? ' xref-title' : ''}" href="#${esc(items[0].key)}">${esc(text)}</a>`;
   }
   if (mode === 'cite') {
     return `(${items.map(({ key, onlyYear, at }) => {

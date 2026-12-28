@@ -5,7 +5,7 @@ import { LANGUAGES, tr } from '../shared/i18n.js';
 import { esc, quote } from '../shared/text.js';
 
 export const NAMES = { ko: '한국어', en: 'English' };
-const MISSING = { ko: '이 문서는 아직 한국어로는 지원되지 않습니다. 원문을 보여 줍니다.', en: '이 문서는 아직 영어로는 지원되지 않습니다. 원문을 보여 줍니다.' };
+const MISSING = { ko: 'translation.missingKo', en: 'translation.missingEn' };
 
 /** 문서 목록에서 번역을 갈라낸다. {mdList: 원문, translations: 언어 → (원문 → 번역 파일)}
  *  원문이 없는 a.en.md는 보통 문서다. */
@@ -46,15 +46,15 @@ export function langSwitch(site, page) {
   if (!site.translations.size) return '';
   const options = [['', site.original], ...[...site.translations.keys()].map(l => [l, l])].map(([prefix, lang]) =>
     `<option value="${esc(quote(across(site.lang, page, prefix, page), '/'))}" lang="${lang}"${prefix === site.lang ? ' selected' : ''}>${NAMES[lang]}</option>`);
-  return `<select class="lang-switch" aria-label="${tr('언어')}" data-lang-switch>${options.join('')}</select>\n  `;
+  return `<select class="lang-switch" aria-label="${tr('translation.language')}" data-lang-switch>${options.join('')}</select>\n  `;
 }
 
 /** 번역 사이트의 문서 맨 위에 붙는 안내. 번역이 없거나, 원문이 번역보다 뒤에 바뀌었을 때다. */
 export function translationNote(site, md, page, commitOf) {
   if (!site.lang) return '';
-  const original = `<a href="${esc(quote(across(site.lang, page, '', page), '/'))}">${tr('원문 페이지 보기')}</a>`;
+  const original = `<a href="${esc(quote(across(site.lang, page, '', page), '/'))}">${tr('translation.readOriginal')}</a>`;
   const file = site.file(md), note = text => `<p class="translation-note" role="note">${text}</p>\n`;
   if (file === md) return note(tr(MISSING[site.lang]));
   const [was, is] = [commitOf.original(md), commitOf(md)];
-  return isStale(was, is) ? note(`${tr('원문이 이 번역보다 뒤에({date}) 바뀌어 내용이 다를 수 있습니다.', { date: was.date })} ${original}`) : '';
+  return isStale(was, is) ? note(`${tr('translation.stale', { date: was.date })} ${original}`) : '';
 }

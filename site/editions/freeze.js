@@ -7,7 +7,7 @@ import { ATTR, DETAIL, MD_LINK, read, write } from './common.js';
 import { LANGUAGES, language, setLanguage, tr } from '../shared/i18n.js';
 
 const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
-const CODE = ['assets/site.js', 'assets/style.css'], OPTIONAL = ['assets/en.js', 'assets/map.js', 'assets/land.json'];  // 있는 사이트만. site.js는 map.js를 제 옆에서 찾는다
+const CODE = ['assets/site.js', 'assets/style.css'], OPTIONAL = ['assets/strings.js', 'assets/map.js', 'assets/land.json'];  // 있는 사이트만. site.js는 map.js를 제 옆에서 찾는다
 
 /** 만든 사이트 tree를 <보관 폴더>/<판>/에 고정한다. 큰 파일과 화면 코드는 함께 쓰는 자리로 옮기고, 그 주소로 고쳐 적는다. */
 export function freeze(folder, tree, edition, fixed, latest) {
@@ -40,7 +40,7 @@ export function freeze(folder, tree, edition, fixed, latest) {
         setLanguage(out.match(/<html lang="(\w+)"/)?.[1]);
         const page = file.slice(0, -'index.html'.length);
         out = out.replace('</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(latest + quote(page, '/'))}">\n</head>`)
-          .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${tr('{version} 판({date})입니다.', { version: esc(edition.version), date: edition.date })} <a href="rs-top:${esc(quote(page, '/'))}">${tr('최신 판 보기')}</a> · <a href="rs-top:versions/">${tr('판본 목록')}</a></p>\n`);
+          .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${tr('editions.thisIs', { version: esc(edition.version), date: edition.date })} <a href="rs-top:${esc(quote(page, '/'))}">${tr('editions.viewLatest')}</a> · <a href="rs-top:versions/">${tr('editions.all')}</a></p>\n`);
       }
     } else if (file.endsWith('.md') || file === 'llms.txt') {
       out = read(path(tree, file)).replace(MD_LINK, (whole, open, url) => {

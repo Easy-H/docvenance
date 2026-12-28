@@ -58,11 +58,11 @@ export function scan(tokens, env, has, read) {
       section = t.tag === 'h1' ? top : { slug, name: n ? `${n} ${text}` : text };
       sections.add(section.slug);
     } else if (t.type === 'footnote_open') {
-      section = { slug: `fn${t.meta.id + 1}`, name: tr('각주 {n}', { n: t.meta.id + 1 }) };
+      section = { slug: `fn${t.meta.id + 1}`, name: tr('footnote.label', { n: t.meta.id + 1 }) };
       sections.add(section.slug);
     } else if (boxes.has(t)) {
       const { path: p, label, caption } = boxes.get(t);
-      add(p, t.attrGet('id') ?? section.slug, label ?? tr('「{title}」', { title: caption }));
+      add(p, t.attrGet('id') ?? section.slug, label ?? tr('cite.title', { title: caption }));
     } else if (t.type === 'inline') {
       for (const c of t.children) if (c.type === 'link_open') add(linkTarget(c.attrGet('href'), env.md)?.path, section.slug, '');
     }
@@ -91,18 +91,18 @@ export function scanAll(mds, has, read, env, titleOf) {
 export function evidence(d, docs, site, read, others) {
   const files = [...new Set(d.uses.map(u => u.file))];
   if (!files.length) return '';
-  const places = (uses, url) => [...new Map(uses.map(u => [u.slug, `<a href="${esc(url)}${u.slug ? '#' + esc(quote(u.slug)) : ''}">${esc(u.what || u.section.name || tr('본문'))}</a>`])).values()].join(', ');
+  const places = (uses, url) => [...new Map(uses.map(u => [u.slug, `<a href="${esc(url)}${u.slug ? '#' + esc(quote(u.slug)) : ''}">${esc(u.what || u.section.name || tr('usage.body'))}</a>`])).values()].join(', ');
   const link = (p, name) => {
     const url = site.md.has(p) ? site.linkTo(p, d.page) : site.files.has(p) ? quote(relative(p, d.page)) : site.place.kindOf(site.source(p)) ? site.github(p) : '';
     return url ? `<a href="${esc(url)}" title="${esc(p)}">${esc(name)}</a>` : esc(name);
   };
-  const origins = list => list.length ? `<ul>${list.map(o => `<li><span>${tr('출처:')}</span> ${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title || o.url)}</a>` : o.path ? link(o.path, o.title || basename(o.path)) : esc(o.title)}${origins(o.from)}</li>`).join('')}</ul>` : '';
+  const origins = list => list.length ? `<ul>${list.map(o => `<li><span>${tr('usage.source')}</span> ${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title || o.url)}</a>` : o.path ? link(o.path, o.title || basename(o.path)) : esc(o.title)}${origins(o.from)}</li>`).join('')}</ul>` : '';
   const rows = files.map(f => {
     const also = !others ? [] : docs.filter(x => x !== d && !site.hidden.has(x.md)).map(x => ({ x, uses: x.uses.filter(u => u.file === f) })).filter(({ uses }) => uses.length)
-      .map(({ x, uses }) => `${tr('「{title}」', { title: esc(x.title) })} ${places(uses, site.linkTo(x.md, d.page))}`);
-    return `<li>${link(f, basename(f))} <span>› ${places(d.uses.filter(u => u.file === f), '')}${also.length ? ` · ${tr('다른 문서:')} ${also.join(', ')}` : ''}</span>${origins(originsOf(f, read))}</li>\n`;
+      .map(({ x, uses }) => `${tr('cite.title', { title: esc(x.title) })} ${places(uses, site.linkTo(x.md, d.page))}`);
+    return `<li>${link(f, basename(f))} <span>› ${places(d.uses.filter(u => u.file === f), '')}${also.length ? ` · ${tr('usage.otherDocs')} ${also.join(', ')}` : ''}</span>${origins(originsOf(f, read))}</li>\n`;
   });
-  return `<section class="data-used" aria-labelledby="data-used-title">\n<h2 id="data-used-title">${tr('근거 자료')}</h2>\n<ul>\n${rows.join('')}</ul>\n</section>\n`;
+  return `<section class="data-used" aria-labelledby="data-used-title">\n<h2 id="data-used-title">${tr('feedback.evidence')}</h2>\n<ul>\n${rows.join('')}</ul>\n</section>\n`;
 }
 
 
@@ -114,7 +114,7 @@ function placesOf(docs, read) {
   const origins = f => known.get(f) ?? known.set(f, [...new Set(flat(originsOf(f, read)))]).get(f);
   for (const { md, title, uses } of docs) {
     for (const u of uses) {
-      for (const f of [u.file, ...origins(u.file)]) out.set(f, [...(out.get(f) ?? []), { md, title, section: u.section, what: u.what || tr('글 속의 링크'), via: f === u.file ? '' : u.file }]);
+      for (const f of [u.file, ...origins(u.file)]) out.set(f, [...(out.get(f) ?? []), { md, title, section: u.section, what: u.what || tr('usage.textLink'), via: f === u.file ? '' : u.file }]);
     }
   }
   return out;

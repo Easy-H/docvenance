@@ -32,6 +32,9 @@ function isChart(code) {
 
 const plain = children => squeeze(children.map(c => c.content || (c.type === 'softbreak' ? ' ' : '')).join(''));
 
+// 캡션의 종류(안에서 쓰는 이름) → 화면에 보일 글
+const KINDS = { 그림: 'ref.figure', 그래프: 'ref.chart', 표: 'ref.table' };
+
 export function numberRule(state) {
   const { env, tokens } = state;
   if (!env.xref) return;
@@ -42,14 +45,14 @@ export function numberRule(state) {
   const titles = new Map();  // 번호 대신 제목으로 가리키는 절
 
   /** 참조에 나올 글. 번호를 끈 종류(off)는 절처럼 설명으로 가리킨다. */
-  const place = (kind, label, caption) => ({ text: label || tr('「{title}」', { title: caption }), why: '', off: label ? '' : kind });
+  const place = (kind, label, caption) => ({ text: label || tr('cite.title', { title: caption }), why: '', off: label ? '' : kind });
 
   /** 이름을 등록하고 번호를 매긴다. kind가 null이면 가리킬 수 없고, why는 그 까닭이다. */
   function add(name, kind, line, { why = '', caption = '' } = {}) {
     let label = null;
     if (numbered(kind)) {
       const n = ++counts[kind];
-      label = kind === '식' ? `${tr('식')} (${n})` : `${tr(kind)} ${n}`;
+      label = kind === '식' ? `${tr('ref.equation')} (${n})` : `${tr(KINDS[kind])} ${n}`;
     }
     if (name && xref.has(name)) warn(`${env.md}: ${line}행: 이미 쓴 이름 ${name}`, `${name}-2처럼 다른 이름을 붙입니다`);
     else if (name) xref.set(name, kind ? place(kind, label, caption) : { text: null, why });
@@ -79,7 +82,7 @@ export function numberRule(state) {
       if (name) {
         t.attrSet('data-id', name);
         add(name, null, line);
-        xref.get(name).text = number ? tr('{n}절', { n: number }) : tr('절');
+        xref.get(name).text = number ? tr('ref.sectionNumber', { n: number }) : tr('ref.section');
         if (!number) titles.set(name, next);
       }
     } else if (t.type === 'table_open') {
@@ -158,7 +161,7 @@ export function numberRule(state) {
   }
   if (cited.length) env.suffix = bib.suffixes(refs, cited);
   for (const [name, inline] of titles) {  // 제목 안의 참조까지 정해진 뒤에 글로 만든다
-    xref.get(name).text = tr('「{title}」', { title: plainInline(inline.children, env).trim() });
+    xref.get(name).text = tr('cite.title', { title: plainInline(inline.children, env).trim() });
   }
   if (cited.length) {
     const rows = bib.sort(refs, cited).map(k => `<li id="ref-${esc(k)}">${bib.full(refs.get(k), env.suffix.get(k))}</li>\n`).join('');
@@ -166,6 +169,6 @@ export function numberRule(state) {
     const last = out[out.findLastIndex(t => t.type === 'heading_open') + 1]?.content.trim() ?? '';
     const written = out.some(t => t.type === 'heading_open') && /^(참고\s?(문헌|자료)|references|bibliography)$/i.test(last.replace(MARK, ''));
     const at = out.findIndex(t => t.type === 'footnote_block_open');
-    out.splice(at < 0 ? out.length : at, 0, htmlBlock(`${written ? '' : `<h2>${tr('참고문헌')}</h2>\n`}<ul class="references">\n${rows}</ul>\n`));
+    out.splice(at < 0 ? out.length : at, 0, htmlBlock(`${written ? '' : `<h2>${tr('ref.references')}</h2>\n`}<ul class="references">\n${rows}</ul>\n`));
   }
 }

@@ -55,7 +55,7 @@ export function applyNotices(tree, list, version, current, links, pageOf = null)
       next = text.replace('<!--rs-corrections-->', corrections.banner(said, prefix ? noticeLinks(...links.from, prefix) : links));
       if (said.some(c => c.type === 'retraction')) next = next.replace(/(<dialog class="fb cite" id="cite"[^]*?<\/div>\s*<div>)/, `$1${retractedNote()}`);
     } else {
-      next = text.replace('<!--rs-corrections-->', said.map(c => `> **${tr(c.type === 'retraction' ? '철회된 문서입니다' : '정정한 문서입니다')}** (${c.date}). ${tr('사유:')} ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}\n>\n`).join(''));
+      next = text.replace('<!--rs-corrections-->', said.map(c => `> **${tr(c.type === 'retraction' ? 'corrections.retracted' : 'corrections.corrected')}** (${c.date}). ${tr('corrections.reason')} ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}\n>\n`).join(''));
     }
     writeFileSync(at, next);
   }
@@ -65,7 +65,7 @@ export function applyNotices(tree, list, version, current, links, pageOf = null)
     let text = read(file);
     // 직접 작성한 색인은 고치지 않는다. 자동으로 만든 것에만 판의 상태가 적혀 있다.
     if (detail && text.includes(llms.status({ kind: 'stable', version }))) text = llms.retract(text, detail, here.filter(c => c.type === 'retraction').map(c => pageOf(c.doc)));
-    writeFileSync(file, `${text}\n## ${tr('정정과 철회')}\n\n${here.map(c => `- ${tr(c.type === 'retraction' ? '철회' : '정정')}(${c.date}): [${current.title(c.doc)}](${current.url}_corrections/), ${tr('사유:')} ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}`).join('\n')}\n`);
+    writeFileSync(file, `${text}\n## ${tr('corrections.title')}\n\n${here.map(c => `- ${tr(c.type === 'retraction' ? 'corrections.retraction' : 'corrections.correction')}(${c.date}): [${current.title(c.doc)}](${current.url}_corrections/), ${tr('corrections.reason')} ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}`).join('\n')}\n`);
   }
   setLanguage(before);
 }
@@ -73,24 +73,24 @@ export function applyNotices(tree, list, version, current, links, pageOf = null)
 /** 판본 목록, 판마다의 달라진 내용, 정정 이력 페이지를 쓴다. shell은 build/template.js의 shellOf가 만든 것이다. */
 export function writePages(out, record, shell, current) {
   const editions = record.editions.toReversed();
-  write(path(out, 'versions/index.html'), shell('versions', tr('판본'), `<h1 id="판본">${tr('판본')}</h1>\n<p>${link('rs-top:beta/', tr('베타 보기'))}${tr('(작성 중인 최신 작업본)')}</p>\n<ul>\n${editions.map(e =>
-    `<li><strong>${link(`rs-top:v/${e.dir}/`, tr('{version} 판', { version: e.version }))}</strong> <time datetime="${e.date}">${e.date}</time>${e.from ? ` · ${link(`rs-top:versions/${e.dir}/changes/`, tr('{version} 판과 달라진 내용', { version: e.from }))}` : ` · ${tr('첫 판')}`}</li>\n`).join('')}</ul>\n`));
+  write(path(out, 'versions/index.html'), shell('versions', tr('editions.title'), `<h1 id="판본">${tr('editions.title')}</h1>\n<p>${link('rs-top:beta/', tr('editions.viewBeta'))}${tr('editions.workInProgress')}</p>\n<ul>\n${editions.map(e =>
+    `<li><strong>${link(`rs-top:v/${e.dir}/`, tr('editions.editionName', { version: e.version }))}</strong> <time datetime="${e.date}">${e.date}</time>${e.from ? ` · ${link(`rs-top:versions/${e.dir}/changes/`, tr('editions.changesSince', { version: e.from }))}` : ` · ${tr('editions.first')}`}</li>\n`).join('')}</ul>\n`));
   for (const [i, e] of record.editions.entries()) {
     if (!e.from) continue;
     const before = record.editions[i - 1], here = p => `rs-top:v/${e.dir}/${quote(under(p), '/')}`, then = p => `rs-top:v/${before.dir}/${quote(under(p), '/')}`;
-    const rows = e.rows.map(r => `<li>${tr({ added: '추가', changed: '수정', removed: '삭제' }[r.how])} · ${link(r.how === 'removed' ? then(r.was) : here(r.page), r.title)}`
-      + (r.how === 'changed' ? ` · ${link(then(r.was), tr('{version} 원문', { version: e.from }))}` : '') + '</li>\n').join('');
-    const data = (e.changes ?? []).map(c => `<li>${esc(c.file)} ${tr(c.how === 'added' ? '추가' : '수정')} · ${tr('쓴 문서:')} ${c.pages.map(p => link(here(p.page), p.title)).join(', ')}</li>\n`).join('');
+    const rows = e.rows.map(r => `<li>${tr({ added: 'changes.added', changed: 'changes.changed', removed: 'changes.removed' }[r.how])} · ${link(r.how === 'removed' ? then(r.was) : here(r.page), r.title)}`
+      + (r.how === 'changed' ? ` · ${link(then(r.was), tr('editions.textOf', { version: e.from }))}` : '') + '</li>\n').join('');
+    const data = (e.changes ?? []).map(c => `<li>${esc(c.file)} ${tr(c.how === 'added' ? 'changes.added' : 'changes.changed')} · ${tr('changes.usedIn')} ${c.pages.map(p => link(here(p.page), p.title)).join(', ')}</li>\n`).join('');
     write(path(out, `versions/${e.dir}/changes/index.html`), shell(`versions/${e.dir}/changes`, `${e.from} → ${e.version}`,
-      `<h1 id="달라진-내용">${esc(e.from)} → ${esc(e.version)}</h1>\n${rows ? `<h2 id="문서">${tr('문서')}</h2>\n<ul>\n${rows}</ul>\n` : `<p>${tr('본문은 달라지지 않았습니다.')}</p>\n`}`
-      + (data ? `<h2 id="데이터">${tr('데이터')}</h2>\n<ul>\n${data}</ul>\n<p>${tr('바뀐 값은 문서의 표와 그래프에서 데이터 수정일을 누르면 보입니다.')}</p>\n` : '')));
+      `<h1 id="달라진-내용">${esc(e.from)} → ${esc(e.version)}</h1>\n${rows ? `<h2 id="문서">${tr('changes.documents')}</h2>\n<ul>\n${rows}</ul>\n` : `<p>${tr('changes.textUnchanged')}</p>\n`}`
+      + (data ? `<h2 id="데이터">${tr('folder.data')}</h2>\n<ul>\n${data}</ul>\n<p>${tr('changes.valuesHint')}</p>\n` : '')));
   }
   if (current.corrected.length) {
     const links = noticeLinks(out, record, current);
     const summaries = new Map(current.docs.map(d => [d.md, d.summary]));
     const groups = [...Map.groupBy(current.corrected, c => c.doc)].filter(([md]) => !current.docs.find(d => d.md === md)?.hidden)
       .map(([md, list]) => ({ id: corrections.anchorOf(current.pageOf(md)), title: current.docs.some(d => d.md === md) ? links.link(md) : esc(md), list }));
-    write(path(out, '_corrections/index.html'), shell('_corrections', tr('정정과 철회'), corrections.pageBody(groups, links, md => summaries.get(md))));
+    write(path(out, '_corrections/index.html'), shell('_corrections', tr('corrections.title'), corrections.pageBody(groups, links, md => summaries.get(md))));
   }
 }
 
@@ -98,8 +98,8 @@ export function writePages(out, record, shell, current) {
 export function writeStubs(out, pages) {
   for (const page of pages) {
     const file = `beta/${under(page)}index.html`, to = esc(up(file) + quote(under(page), '/'));
-    write(path(out, file), `<!DOCTYPE html>\n<html lang="${language()}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=${to}"><title>${tr('베타')}</title></head>`
-      + `<body><p><a href="${to}">${tr('베타 문서 열기')}</a></p></body></html>\n`);
+    write(path(out, file), `<!DOCTYPE html>\n<html lang="${language()}"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=${to}"><title>${tr('editions.beta')}</title></head>`
+      + `<body><p><a href="${to}">${tr('editions.openBeta')}</a></p></body></html>\n`);
   }
 }
 
@@ -127,14 +127,14 @@ export function place(out) {
 export function rootIndex(out, edition, ownLlms) {
   const file = path(out, 'llms.txt'), base = `v/${edition.dir}/`;
   if (ownLlms) {  // 직접 작성한 것을 우선하고, 배포하는 사본에 상태를 적는다
-    if (existsSync(file)) writeFileSync(file, read(file).replace(/^(# .*\n)/, `$1\n${tr('정식 판본 {version}. 인용 전에 정정·철회 이력을 확인해 주세요.', { version: edition.version })}\n`));
+    if (existsSync(file)) writeFileSync(file, read(file).replace(/^(# .*\n)/, `$1\n${tr('llms.released', { version: edition.version })}\n`));
     return;
   }
   const frozen = path(out, base, 'llms.txt');
   if (!existsSync(frozen)) return;
   let text = read(frozen).replace(MD_LINK, (whole, open, url) => /^[a-z][a-z0-9+.-]*:|^#/i.test(url) ? whole : open + join(base, url) + (url.endsWith('/') ? '/' : ''));
-  if (existsSync(path(out, `versions/${edition.dir}/changes/index.html`))) text += `\n## ${tr('앞 판과 비교')}\n\n- [${edition.from} → ${edition.version}](versions/${edition.dir}/changes/)\n`;
-  if (existsSync(path(out, '_corrections/index.html')) && !text.includes('_corrections/')) text += `- [${tr('정정과 철회')}](_corrections/)\n`;
+  if (existsSync(path(out, `versions/${edition.dir}/changes/index.html`))) text += `\n## ${tr('editions.comparePrevious')}\n\n- [${edition.from} → ${edition.version}](versions/${edition.dir}/changes/)\n`;
+  if (existsSync(path(out, '_corrections/index.html')) && !text.includes('_corrections/')) text += `- [${tr('corrections.title')}](_corrections/)\n`;
   writeFileSync(file, text);
 }
 

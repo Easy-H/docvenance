@@ -16,21 +16,21 @@ $custom_css
 </head>
 <body data-ver="$ver" data-root="$root" data-repo="$repo" data-endpoint="$endpoint" data-fb-via="$fb_via" data-doc="$doc_path" data-csv-rows="$csv_rows" data-aliases="$aliases">
 <header class="topbar">
-  <button class="icon-btn nav-toggle" type="button" aria-label="목차 열기" data-nav-toggle><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button class="icon-btn nav-toggle" type="button" aria-label="{{nav.openToc}}" data-nav-toggle><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <a class="site-name" href="$root">$site_name</a>
   <!-- 좁은 화면에서는 검색창을 접어 두고, 이 버튼을 누르면 상단 전체에 띄운다 -->
-  <button class="icon-btn search-toggle" type="button" title="검색" aria-label="검색 열기" aria-expanded="false" data-search-open><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20"/></svg></button>
+  <button class="icon-btn search-toggle" type="button" title="{{search.label}}" aria-label="{{search.open}}" aria-expanded="false" data-search-open><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20"/></svg></button>
   <div class="search">
-    <input type="search" placeholder="검색" aria-label="검색" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" data-search>
-    <button class="icon-btn search-close" type="button" title="검색 닫기" aria-label="검색 닫기" data-search-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <ul class="search-results" id="search-results" role="listbox" aria-label="검색 결과" hidden data-search-results></ul>
+    <input type="search" placeholder="{{search.label}}" aria-label="{{search.label}}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" data-search>
+    <button class="icon-btn search-close" type="button" title="{{search.close}}" aria-label="{{search.close}}" data-search-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <ul class="search-results" id="search-results" role="listbox" aria-label="{{search.results}}" hidden data-search-results></ul>
   </div>
-  $lang_switch<button class="icon-btn" type="button" aria-label="밝게/어둡게" title="밝게/어둡게" data-theme-toggle><svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
-  <a class="icon-btn gh-link" href="$repo_url" target="_blank" rel="noopener" title="GitHub 저장소" aria-label="GitHub 저장소"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
+  $lang_switch<button class="icon-btn" type="button" aria-label="{{theme.toggle}}" title="{{theme.toggle}}" data-theme-toggle><svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+  <a class="icon-btn gh-link" href="$repo_url" target="_blank" rel="noopener" title="{{repo.github}}" aria-label="{{repo.github}}"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a>
 </header>
 
 <div class="layout">
-  <nav class="sidebar" aria-label="문서 목록">$nav</nav>
+  <nav class="sidebar" aria-label="{{nav.documents}}">$nav</nav>
   <main class="content">
     <article class="markdown">
 $content
@@ -38,66 +38,67 @@ $content
     <!--rs-backlinks-->
     $footer
   </main>
-  <aside class="toc" aria-label="이 문서의 목차">$toc</aside>
+  <aside class="toc" aria-label="{{nav.onThisPage}}">$toc</aside>
 </div>
 
 <div class="fab" data-fab>
   <!-- 본문과 버튼이 겹치는 폭에서만 보인다. 누르면 나머지 버튼이 위로 펼쳐진다 -->
-  <button class="fab-btn fab-menu" type="button" title="버튼 열기" aria-label="버튼 열기" aria-expanded="false" data-fab-menu><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14"/><path d="M5 12h14"/><path d="M5 17h14"/></g></svg><span class="fb-count" hidden data-fb-count></span></button>
+  <button class="fab-btn fab-menu" type="button" title="{{fab.open}}" aria-label="{{fab.open}}" aria-expanded="false" data-fab-menu><svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14"/><path d="M5 12h14"/><path d="M5 17h14"/></g></svg><span class="fb-count" hidden data-fb-count></span></button>
   <div class="fab-toc" hidden data-fab-toc></div>
-  <button class="fab-btn" type="button" title="이 문서의 목차" aria-label="이 문서의 목차" aria-expanded="false" data-fab-toc-btn><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5" fill="currentColor"/><circle cx="4.5" cy="12" r="1.5" fill="currentColor"/><circle cx="4.5" cy="18" r="1.5" fill="currentColor"/></svg></button>
-  <button class="fab-btn" type="button" title="맨 위로" aria-label="맨 위로" data-fab-top><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg></button>
-  <button class="fab-btn" type="button" title="맨 아래로" aria-label="맨 아래로" data-fab-bottom><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+  <button class="fab-btn" type="button" title="{{nav.onThisPage}}" aria-label="{{nav.onThisPage}}" aria-expanded="false" data-fab-toc-btn><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5" fill="currentColor"/><circle cx="4.5" cy="12" r="1.5" fill="currentColor"/><circle cx="4.5" cy="18" r="1.5" fill="currentColor"/></svg></button>
+  <button class="fab-btn" type="button" title="{{nav.top}}" aria-label="{{nav.top}}" data-fab-top><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg></button>
+  <button class="fab-btn" type="button" title="{{nav.bottom}}" aria-label="{{nav.bottom}}" data-fab-bottom><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
   <!-- feedback:start -->
-  <button class="fb-open" type="button" title="이 문서에 제안하기" aria-label="이 문서에 제안하기" data-fb-open>!<span class="fb-count" hidden data-fb-count></span></button>
+  <button class="fb-open" type="button" title="{{feedback.suggestForPage}}" aria-label="{{feedback.suggestForPage}}" data-fb-open>!<span class="fb-count" hidden data-fb-count></span></button>
   <!-- feedback:end -->
 </div>
 
 <!-- feedback:start -->
 <dialog class="fb" data-fb>
   <div class="fb-head">
-    <strong>이 문서에 제안하기</strong>
-    <button class="icon-btn" type="button" aria-label="닫기" data-fb-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <strong>{{feedback.suggestForPage}}</strong>
+    <button class="icon-btn" type="button" aria-label="{{dialog.close}}" data-fb-close><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <section class="fb-issues" data-fb-issues hidden>
-    <p class="fb-sub">이 문서에 들어온 제안</p>
+    <p class="fb-sub">{{feedback.received}}</p>
     <ul data-fb-list></ul>
   </section>
   <form data-fb-form>
     <div class="fb-quote" hidden data-fb-quote>
-      <div><span>고른 문장</span><button type="button" data-fb-unquote>빼기</button></div>
+      <div><span>{{feedback.selected}}</span><button type="button" data-fb-unquote>{{feedback.remove}}</button></div>
       <blockquote></blockquote>
       <p class="note"></p>
     </div>
-    <label><span>제안 내용 <span class="req">(필수)</span></span>
+    <label><span>{{feedback.body}} <span class="req">{{feedback.required}}</span></span>
       <textarea name="body" rows="5" maxlength="10000" required></textarea>
     </label>
-    <label><span>근거 자료 <span class="opt">(선택: 사료, 논문, 쪽수 등)</span></span>
+    <label><span>{{feedback.evidence}} <span class="opt">{{feedback.evidenceHint}}</span></span>
       <textarea name="evidence" rows="3" maxlength="5000"></textarea>
     </label>
     <!-- relay:start -->
-    <label class="check"><input type="checkbox" name="consent"> 연락처를 공개 이슈에 함께 올리는 데 동의합니다</label>
-    <label hidden data-fb-contact><span>연락처 <span class="opt">(이메일 등, 공개됩니다)</span></span>
+    <label class="check"><input type="checkbox" name="consent"> {{feedback.consent}}</label>
+    <label hidden data-fb-contact><span>{{feedback.contact}} <span class="opt">{{feedback.contactHint}}</span></span>
       <input type="text" name="contact" maxlength="200" autocomplete="email">
     </label>
-    <p class="note" data-fb-no-contact>동의하지 않으면 연락처는 받지 않습니다.</p>
-    <div class="hp" aria-hidden="true"><label>웹사이트 <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
-    <p class="note">보내 주신 내용은 이 저장소의 <strong>공개 GitHub 이슈</strong>로 올라갑니다. 로그인은 필요 없습니다.</p>
+    <p class="note" data-fb-no-contact>{{feedback.consentNote}}</p>
+    <div class="hp" aria-hidden="true"><label>{{feedback.website}} <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <p class="note">{{feedback.noticeStart}} <strong>{{feedback.publicIssue}}</strong>{{feedback.noticeEnd}}</p>
     <!-- relay:end -->
     <!-- github:start -->
-    <p class="note">GitHub의 새 이슈 화면이 열립니다. 거기서 확인하고 등록해야 접수됩니다. <strong>GitHub 계정</strong>이 필요하고, 내용은 공개됩니다.</p>
+    <p class="note">{{feedback.viaGithub}} <strong>{{feedback.githubAccount}}</strong>{{feedback.githubRequired}}</p>
     <!-- github:end -->
     <!-- relay:start -->
-    <button class="primary" type="submit">보내기</button>
+    <button class="primary" type="submit">{{feedback.send}}</button>
     <!-- relay:end -->
     <!-- github:start -->
-    <button class="primary" type="submit">GitHub에서 등록하기 <span aria-hidden="true">↗</span></button>
+    <button class="primary" type="submit">{{feedback.submitOnGithub}} <span aria-hidden="true">↗</span></button>
     <!-- github:end -->
     <p class="status" role="status" data-fb-status></p>
   </form>
 </dialog>
 <!-- feedback:end -->
 
+<script src="${root}assets/strings.js?v=$ver"></script>
 <script src="${root}assets/site.js?v=$ver"></script>
 $math_js
 </body>

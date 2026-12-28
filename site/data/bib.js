@@ -140,7 +140,7 @@ function names(raw) {
 
 export function year(e) {
   const raw = e.year || e.date || '';
-  return raw.match(/\d{4}/)?.[0] ?? (raw || tr('연도 미상'));
+  return raw.match(/\d{4}/)?.[0] ?? (raw || tr('bib.noYear'));
 }
 
 const people = e => names(e.author || e.editor || '');
@@ -149,7 +149,7 @@ const people = e => names(e.author || e.editor || '');
 export function short(e) {
   const who = people(e);
   if (!who.length) {
-    const title = [...(e.title ?? tr('제목 없음'))];
+    const title = [...(e.title ?? tr('bib.noTitle'))];
     return title.length > 21 ? `「${title.slice(0, 20).join('')}…」` : `「${title.join('')}」`;
   }
   const lasts = who.map(n => n[0]), korean = CJK.test(lasts[0]);
@@ -185,7 +185,7 @@ export function full(e, suffix = '') {
   const more = who.at(-1)?.[0] === 'others';
   if (more) who = who.slice(0, -1);
   const korean = CJK.test(who.length ? who[0][0] : e.title ?? '');
-  const y = year(e) + suffix, title = e.title ?? tr('제목 없음');
+  const y = year(e) + suffix, title = e.title ?? tr('bib.noTitle');
   const where = e.journal || e.journaltitle || e.booktitle || '';
   const volume = e.volume ?? '', issue = e.number || e.issue || '', pages = (e.pages ?? '').replace(/(?<=\d)-(?=\d)/g, '–');
   const vol = volume && issue ? `${volume}(${issue})` : volume || issue;
