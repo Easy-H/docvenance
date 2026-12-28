@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
 import { build } from '../build/index.js';
 import * as datadict from '../data/datadict.js';
+import { sharedBody } from '../output/share.js';
 import { git } from '../shared/gitlog.js';
 import { Problem, quote, sha256 } from '../shared/text.js';
 import { DETAIL, json, read, under } from './common.js';
@@ -58,12 +59,15 @@ async function publishEdition(options, folder, record, sha, version, dir = null)
     const edition = { version, dir: dir ?? dirName(version, folder), commit: sha, date };
     const { good, result } = await buildStable(options, record, edition, tree, { notices: false }, { log: dir ? 'none' : 'errors' });
     if (!good && !dir) return null;
-    const pages = Object.fromEntries(result.docs.filter(d => !d.hidden).map(d => [d.page, { md: d.md, title: d.title, data: d.data,
-      body: d.body.replace(/ data-snap="\d+"|<!--\/?rs-snap:\d+-->/g, '') }]));
+    const pagesFrom = (docs, more) => Object.fromEntries(docs.filter(d => !d.hidden).map(d => [d.page, { md: d.md, title: d.title, data: d.data,
+      body: d.body.replace(/ data-snap="\d+"|<!--\/?rs-snap:\d+-->/g, ''), ...more?.(d) }]));
+    const pages = pagesFrom(result.docs);
+    const translated = Object.fromEntries(Object.entries(result.translated).map(([lang, made]) => [lang,
+      { pages: pagesFrom(made.docs, d => ({ translated: d.translated, body: sharedBody(tree, lang, d.page, d.body.replace(/ data-snap="\d+"|<!--\/?rs-snap:\d+-->/g, '')) })) }]));
     const hidden = Object.fromEntries(result.docs.filter(d => d.hidden).map(d => [d.md, d.page]));
     await atCommit(options.docs, sha, async docs => {
       const found = [...new Set(Object.values(pages).flatMap(d => d.data))];
-      edition.detail = { pages, hidden, data: Object.fromEntries(found.map(f => [f, { hash: sha256(readFileSync(path(tree, f))), key: keyOf(f, docs) }])) };
+      edition.detail = { pages, translated, hidden, data: Object.fromEntries(found.map(f => [f, { hash: sha256(readFileSync(path(tree, f))), key: keyOf(f, docs) }])) };
     });
     const changes = before ? compare(folder, tree, { ...before, detail: json(path(folder, before.dir, DETAIL)) }, edition) : null;
     linkCompare(tree, before?.dir, result.libs);

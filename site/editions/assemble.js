@@ -20,6 +20,7 @@ export function pagesOf(detail, current) {
 /** 정정과 철회 안내의 링크. 영향받은 판은 사이트에 있는 것으로 잇고, 전에 보관한 페이지가 없으면 GitHub의 그 커밋으로 잇는다. */
 export function noticeLinks(out, record, current, prefix = '') {
   const titles = current.translated?.[prefix.slice(0, -1)];
+  const beta = md => `beta/${betaPrefix(out, current, prefix, md)}${quote(under(current.pageOf(md)), '/')}`;
   const at = (dir, md) => {
     const detail = json(path(out, 'v', dir, DETAIL), null), page = detail ? pagesOf(detail, current)(md) : current.pageOf(md);
     const found = page !== null && [prefix, ''].find(p => existsSync(path(out, 'v', dir, p, page, 'index.html')));
@@ -27,11 +28,17 @@ export function noticeLinks(out, record, current, prefix = '') {
   };
   return {
     from: [out, record, current],
-    link: md => link(`rs-top:beta/${prefix}${quote(under(current.pageOf(md)), '/')}`, (titles ?? current).title(md)),
+    link: md => link(`rs-top:${beta(md)}`, (titles ?? current).title(md)),
     version: (md, c) => at(c.slice(0, 10), md) || `https://github.com/${current.repo}/tree/${c}`,
     edition: (md, v) => at(record.editions.find(x => x.version === v)?.dir ?? '-', md),
   };
 }
+
+/** 베타의 번역 사이트에 그 문서가 있으면 prefix(<언어>/), 없으면 ''. */
+const betaPrefix = (out, current, prefix, md) => existsSync(path(out, 'beta', prefix, current.pageOf(md), 'index.html')) ? prefix : '';
+
+/** 정정과 철회가 가리키는 베타 문서의 주소. prefix는 안내를 붙이는 번역 사이트다. */
+const betaUrl = (current, links, prefix, md) => `${current.url}beta/${betaPrefix(links.from[0], current, prefix, md)}${quote(under(current.pageOf(md)), '/')}`;
 
 /** tree의 정식 판(version) 화면에 지금의 정정과 철회를 덧붙인다. 원문은 고치지 않는다. */
 export function applyNotices(tree, list, version, current, links, pageOf = null) {
@@ -55,17 +62,22 @@ export function applyNotices(tree, list, version, current, links, pageOf = null)
       next = text.replace('<!--rs-corrections-->', corrections.banner(said, prefix ? noticeLinks(...links.from, prefix) : links));
       if (said.some(c => c.type === 'retraction')) next = next.replace(/(<dialog class="fb cite" id="cite"[^]*?<\/div>\s*<div>)/, `$1${retractedNote()}`);
     } else {
-      next = text.replace('<!--rs-corrections-->', said.map(c => `> **${tr(c.type === 'retraction' ? 'corrections.retracted' : 'corrections.corrected')}** (${c.date}). ${tr('corrections.reason')} ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}\n>\n`).join(''));
+      next = text.replace('<!--rs-corrections-->', said.map(c => `> **${tr(c.type === 'retraction' ? 'corrections.retracted' : 'corrections.corrected')}** (${c.date}). ${tr('corrections.reason')} ${betaUrl(current, links, prefix, c.notice)}\n>\n`).join(''));
     }
     writeFileSync(at, next);
   }
   if (existsSync(index)) setLanguage(read(index).match(/<html lang="(\w+)"/)?.[1]);
-  const file = path(tree, 'llms.txt'), here = shown.filter(c => !detail || detail.pages[pageOf(c.doc)]);
-  if (here.length && existsSync(file)) {
+  // AI 색인은 원문 사이트와 번역 사이트에 하나씩 있다.
+  const here = shown.filter(c => !detail || detail.pages[pageOf(c.doc)]);
+  for (const prefix of ['', ...LANGUAGES.map(l => `${l}/`)]) {
+    const file = path(tree, prefix, 'llms.txt'), lang = prefix.slice(0, -1);
+    if (!here.length || !existsSync(file) || (prefix && !existsSync(path(tree, prefix, 'assets')))) continue;
+    if (existsSync(path(tree, prefix, 'index.html'))) setLanguage(read(path(tree, prefix, 'index.html')).match(/<html lang="(\w+)"/)?.[1]);
     let text = read(file);
     // 직접 작성한 색인은 고치지 않는다. 자동으로 만든 것에만 판의 상태가 적혀 있다.
-    if (detail && text.includes(llms.status({ kind: 'stable', version }))) text = llms.retract(text, detail, here.filter(c => c.type === 'retraction').map(c => pageOf(c.doc)));
-    writeFileSync(file, `${text}\n## ${tr('corrections.title')}\n\n${here.map(c => `- ${tr(c.type === 'retraction' ? 'corrections.retraction' : 'corrections.correction')}(${c.date}): [${current.title(c.doc)}](${current.url}_corrections/), ${tr('corrections.reason')} ${current.url}beta/${quote(under(current.pageOf(c.notice)), '/')}`).join('\n')}\n`);
+    if (detail && text.includes(llms.status({ kind: 'stable', version }))) text = llms.retract(text, detail.translated?.[lang] ?? detail, here.filter(c => c.type === 'retraction').map(c => pageOf(c.doc)));
+    const title = current.translated?.[lang]?.title ?? current.title;
+    writeFileSync(file, `${text}\n## ${tr('corrections.title')}\n\n${here.map(c => `- ${tr(c.type === 'retraction' ? 'corrections.retraction' : 'corrections.correction')}(${c.date}): [${title(c.doc)}](${current.url}_corrections/), ${tr('corrections.reason')} ${betaUrl(current, links, prefix, c.notice)}`).join('\n')}\n`);
   }
   setLanguage(before);
 }
@@ -169,6 +181,12 @@ export function sinceRelease(docs, edition, sha, detail, pages, site) {
   const before = new Set(Object.values(detail.pages).map(d => d.md)), now = new Set(pages.filter(d => !d.hidden).map(d => d.md));
   const counts = [['수정', [...now].filter(md => before.has(md) && edited.has(md))], ['추가', [...now].filter(md => !before.has(md))], ['삭제', [...before].filter(md => !now.has(md))]]
     .filter(([, list]) => list.length).map(([name, list]) => `문서 ${name} ${list.length}개`);
+  // 번역 파일(a.en.md)은 문서 목록에 없으므로 따로 센다. 더하거나 지운 것도 센다.
+  const translated = [...edited].filter(file => !before.has(file) && !now.has(file) && LANGUAGES.some(l => {
+    const base = `${file.slice(0, -`.${l}.md`.length)}.md`;
+    return file.endsWith(`.${l}.md`) && before.has(base) && now.has(base);
+  }));
+  if (translated.length) counts.push(`번역 변경 ${translated.length}개`);
   const data = Object.entries(detail.data).filter(([file, d]) => existsSync(path(site, file)) && sha256(readFileSync(path(site, file))) !== d.hash).length;
   if (data) counts.push(`자료 수정 ${data}개`);
   return `${edition.version} 판 뒤로 ${counts.join(', ') || '바뀐 문서가 없습니다'}`;

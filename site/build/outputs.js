@@ -59,7 +59,7 @@ export function summarize(job, docsRead, shell) {
     language: cfg.language, siteName, url: rootUrl, warnings, shell, libs: { math: tagUrls(MATH_CSS + MATH_JS), mermaid: tagUrls(MERMAID_JS) }, llms: cfg.llms, ownLlms: files.has('llms.txt'), corrected, pageOf: md => site.page(md), title: titleOf(job),
     // 그래프, 웹 페이지, CSS가 상대 주소로 읽는 파일. 자리를 옮기면 안 된다
     fixed: new Set([...docsRead.flatMap(d => [...d.extra]), ...cssFiles]),
-    docs: docsRead.map(d => ({ md: d.md, page: d.page, title: d.title, summary: d.summary, hidden: site.hidden.has(d.md), body: d.body,
+    docs: docsRead.map(d => ({ md: d.md, translated: site.file(d.md) !== d.md, page: d.page, title: d.title, summary: d.summary, hidden: site.hidden.has(d.md), body: d.body,
       data: [...new Set(d.uses.map(u => u.file))].filter(f => files.has(f)) })),
     key: file => datadict.primaryKeyOf(datadict.find(file, read)),
   };
