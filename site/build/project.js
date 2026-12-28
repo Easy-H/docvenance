@@ -8,7 +8,7 @@ import { compare, isOutside, normal, readText, suffix } from '../shared/text.js'
 import { configAt, loadAliases, loadConfig } from './config.js';
 import { h1 } from './meta.js';
 import { Site } from './site.js';
-import { checkPages, collect, repoPlace } from './sources.js';
+import { checkPages, collect, readmeLinks, repoPlace } from './sources.js';
 
 const list = v => typeof v === 'string' ? [v] : v;
 
@@ -33,6 +33,7 @@ export function loadProject({ docs, repo, isBeta, ref, legacy, warn, notice }) {
   }
   const site = new Site(repo, repoPlace(docs), cfg, titles, mdList, other);
   site.ref = ref;
+  site.links = readmeLinks(sources);
   const rootUrl = site.url;
   if (isBeta) site.url += 'beta/';
   if (cfg.home) {

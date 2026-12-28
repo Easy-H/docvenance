@@ -14,7 +14,7 @@ export const blobUrl = (repo, commit, p, kind = 'blob') => `https://github.com/$
 /** 한 번의 빌드에서 바뀌지 않는 것: 저장소 이름, 문서와 파일, 설정, 주소 규칙 */
 export class Site {
   constructor(repo, place, cfg, titles, md, other) {
-    Object.assign(this, { repo, place, cfg, titles, md: new Set(md), files: new Set(other), home: null });
+    Object.assign(this, { repo, place, cfg, titles, md: new Set(md), files: new Set(other), home: null, links: new Map() });
     this.dirs = new Set();
     for (const f of [...md, ...other]) for (let d = parent(f); d !== '.'; d = parent(d)) this.dirs.add(d);
     this.url = siteUrl(cfg, repo);
@@ -81,6 +81,16 @@ export class Site {
     }).replace(/<a href="(https?:\/\/[^"]*)"/g, '<a href="$1" target="_blank" rel="noopener"');  // 바깥 링크는 새 탭으로
   }
 
+  /** dir 폴더의 항목(문서나 하위 폴더의 경로)마다 README가 처음 링크한 자리. 그 폴더의 README부터 위로 올라가며,
+   *  항목을 하나라도 링크한 첫 README를 따른다. 링크하지 않은 항목은 맨 뒤다. 폴더는 그 안의 것을 링크해도 링크한 것으로 본다. */
+  linkRank(dir, items) {
+    for (let d = dir;; d = parent(d)) {
+      const links = this.links.get(d) ?? [];
+      const found = new Map(items.map(item => [item, links.findIndex(to => to === item || to.startsWith(item + '/'))]).filter(([, at]) => at >= 0));
+      if (found.size || d === '.') return item => found.get(item) ?? Number.MAX_SAFE_INTEGER;
+    }
+  }
+
   /** [{title, md 또는 null, children}] */
   tree() {
     const folders = { ...FOLDER_NAMES, ...this.cfg.nav.folders }, order = this.cfg.nav.order.map(String);
@@ -88,19 +98,21 @@ export class Site {
     const item = (md, title = this.titles.get(md)) => ({ title, md, children: [] });
     const walk = (dir, top) => {
       const inside = shown.filter(p => top || p.startsWith(dir + '/')).map(p => ({ p, rest: top ? p : p.slice(dir.length + 1) }));
-      // 확장자를 뺀 이름으로 정렬해 본문(x.md)이 보조 문서(x-연구-자료.md)보다 앞에 온다.
-      const items = inside.filter(({ p, rest }) => !rest.includes('/') && rest !== 'README.md' && p !== this.home)
-        .map(({ p }) => p).sort((a, b) => compare(a.slice(0, -3), b.slice(0, -3))).map(p => item(p));
+      const docs = inside.filter(({ p, rest }) => !rest.includes('/') && rest !== 'README.md' && p !== this.home).map(({ p }) => p);
+      const names = [...new Set(inside.filter(({ rest }) => rest.includes('/')).map(({ rest }) => rest.split('/')[0]))].sort(compare);
+      const linked = this.linkRank(dir, [...docs, ...names.map(name => join(dir, name))]);
+      // 링크하지 않은 문서는 확장자를 뺀 이름으로 정렬해 본문(x.md)이 보조 문서(x-연구-자료.md)보다 앞에 온다.
+      const items = docs.sort((a, b) => linked(a) - linked(b) || compare(a.slice(0, -3), b.slice(0, -3))).map(p => item(p));
       if (top && shown.includes('README.md') && this.home !== 'README.md') items.unshift(item('README.md', '소개'));
       if (top && this.home && shown.includes(this.home)) items.unshift(item(this.home));
       const sections = [];
-      for (const name of [...new Set(inside.filter(({ rest }) => rest.includes('/')).map(({ rest }) => rest.split('/')[0]))].sort(compare)) {
+      for (const name of names) {
         const sub = join(dir, name), readme = join(sub, 'README.md'), children = walk(sub, false);
         if (shown.includes(readme)) sections.push({ name, title: this.titles.get(readme), md: readme, children });
         else if (children.length) sections.push({ name, title: String(folders[name] ?? name), md: null, children });
       }
-      // 절은 configure.yaml의 nav.order 순서, 나머지는 보이는 이름 순서(예: 1차 사료, 연구 문헌)로 둔다.
-      const rank = ({ name, title }) => [order.includes(name) ? order.indexOf(name) : order.length, title];
+      // 절은 configure.yaml의 nav.order, README가 링크한 차례, 보이는 이름(예: 1차 사료, 연구 문헌) 순서로 둔다.
+      const rank = ({ name, title }) => [order.includes(name) ? order.indexOf(name) : order.length, linked(join(dir, name)), title];
       return [...items, ...sections.sort((a, b) => compareAll(rank(a), rank(b)))];
     };
     return walk('.', true);
