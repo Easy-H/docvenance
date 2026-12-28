@@ -105,3 +105,40 @@ test('원문이 번역보다 뒤에 바뀌면 알리고, 판을 발행해도 언
   }
   assert.deepEqual([errors, failed], [[], []]);
 });
+
+test('원문과 똑같은 파일은 번역 사이트에 다시 넣지 않는다', async () => {
+  const graph = JSON.stringify({ data: { url: 'a.csv' }, mark: 'bar', encoding: { x: { field: '코드' }, y: { field: '인구', type: 'quantitative' } } });
+  const files = {
+    ...FILES, 'data.md': '# 자료\n\n![그림](ko.png)\n\n<img srcset="../ko.png 1x, ../both.png 2x" src="both.png" alt="">\n',
+    'method.md': '# 방법\n\n![그림](both.png)\n', 'method.en.md': '# Method\n\n![A figure](both.png)\n\n![English](en.png)\n\n[Chart](c.vl.json)\n',
+    'both.png': 'both', 'ko.png': 'ko', 'en.png': 'en', 'c.vl.json': graph,
+  };
+  const made = await maker()(files, ['--no-stills']);
+  assert.equal(made.code, 0, made.said);
+  for (const file of ['both.png', 'ko.png', 'en.png', 'assets/site.js', 'assets/style.css']) {
+    assert.ok(existsSync(join(made.out, file)) && !existsSync(join(made.out, 'en', file)), file);
+  }
+  for (const file of ['a.csv', 'assets/strings.js', 'assets/search.json']) assert.ok(existsSync(join(made.out, 'en', file)), `${file}은 번역 사이트에 남는다`);
+  const method = made.page('en/method'), data = made.page('en/data');
+  assert.match(method, /src="\.\.\/\.\.\/both\.png"/);
+  assert.match(method, /src="\.\.\/\.\.\/en\.png"/);
+  assert.match(method, /src="\.\.\/\.\.\/assets\/site\.js\?v=/);
+  assert.match(method, /src="\.\.\/assets\/strings\.js\?v=/);
+  assert.match(data, /srcset="\.\.\/\.\.\/ko\.png 1x, \.\.\/\.\.\/both\.png 2x"/);
+  assert.match(read(made.out, 'en/method/index.md'), /\]\(\.\.\/\.\.\/both\.png\)/);
+});
+
+test('번역에만 지도가 있어도 지도의 코드를 찾고, 판을 발행해도 남긴 파일이 제자리에 있다', async () => {
+  const make = maker(), { docs, out, top } = make;
+  const map = '```geojson\n{"type":"Point","coordinates":[127,37]}\n```\n';
+  const graph = JSON.stringify({ data: { url: 'a.csv' }, mark: 'bar', encoding: { x: { field: '코드' }, y: { field: '인구', type: 'quantitative' } } });
+  writeFiles(docs, { ...FILES, 'method.en.md': `# Method\n\n${map}\n[Chart](c.vl.json)\n`, 'c.vl.json': graph, 'site.css': 'body {}\n', 'configure.yaml': 'version: "1"\ntheme: {css: site.css}\n' });
+  commit(docs, 'one', '2026-01-01T00:00:00Z');
+  const made = await make({}, ['--archive', join(top, 'archive'), '--no-stills']);
+  assert.equal(made.code, 0, made.said);
+  for (const file of ['assets/map.js', 'assets/land.json']) assert.ok(existsSync(join(out, file)) && !existsSync(join(out, 'en', file)), file);
+  assert.ok(!existsSync(join(out, 'en/site.css')));
+  assert.match(read(out, 'en/method/index.html'), /href="\.\.\/\.\.\/site\.css/);
+  // 그래프가 상대 주소로 읽는 데이터는 그래프 옆에 남는다.
+  for (const at of ['', 'beta', 'v/1']) assert.ok(existsSync(join(out, at, 'en/a.csv')), at);
+});
