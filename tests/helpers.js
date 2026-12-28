@@ -70,11 +70,12 @@ export function maker() {
   return Object.assign(make, { top, docs, out });
 }
 
-/** 예제 문서를 두 번 커밋하고(타임머신), 판을 보관하며 만든 사이트. 주소는 GitHub Pages처럼 /repo/ 아래다. */
+/** 예제 문서를 두 번 커밋하고 판 1을 발행한 사이트. 주소는 GitHub Pages처럼 /repo/ 아래다. */
 export async function exampleSite() {
   const top = tempDir(), docs = join(top, 'docs'), out = join(top, 'www/repo'), archive = join(top, 'archive');
   cpSync(join(ROOT, 'tests/_docs'), docs, { recursive: true });
   writeFileSync(join(docs, '긴 글.md'), LONG);
+  writeFileSync(join(docs, 'CITATION.cff'), 'cff-version: 1.2.0\nversion: "1"\n');
   commit(docs, '첫 판');
   appendFileSync(join(docs, 'README.md'), '\n둘째 판에서 더한 말.\n');
   commit(docs, '둘째 판');

@@ -77,7 +77,7 @@ test('문서에 펼친다: 상대 주소, 목차, 검색, 판 보관, 읽을 수
     '분석/a.ipynb': book(md('## 안의 제목\n\n숨은낱말 ![그림](<그림 1.svg>) [나](../나.md#가) [끊김](없음.ipynb) [끊김](없음.ipynb)'), code('print("href=\\"없음.png\\"")')),
     'old.ipynb': '{"nbformat": 3, "worksheets": []}', 'bad.ipynb': '{',
   };
-  await make(files);
+  await make({ ...files, 'CITATION.cff': 'version: "1"\n' });
   commit(make.docs, '첫 판');
   const r = await make({}, ['--archive', archive, '--no-stills']), page = r.page();
   assert.equal(r.code, 0, r.stderr);
@@ -90,8 +90,7 @@ test('문서에 펼친다: 상대 주소, 목차, 검색, 판 보관, 읽을 수
   assert.ok(!page.includes('data-preview="notebook"') && !/class="l2"><a[^>]*>안의 제목/.test(page));
   const [index] = readdirSync(r.out, { recursive: true }).map(String).filter(f => /search.*\.json$|search.*\.js$/.test(f));
   assert.ok(index && read(r.out, index).includes('깨짐') && !read(r.out, index).includes('숨은낱말'));
-  const [{ version }] = JSON.parse(read(archive, 'index.json'))['.'];
-  for (const f of ['분석/a.ipynb', '분석/그림 1.svg']) assert.ok(existsSync(join(archive, version, f)), f);
+  for (const f of ['분석/a.ipynb', '분석/그림 1.svg']) assert.ok(existsSync(join(archive, '1', f)), f);
 });
 
 test('화면: 정렬 단추를 붙이지 않고, 스크립트를 실행하지 않는다', async () => {

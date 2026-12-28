@@ -1,6 +1,6 @@
 // 화면 동작: 검색, 참조와 역링크의 미리보기, 표, 테마, 제안하기, 이전 판. 펼친 파일은 browser-embeds.test.js에서 본다.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'playwright/test';
 import { commit, maker, serve } from './helpers.js';
@@ -176,9 +176,9 @@ browserTest('그림이나 표 하나를 인용한다', async open => {
   await choose(page.locator('[id="값-목록"]'), '표 1 인용');
   await expect(dialog.locator('.fb-head strong')).toHaveText('표 1 인용하기');
   const [text, url, bibtex] = await texts();
-  assert.match(text, /^홍길동\. 「기능」, 표 1 「값 목록」\. 『시험 연구』\. [\d-]+ 수정\. https:\/\/owner\.github\.io\/repo\/기능\/#값-목록 \(인용한 판: (\S+)\)$/);
+  assert.match(text, /^홍길동\. 「기능」, 표 1 「값 목록」\. 『시험 연구』\. 1판\. [\d-]+ 수정\. https:\/\/owner\.github\.io\/repo\/기능\/#값-목록 \(인용한 판: (\S+)\)$/);
   assert.equal(url, text.match(/인용한 판: (\S+)\)/)[1]);
-  assert.match(url, /\/repo\/v\/[0-9a-f]{10}\/기능\/#값-목록$/);
+  assert.match(url, /\/repo\/v\/1\/기능\/#값-목록$/);
   const key = bibtex.match(/^@misc\{([^,]+),/)[1];
   await expect(dialog.locator('pre + p')).toContainText(`\\cite[표 1]{${key}}`);
   await dialog.locator('[data-copy]').nth(1).click();
@@ -269,23 +269,12 @@ browserTest('고른 문장으로 제안한다', async open => {
   await expect(page.locator('[data-fb-quote] blockquote')).toContainText('주석이 있다.');
 });
 
-browserTest('타임머신', async open => {
-  const page = await open(), article = page.locator('article');
-  await expect(article).toContainText('둘째 판에서 더한 말');
-  await page.click('[data-tm]');
-  await page.locator('.tm-list button, .tm-list a').last().click();
-  await expect(page.locator('body')).toHaveClass(/tm-old/);
-  await expect(article).not.toContainText('둘째 판에서 더한 말');
-  await expect(page.locator('article a[href$="#fig-map"]').first()).toContainText('그림 1');
-});
-
 browserTest('보관한 지난 판', async open => {
-  const old = readdirSync(join(site.out, 'v')).find(v => existsSync(join(site.out, 'v', v, 'index.html')));
-  const page = await open(`v/${old}/`);
+  const page = await open('v/1/');
   await expect(page.locator('.old-version')).toBeVisible();
   await page.locator('a[href$="#fig-map"]').first().hover();
   await expect(page.locator('.preview')).toContainText('지도');
   await search(page, '홍타이지');
   await page.press(SEARCH, 'Enter');
-  await page.waitForURL(/\/repo\/(?!v\/).*#/);
+  await page.waitForURL(/\/repo\/v\/1\/.*#/);  // 검색은 그 판 안에 머문다
 });

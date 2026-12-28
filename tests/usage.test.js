@@ -35,19 +35,6 @@ test('목차에서 뺀 문서와 backlinks: false', async () => {
   assert.ok(used(off.page('지역별 인구')).includes('표 1') && !used(off.page('지역별 인구')).includes('다른 문서'));
 });
 
-test('다른 문서가 같은 데이터를 써도 보관한 판이 늘지 않는다', async () => {
-  const make = maker(), archive = join(make.top, 'archive'), args = ['--no-stills', '--archive', archive];
-  writeFiles(make.docs, FILES);
-  commit(make.docs, '처음');
-  await make({}, args);
-  const count = () => Object.fromEntries(Object.entries(JSON.parse(readFileSync(join(archive, 'index.json'), 'utf8'))).map(([k, v]) => [k, v.length]));
-  const was = count();
-  writeFiles(make.docs, { '셋째.md': '# 셋째\n\n[표](data/pop.csv)\n' });
-  commit(make.docs, '셋째');
-  assert.ok(used((await make({}, args)).page('추이')).includes('셋째'));
-  assert.deepEqual(count(), { ...was, 셋째: 1 });
-});
-
 test('바뀐 데이터를 쓴 절을 알린다', async () => {
   const make = maker(), summary = join(make.top, 'summary.md');
   writeFiles(make.docs, FILES);

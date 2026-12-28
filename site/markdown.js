@@ -44,10 +44,6 @@ rules.fence = (tokens, idx, options, env, self) => {
     const pre = `<pre class="mermaid">${esc(t.content)}</pre>`;
     return Object.keys(opts).length ? figure(pre, opts, label) : pre + '\n';
   }
-  if (REMOVED.test(t.info) && env.old) {
-    const changed = env.old.before !== null && !env.old.before.includes(t.content);
-    return `<div class="tm-fig">${gone(env.old.url, { changed })}</div>\n`;
-  }
   if (t.info.trim().toLowerCase() === 'geojson' && env.xref) {
     // GitHub과 같이 블록에 적은 GeoJSON을 지도로 그린다.
     try {
@@ -302,7 +298,6 @@ function openFile(inline, line, env) {
       return { kind: '표', inside: htmlBlock(csvtable.render(data, path.split('/').at(-1), env.fileLink ? env.fileLink(path) : href, env.csv_row_limit, datadict.hints(dict), datadict.primaryKeyOf(dict).length ? datadict.keyColumns(dict, csvtable.table(data, path)) : []) + datadict.render(dict)) };
     }
     if (kind === 'notebook') {
-      if (env.old) return { kind: '자료', top: true, inside: htmlBlock(gone(env.old.url) + '\n') };
       // 노트북 안의 상대 주소는 노트북이 있는 폴더를 기준으로 한다. 없는 파일이면 알리고 링크를 뺀다.
       const missing = new Set(), link = url => {
         const { path: to, name } = linkTarget(url, path);
@@ -318,7 +313,7 @@ function openFile(inline, line, env) {
     CHECKS[kind]?.(data, path, env);
     must(data.length, '비어 있습니다');
     if (data.length > BIG) noticeOf(env)(`${env.md}: ${line}행: ${path}은(는) ${Math.floor(data.length / 1e6)}MB입니다. 저장소와 보관한 판마다 들어가니 줄이는 것이 좋습니다`);
-    const dict = kind === 'graph' && !env.old ? graphDict(data, path, env) : '';
+    const dict = kind === 'graph' ? graphDict(data, path, env) : '';
     return { kind: EMBEDS[kind][0], inside: token('embed', '', 0, { meta: { kind, href, line, size: data.length, dict }, block: true }) };
   } catch (e) {
     if (!(e instanceof Problem)) throw e;
@@ -330,7 +325,6 @@ function openFile(inline, line, env) {
 /** 소리와 영상은 브라우저의 재생기로, 나머지(지도, 그래프, 악보, 구조식, 3D 모델, PDF, 웹 페이지)는 스크립트로 보인다.
  *  브라우저에서 보이고(site.js의 EMBEDS), 인쇄와 스크립트가 없을 때 쓸 그림은 빌드가 만든다(build.js의 fillSnaps). */
 function embedBox(env, { kind, line, href = null, text = '', size = 0, dict = '' }) {
-  if (env.old) return gone(env.old.url) + '\n';
   const [, what, link] = EMBEDS[kind];
   let name, tools;
   if (href) {
@@ -585,8 +579,8 @@ export const missingFootnotes = source => parse(source).flatMap(t => t.type === 
 
 // 머리글에 옵션(id=… caption="…")을 적을 수 있는 코드 블록
 const BLOCK_OPTIONS = { mermaid: ['id', 'caption'], math: ['id'] };
-// 코드를 실행하던 블록. 이제 실행하지 않는다. 이전 판에서는 그림이 있던 자리만 보인다.
-export const REMOVED = /^\s*(?:python\s+run|js\s+run|js\s+static)(?=\s|$)/i;
+// 코드를 실행하던 블록. 이제 실행하지 않는다.
+const REMOVED = /^\s*(?:python\s+run|js\s+run|js\s+static)(?=\s|$)/i;
 
 /** 셸처럼 따옴표를 읽어 낱말로 나눈다. 따옴표가 닫히지 않았으면 null. */
 function shellWords(s) {
@@ -645,8 +639,3 @@ function figure(inner, { id, caption }, label) {
   const tag = caption ? 'figure' : 'div';
   return `<${tag} class="fig"${id ? ` id="${esc(id)}"` : ''}>${inner}${caption ? `<figcaption>${captionLabel(label)}${esc(caption)}</figcaption>` : ''}</${tag}>\n`;
 }
-
-/** 이전 판의 그림 자리. 옛 코드는 실행하지 않고 그림도 싣지 않는다. */
-export const gone = (url, { changed = false, tag = 'div', alt = '' } = {}) =>
-  `<${tag} class="tm-gone">이 자리에 그림이 있었음${alt ? ` 「${alt}」` : ''} · <a href="${esc(url)}">이 판을 GitHub에서 보기</a>`
-  + (changed ? ' · <strong>그림 코드가 바뀜</strong>' : '') + `</${tag}>`;

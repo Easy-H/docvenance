@@ -12,7 +12,7 @@ docs/                        기능별 문서
   setup/                     시작과 설정
   writing/                   글쓰기
   visuals/                   그림과 데이터
-  citation/                  인용과 이전 판
+  citation/                  인용과 판본
   operation/                 제안 받기와 운영
 tests/                       빌더 테스트
 ```
@@ -68,13 +68,13 @@ npx github:Easy-H/research-site-kit preview
 
 데이터를 쓴 문서 아래에는 [근거 자료와 출처](docs/visuals/data-usage.md)가 나온다.
 
-### 인용과 이전 판
+### 인용과 판본
 
 | 문서 | 내용 |
 | --- | --- |
 | [수정일, 인용, 저자 정보](docs/citation/page-info.md) | 「인용」 버튼, 저자·ORCID·DOI·라이선스, `CITATION.cff` |
-| [타임머신](docs/citation/time-machine.md) | Git 기록으로 이전 판 보기와 비교 |
-| [판 보관](docs/citation/archive.md) | 인용한 시점의 페이지를 그림까지 그대로 보관 |
+| [정식 판본과 베타](docs/citation/archive.md) | `CITATION.cff`의 `version`으로 판을 고정하고, 앞 판과 비교하기 |
+| [AI 도구용 안내](docs/setup/llms.md) | `llms.txt`와 문서별 Markdown을 자동으로 만들기 |
 | [정정과 철회](docs/citation/corrections.md) | 고치거나 거둔 결과를 문서 위와 모은 페이지에 알리기 |
 | [버전과 자료 묶음](docs/citation/release.md) | 태그를 올리면 GitHub Release에 자료 ZIP을 붙이기, Zenodo로 DOI 받기 |
 | [인쇄와 링크 미리보기](docs/citation/print.md) | 「인쇄·PDF」 버튼, PDF로 저장할 때의 모습, 메신저 미리보기 |

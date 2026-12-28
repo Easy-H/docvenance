@@ -8,7 +8,7 @@ import { sourcesOf } from './datadict.js';
 import { fileKind, linkTarget, parse, plainInline, slugger, urlsIn } from './markdown.js';
 import { frontMatter } from './paper.js';
 import { esc, isOutside, join, loose, quote, relative, unesc } from './text.js';
-import { git, show } from './timemachine.js';
+import { git, show } from './gitlog.js';
 
 const isData = f => /\.(csv|tsv|json|geojson|topojson|kml|gpx|ipynb)$/i.test(f) && fileKind(f) !== 'graph';
 

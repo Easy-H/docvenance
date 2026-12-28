@@ -39,7 +39,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `embeds.test.js` | 펼친 파일과 정적 그림 |
 | `browser.test.js`, `browser-embeds.test.js` | Chrome에서 본 화면 동작 |
 | `timemachine.test.js` | 이전 판과 인용한 주소 |
-| `archive.test.js` | 보관한 판이 함께 쓰는 파일, 사이트 크기 |
+| `editions.test.js`, `archive.test.js`, `store.test.js` | 판본 발행과 베타, 판이 함께 쓰는 파일, 사이트 크기, Release에 저장하기 |
 | `datadict.test.js`, `usage.test.js`, `data-feed.test.js`, `bundle.test.js` | 데이터 검사, 데이터가 쓰인 곳, 데이터 피드, 자료 묶음 |
 | `corrections.test.js`, `rows.test.js`, `aliases.test.js` | 정정과 철회, 표의 행 인용, 다른 표기 검색 |
 | `static.test.js` | 접수처와 외부 서비스 없이 되는지, 인용한 판이 남는지 |
@@ -60,7 +60,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `markdown.js`, `dollarmath.js` | Markdown 문법, 상호 참조, 파일 펼치기, 수식 |
 | `jssnap.js` | 펼친 파일의 정적 그림(Chrome) |
 | `preview.js`, `server.js` | 미리보기 |
-| `timemachine.js`, `matcher.js`, `datadiff.js`, `archive.js` | 이전 판 보기와 비교, 데이터에서 바뀐 값, 판 보관 |
+| `editions.js`, `archive.js`, `store.js`, `diff.js`, `matcher.js`, `datadiff.js`, `gitlog.js` | 판 발행과 비교, 보관, 데이터에서 바뀐 값, git 읽기 |
 | `usage.js`, `corrections.js`, `bundle.js` | 데이터가 쓰인 곳과 다시 읽을 절, 정정과 철회, Release의 자료 묶음 |
 | `size.js` | 사이트 크기 |
 | `bib.js`, `csvtable.js`, `datadict.js`, `notebook.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, 열 설명과 값 검사, Jupyter 노트북, 사이트맵과 피드, 저자와 DOI |

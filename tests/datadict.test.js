@@ -1,6 +1,5 @@
 // 데이터 사전(datapackage.json): 열 설명 보이기와 값 검사.
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
@@ -129,13 +128,19 @@ test('잘못 적은 datapackage.json도 빌드를 막지 않는다', async () =>
 });
 
 browserTest('열 설명은 접혀 있고, 옛 판에서는 그때의 설명을 보이며, 펼쳐 둔 것만 인쇄한다', async open => {
-  const make = maker(), files = title => ({ 'README.md': DOC + title, 'g.vl.json': GRAPH, 'data/a.csv': CSV, 'configure.yaml': 'time_machine: true\n',
+  const make = maker(), files = title => ({ 'README.md': DOC + title, 'g.vl.json': GRAPH, 'data/a.csv': CSV, 'CITATION.cff': `version: "${title === '옛 이름' ? 1 : 2}"\n`,
     'data/datapackage.json': pack({ path: 'a.csv', schema: { fields: [FIELDS[0], { ...FIELDS[1], title }] } }) });
-  for (const title of ['옛 이름', '새 이름']) { writeFiles(make.docs, files(title)); commit(make.docs, title); }
-  const r = await make({}, ['--no-stills']), page = await open('', { network: true });
-  const old = readdirSync(join(r.out, '_history')).map(f => read(r.out, '_history', f)).join('\n');
-  assert.ok(old.includes('옛 이름: 승 ÷'));
-  await page.goto((await serve(r.out)).replace(/repo\/$/, 'out/'));
+  let r;
+  for (const title of ['옛 이름', '새 이름']) {
+    writeFiles(make.docs, files(title));
+    commit(make.docs, title);
+    r = await make({}, ['--no-stills', '--archive', join(make.top, 'archive')]);
+    assert.equal(r.code, 0, r.said);
+  }
+  const page = await open('', { network: true }), url = (await serve(r.out)).replace(/repo\/$/, 'out/');
+  await page.goto(`${url}v/1/`);
+  await expect(page.locator('article .csv-table .data-dict dl')).toContainText('옛 이름');
+  await page.goto(url);
   const dict = page.locator('article .csv-table .data-dict');
   await expect(dict.locator('dl')).toBeHidden();
   await expect(dict).toBeHidden();  // 설명 옆의 메뉴에서 편다

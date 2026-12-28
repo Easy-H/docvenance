@@ -1,12 +1,12 @@
 // research-site preview: 저장하면 다시 만들어 새로고침하는지 본다.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { rmSync, writeFileSync } from 'node:fs';
+import { rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { CLI, tempDir, writeFiles } from './helpers.js';
+import { CLI, commit, git, tempDir, writeFiles } from './helpers.js';
 
 const DOCS = { 'README.md': '# 가\n\n첫 글\n\n[소리](a.mp3)\n\n[지도](a.geojson)\n', 'a.mp3': '0123456789', 'a.geojson': '{"type": "Point", "coordinates": [127, 37]}' };
 
@@ -56,6 +56,42 @@ test('저장하면 다시 만들어 새로고침한다', async t => {
   writeFiles(docs, { 'README.md': '# 가\n', '새 폴더/나.md': '# 나\n\n새 문서\n' });
   await p.until(async () => (await p.text(encodeURI('새 폴더/나/'))).includes('새 문서'), '새 문서가 보이지 않습니다');
   await p.stop();
+});
+
+test('커밋이 있으면 태그의 판과 /beta/를 배포본처럼 보이고, version을 올려 커밋하면 새 판이 보인다', async t => {
+  const docs = tempDir(), cff = v => `version: "${v}"\n`;
+  writeFiles(docs, { 'README.md': '# 가\n\n첫 판의 글\n', 'CITATION.cff': cff('1') });
+  commit(docs, '첫 판');
+  git(docs, 'tag', 'edition/1');
+  writeFiles(docs, { 'README.md': '# 가\n\n발행 뒤의 글\n' });
+  commit(docs, '고침');
+  writeFiles(docs, { 'README.md': '# 가\n\n저장만 한 글\n' });
+  const p = await start(t, docs);
+  assert.ok((await p.text()).includes('첫 판의 글'));
+  assert.ok((await p.text('v/1/')).includes('첫 판의 글'));
+  assert.ok((await p.text('beta/')).includes('저장만 한 글'));
+
+  writeFiles(docs, { 'CITATION.cff': cff('2') });
+  commit(docs, '판올림');
+  await p.until(async () => (await p.text('v/2/')).includes('저장만 한 글'), '새 판이 보이지 않습니다');
+  assert.ok((await p.text()).includes('저장만 한 글') && (await p.text('v/1/')).includes('첫 판의 글'));
+  // 다시 띄우거나 커밋해도 만든 판은 다시 만들지 않는다.
+  git(docs, 'tag', 'edition/2');
+  const made = () => ['1', '2'].map(v => statSync(join(docs, '_build/preview/archive', v, 'index.html')).mtimeMs);
+  const before = made();
+  await p.stop();
+  writeFiles(docs, { 'README.md': '# 가\n\n셋째 글\n' });
+  commit(docs, '또 고침');
+  const next = await start(t, docs);
+  assert.ok((await next.text('beta/')).includes('셋째 글') && (await next.text()).includes('저장만 한 글'));
+  assert.deepEqual(made(), before);
+  await next.stop();
+  // 빌드 조건이 다르면 다시 만든다.
+  const other = await start(t, docs, '--repo', 'other/repo');
+  assert.notDeepEqual(made(), before);
+  await other.stop();
+  assert.equal(git(docs, 'worktree', 'list').toString().trim().split('\n').length, 1);
+  assert.equal(git(docs, 'status', '--porcelain').toString(), '');
 });
 
 test('사이트를 만들 수 없으면 앞의 것을 그대로 보인다', async t => {

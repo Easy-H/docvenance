@@ -1,11 +1,11 @@
 // 정정과 철회: configure.yaml의 corrections에 적은 것을 그 문서의 맨 위와, 날짜순으로 모은 페이지(_corrections/)에 보인다.
-// 사유는 일반 Markdown 문서에 쓴다. 이미 보관한 판은 고치지 않는다.
+// 사유는 일반 Markdown 문서에 쓴다. 발행한 판의 원문은 고치지 않고, 안내만 배포할 때마다 덧붙인다.
 import { esc, isObject, normal } from './text.js';
 
 /** 모은 페이지의 폴더. _로 시작하는 것은 사이트에 넣지 않으므로 연구 저장소의 파일과 겹치지 않는다. */
 export const PAGE = '_corrections';
 const TYPES = { correction: '정정', retraction: '철회' };
-const KEYS = ['doc', 'type', 'date', 'notice', 'versions', 'replacement'];
+const KEYS = ['doc', 'type', 'date', 'notice', 'versions', 'editions', 'replacement'];
 
 /** 모은 페이지에서 그 문서의 이력이 있는 자리. 보관한 판이 가리키므로 바꾸지 않는다. page는 문서의 페이지 폴더다. */
 export const anchorOf = page => `doc-${page === '.' ? '' : page}`;
@@ -37,16 +37,19 @@ export function read(given, docs, warn) {
     else if (!docs.has(file('notice'))) wrong.push(`notice 문서 ${c.notice}가 없습니다`);
     if (c.replacement != null && !docs.has(file('replacement'))) wrong.push(`replacement 문서 ${c.replacement}가 없습니다`);
     if (!Array.isArray(versions) || !versions.every(v => typeof v === 'string' && /^[0-9a-f]{7,40}$/i.test(v))) wrong.push('versions에는 커밋 해시를 7자 이상, 따옴표로 감싸 목록으로 적습니다');
+    const editions = c.editions ?? [];
+    if (!Array.isArray(editions) || !editions.every(v => typeof v === 'string' && v.trim())) wrong.push('editions에는 영향받은 판 번호를 따옴표로 감싸 목록으로 적습니다');
     if (wrong.length) for (const w of wrong) warn(`${where}: ${w}`);
-    else out.push({ doc: file('doc'), type: c.type, date, notice: file('notice'), versions: versions.map(v => v.toLowerCase()), replacement: file('replacement') });
+    else out.push({ doc: file('doc'), type: c.type, date, notice: file('notice'), versions: versions.map(v => v.toLowerCase()), editions: editions.map(v => v.trim()), replacement: file('replacement') });
   });
   return out.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 }
 
 const time = date => `<time datetime="${date}">${date}</time>`;
-/** link(문서)는 그 문서로 가는 링크, version(문서, 커밋)은 그 판의 주소다. */
-const details = (c, { link, version }) => [`사유: ${link(c.notice)}`,
+/** link(문서)는 그 문서로 가는 링크, version(문서, 커밋)은 그 판의 주소다. edition(문서, 판 번호)은 그 판의 주소이고, 모르면 비운다. */
+const details = (c, { link, version, edition = () => '' }) => [`사유: ${link(c.notice)}`,
   ...(c.versions.length ? [`영향받은 판: ${c.versions.map(v => `<a href="${esc(version(c.doc, v))}">${esc(v.slice(0, 7))}</a>`).join(', ')}`] : []),
+  ...(c.editions.length ? [`영향받은 판본: ${c.editions.map(v => edition(c.doc, v) ? `<a href="${esc(edition(c.doc, v))}">${esc(v)}</a>` : esc(v)).join(', ')}`] : []),
   ...(c.replacement ? [`대신 볼 문서: ${link(c.replacement)}`] : [])].join(' · ');
 
 /** 문서 맨 위의 안내. 철회를 먼저 적는다. 보관한 판의 안내와 같은 모양(old-version)이라 타임머신으로 옛 판을 볼 때도 남는다(site.js). */

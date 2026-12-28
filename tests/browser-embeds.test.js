@@ -1,6 +1,5 @@
 // 화면 동작: 펼친 파일(지도, 그래프, 악보, 3D 모델 등)과 밖에서 불러오는 라이브러리.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect } from 'playwright/test';
@@ -153,14 +152,13 @@ browserTest('악보, 구조식, 화학식', async open => {
 
 // 여러 판이 함께 쓰는 파일(v/_objects)이 제자리에서 열리는지 본다.
 browserTest('보관한 판의 지도와 펼친 파일', async open => {
-  const kept = JSON.parse(readFileSync(join(site.out, 'v/index.json'), 'utf8'));
   for (const [name, draws] of [['기능', '.rs-map path[aria-label="국내성"]'], ['자료', '.rs-map path[aria-label="출발지"]']]) {
     const page = await open('', { network: true }), missing = [], used = [];
     page.on('response', r => {
       if (!r.url().includes('/v/')) return;
       (r.ok() || r.status() === 304 || r.status() === 206 ? used : missing).push(r.url());
     });
-    await page.goto(`${page.url()}v/${kept[name].at(-1).version}/${encodeURIComponent(name)}/`);
+    await page.goto(`${page.url()}v/1/${encodeURIComponent(name)}/`);
     await expect(page.locator(draws).first()).toBeAttached(SLOW);
     if (name === '자료') await expect(page.locator('[id="두-쪽-문서"] canvas')).toBeAttached(SLOW);
     assert.deepEqual(missing, []);

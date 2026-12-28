@@ -5,7 +5,7 @@
 #   permissions: { contents: write }
 #   jobs:
 #     release:
-#       uses: Easy-H/research-site-kit/.github/workflows/release.yml@main
+#       uses: Easy-H/research-site-kit/.github/workflows/release.yml@v2
 
 name: 자료 묶음과 Release
 
@@ -23,7 +23,7 @@ on:
       site_ref:
         description: 빌더의 브랜치나 태그
         type: string
-        default: main
+        default: v2
       dry_run:
         description: true면 묶기만 하고 Release를 만들지 않는다. 만든 것은 release 아티팩트로 남는다
         type: boolean
