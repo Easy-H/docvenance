@@ -1,0 +1,57 @@
+// 만든 사이트를 보관 폴더에 고정한다.
+import { cpSync, mkdirSync } from 'node:fs';
+import { dirname, join as path } from 'node:path';
+import { esc, join, quote, relative, suffix, unesc } from '../shared/text.js';
+import { filesIn, resolveUrl, share } from './archive.js';
+import { ATTR, DETAIL, MD_LINK, read, write } from './common.js';
+
+const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
+const CODE = ['assets/site.js', 'assets/style.css'], MAP = ['assets/map.js', 'assets/land.json'];  // site.js는 map.js를 제 옆에서 찾는다
+
+/** 만든 사이트 tree를 <보관 폴더>/<판>/에 고정한다. 큰 파일과 화면 코드는 함께 쓰는 자리로 옮기고, 그 주소로 고쳐 적는다. */
+export function freeze(folder, tree, edition, fixed, latest) {
+  const moved = new Map(), all = filesIn(tree);
+  const code = [...CODE, ...all.filter(f => MAP.includes(f))], codeAt = share(folder, tree, code);
+  for (const p of code) moved.set(p, join(codeAt, p.split('/').at(-1)));
+  for (const p of all) {
+    if (SHARED.has(suffix(p)) && !fixed.has(p)) moved.set(p, join(share(folder, tree, [p]), p.split('/').at(-1)));
+  }
+  for (const p of ['feed.xml', 'data-feed.xml']) moved.set(p, p);  // 피드는 기본 주소의 것을 구독한다
+  const to = path(folder, edition.dir), here = join('v', edition.dir);
+  for (const file of all) {
+    if (moved.has(file) || file === 'sitemap.xml') continue;
+    const dir = join(file, '..'), real = join(here, dir);
+    const moveTo = (url, encode) => {
+      const p = resolveUrl(dir, url);
+      return p !== null && moved.has(p) ? encode(quote(relative(moved.get(p), real)) + unesc(url).slice(unesc(url).split(/[?#]/)[0].length)) : null;
+    };
+    const attrs = text => text.replace(ATTR, (whole, attr, value) => {
+      const next = moveTo(value, esc);
+      return next === null ? whole : `${attr}="${next}"`;
+    });
+    let out = null;
+    if (file.endsWith('.html')) {
+      out = attrs(read(path(tree, file)));
+      if (file.endsWith('index.html')) {
+        const page = file.slice(0, -'index.html'.length);
+        out = out.replace('</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(latest + quote(page, '/'))}">\n</head>`)
+          .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${esc(edition.version)} 판(${edition.date})입니다. <a href="rs-top:${esc(quote(page, '/'))}">최신 판 보기</a> · <a href="rs-top:versions/">판본 목록</a></p>\n`);
+      }
+    } else if (file.endsWith('.md') || file === 'llms.txt') {
+      out = read(path(tree, file)).replace(MD_LINK, (whole, open, url) => {
+        const next = moveTo(url, x => x);
+        return next === null ? whole : open + next;
+      });
+    } else if (file.endsWith('_diff.json')) {
+      const diff = JSON.parse(read(path(tree, file)));
+      if (diff.html) diff.html = attrs(diff.html);
+      out = JSON.stringify(diff);
+    }
+    if (out === null) {
+      mkdirSync(dirname(path(to, file)), { recursive: true });
+      cpSync(path(tree, file), path(to, file), { preserveTimestamps: true });
+    } else write(path(to, file), out);
+  }
+  const data = Object.fromEntries(Object.entries(edition.detail.data).map(([file, d]) => [file, { ...d, path: moved.has(file) ? moved.get(file).slice('v/'.length) : `${edition.dir}/${file}` }]));
+  write(path(to, DETAIL), JSON.stringify({ ...edition.detail, data }));
+}

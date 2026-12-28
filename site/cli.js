@@ -3,8 +3,8 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { pagesUrl, Problem } from './text.js';
-import { git } from './gitlog.js';
+import { pagesUrl, Problem } from './shared/text.js';
+import { git } from './shared/gitlog.js';
 
 const HELP = `쓰는 법
   docvenance init [문서 폴더]      사이트를 붙이는 워크플로와 설정 파일을 만든다. 이미 있는 파일은 그대로 둔다
@@ -78,15 +78,15 @@ async function main([command, ...args]) {
   const repo = values.repo ?? originOf(docs) ?? (command === 'preview' ? `local/${basename(docs)}` : '');
   if (!/^[^/]+\/[^/]+$/.test(repo)) throw new Problem('--repo에 GitHub 저장소를 주인/이름으로 적으세요');
   if (command === 'build') {
-    const { build } = await import('./build.js');
+    const { build } = await import('./build/index.js');
     const options = { docs, repo, endpoint, out: values.out ?? '_build/site', base: values.base, stills: !values['no-stills'], quiet: values.quiet };
     let good;
     if (values.archive) {
-      const { deploy } = await import('./editions.js');
+      const { deploy } = await import('./editions/index.js');
       good = await deploy({ ...options, archive: values.archive, publish: !values['no-publish'], noticesOnly: values['notices-only'], local: values.local });
     } else {
       // 로컬과 PR 검증은 판을 발행하지 않고 상태만 알린다.
-      const { versionAt, versionNote } = await import('./editions.js'), now = versionAt(docs, 'HEAD');
+      const { versionAt, versionNote } = await import('./editions/index.js'), now = versionAt(docs, 'HEAD');
       if (now.file && !now.off && !options.quiet) console.log(`${versionNote(now)}. 발행은 배포할 때 합니다`);
       good = await build(options);
     }
@@ -95,7 +95,7 @@ async function main([command, ...args]) {
     return good;
   }
   if (command === 'bundle') {
-    const { bundle } = await import('./bundle.js'), version = values.version ?? git(docs, 'describe', '--tags', '--always', '--abbrev=10')?.toString().trim() ?? '';
+    const { bundle } = await import('./output/bundle.js'), version = values.version ?? git(docs, 'describe', '--tags', '--always', '--abbrev=10')?.toString().trim() ?? '';
     const made = bundle({ docs, repo, version, out: values.out ?? '_build/release' });
     if (!values.out && !existsSync('_build/.gitignore')) writeFileSync('_build/.gitignore', '*\n');
     if (made.zip) console.log(`${made.files.length}개 파일 → ${made.zip}`);
@@ -103,7 +103,7 @@ async function main([command, ...args]) {
   }
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Problem(`--port의 값이 잘못되었습니다: ${values.port}`);
-  const { preview } = await import('./preview.js');
+  const { preview } = await import('./preview/preview.js');
   await preview({ docs, repo, endpoint, port, open: !values['no-open'] });
   return null;  // Ctrl+C를 누를 때까지 돌아간다
 }

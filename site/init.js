@@ -1,7 +1,7 @@
 // docvenance init: 문서 저장소에 사이트를 붙이는 파일을 만든다. 이미 있는 파일은 고치지 않는다.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { git } from './gitlog.js';
+import { git } from './shared/gitlog.js';
 
 const scalar = s => /^[\p{L}\p{N}_./-]+$/u.test(s) ? s : JSON.stringify(s);
 

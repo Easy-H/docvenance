@@ -28,7 +28,7 @@ npx github:Easy-H/docvenance#v2 preview
 
 ```
 .github/workflows/build.yml  재사용 워크플로. 문서 저장소가 호출하면 사이트를 만들어 그 저장소의 GitHub Pages에 올린다
-site/                        사이트 빌더(명령 cli.js, build.js와 기능별 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
+site/                        사이트 빌더(명령 cli.js, 역할별 폴더의 모듈, template.html, assets/). 목차 자동 생성, 검색, 오른쪽 아래 「!」 제안하기
 relay/                       접수처(Cloudflare Worker). 폼 내용을 받아 이슈를 만든다
 docs/                        기능별 문서
   setup/                     시작과 설정

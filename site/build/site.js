@@ -1,0 +1,124 @@
+// 사이트의 주소 규칙, 문서끼리의 링크, 왼쪽과 오른쪽의 목차.
+import { basename } from 'node:path';
+import { lineIn } from '../shared/report.js';
+import { compare, compareAll, esc, isOutside, join, normal, parent, quote, relative, unesc, unquote } from '../shared/text.js';
+import { siteUrl } from './config.js';
+
+const FOLDER_NAMES = {
+  cases: '사례', sources: '자료', primary: '1차 사료', literature: '연구 문헌', data: '데이터', analysis: '분석', fetch: '수집',
+};
+
+export const nfc = s => s.normalize('NFC');
+export const blobUrl = (repo, commit, p, kind = 'blob') => `https://github.com/${repo}/${kind}/${commit}/${quote(p)}`;
+
+/** 한 번의 빌드에서 바뀌지 않는 것: 저장소 이름, 문서와 파일, 설정, 주소 규칙 */
+export class Site {
+  constructor(repo, place, cfg, titles, md, other) {
+    Object.assign(this, { repo, place, cfg, titles, md: new Set(md), files: new Set(other), home: null });
+    this.dirs = new Set();
+    for (const f of [...md, ...other]) for (let d = parent(f); d !== '.'; d = parent(d)) this.dirs.add(d);
+    this.url = siteUrl(cfg, repo);
+    this.hidden = new Set(cfg.nav.hide.map(normal));
+  }
+
+  /** 문서 폴더에서 본 경로 → 저장소 맨 위에서 본 경로. 저장소 밖이면 '..'로 시작한다. */
+  source(p) {
+    return join(this.place.prefix, p);
+  }
+
+  /** GitHub에 있는 파일의 주소 */
+  github(p, commit = this.ref, kind = 'blob') {
+    return blobUrl(this.repo, commit, this.source(p), kind);
+  }
+
+  /** 문서의 페이지 폴더 */
+  page(md) {
+    if (this.home && md === this.home) return '.';
+    if (this.home && md === 'README.md') return 'readme';
+    return basename(md) === 'README.md' ? parent(md) : md.replace(/\.md$/, '');
+  }
+
+  pageUrl(md) {
+    const page = this.page(md);
+    return this.url + (page === '.' ? '' : page + '/');
+  }
+
+  /** page 폴더에서 그 문서로 가는 상대 주소(끝에 /). */
+  linkTo(md, page) {
+    const r = relative(this.page(md), page);
+    return r === '.' ? './' : r + '/';
+  }
+
+  /** 상대 링크를 사이트 주소로 바꾼다. missing(경로)이 있으면 찾을 수 없는 링크를 그 주소로 잇고 경고하지 않는다.
+   *  문서 폴더 밖의 파일은 사이트에 없으므로 GitHub의 그 파일로 잇는다. */
+  rewriteLinks(body, src, { warn = () => {}, page = this.page(src), missing, source = '' } = {}) {
+    const seen = new Map();
+    const target = (rel, attr) => {
+      if (this.md.has(rel)) return this.linkTo(rel, page);
+      if (this.dirs.has(rel) && this.md.has(join(rel, 'README.md'))) return this.linkTo(join(rel, 'README.md'), page);
+      if (this.files.has(rel)) return relative(rel, page);
+      if (this.dirs.has(rel)) return this.github(rel, this.ref, 'tree');
+      const outside = this.source(rel).startsWith('..');
+      if (missing) return outside ? '#' : missing(rel);
+      const kind = outside || !rel.startsWith('..') ? null : this.place.kindOf(this.source(rel));
+      if (!kind) return null;
+      return this.source(rel) === '.' ? `https://github.com/${this.repo}` : this.github(rel, this.ref, attr === 'src' ? 'raw' : kind);
+    };
+    return body.replace(/(href|src)="([^"]*)"/g, (whole, attr, value) => {
+      const url = unesc(value);
+      if (!url || url[0] === '#' || isOutside(url)) return whole;
+      const cut = url.indexOf('#'), rel = join(parent(src), unquote(cut < 0 ? url : url.slice(0, cut))), known = rel.startsWith('..') || this.md.has(rel) || this.dirs.has(rel) || this.files.has(rel);
+      const to = target(rel, attr);
+      if (to === null) {
+        const plain = unquote(url), nth = seen.get(url) ?? 0, name = basename(plain.split('#')[0]);
+        seen.set(url, nth + 1);
+        const found = [...this.md, ...this.files].find(f => basename(f).toLowerCase() === name.toLowerCase());
+        warn(`${src}: ${lineIn(source, [url, plain], nth)}찾을 수 없는 링크 ${url}`,
+          found ? `${relative(found, parent(src))}를 가리키려던 것인지 확인합니다` : '파일 이름과 대소문자를 확인합니다. 경로는 이 문서가 있는 폴더를 기준으로 적습니다(예: ../notes.md)');
+        return whole;
+      }
+      return `${attr}="${esc(to + (known && to !== '#' && cut >= 0 && cut < url.length - 1 ? url.slice(cut) : ''))}"`;
+    }).replace(/<a href="(https?:\/\/[^"]*)"/g, '<a href="$1" target="_blank" rel="noopener"');  // 바깥 링크는 새 탭으로
+  }
+
+  /** [{title, md 또는 null, children}] */
+  tree() {
+    const folders = { ...FOLDER_NAMES, ...this.cfg.nav.folders }, order = this.cfg.nav.order.map(String);
+    const shown = [...this.md].filter(p => !this.hidden.has(p));
+    const item = (md, title = this.titles.get(md)) => ({ title, md, children: [] });
+    const walk = (dir, top) => {
+      const inside = shown.filter(p => top || p.startsWith(dir + '/')).map(p => ({ p, rest: top ? p : p.slice(dir.length + 1) }));
+      // 확장자를 뺀 이름으로 정렬해 본문(x.md)이 보조 문서(x-연구-자료.md)보다 앞에 온다.
+      const items = inside.filter(({ p, rest }) => !rest.includes('/') && rest !== 'README.md' && p !== this.home)
+        .map(({ p }) => p).sort((a, b) => compare(a.slice(0, -3), b.slice(0, -3))).map(p => item(p));
+      if (top && shown.includes('README.md') && this.home !== 'README.md') items.unshift(item('README.md', '소개'));
+      if (top && this.home && shown.includes(this.home)) items.unshift(item(this.home));
+      const sections = [];
+      for (const name of [...new Set(inside.filter(({ rest }) => rest.includes('/')).map(({ rest }) => rest.split('/')[0]))].sort(compare)) {
+        const sub = join(dir, name), readme = join(sub, 'README.md'), children = walk(sub, false);
+        if (shown.includes(readme)) sections.push({ name, title: this.titles.get(readme), md: readme, children });
+        else if (children.length) sections.push({ name, title: String(folders[name] ?? name), md: null, children });
+      }
+      // 절은 configure.yaml의 nav.order 순서, 나머지는 보이는 이름 순서(예: 1차 사료, 연구 문헌)로 둔다.
+      const rank = ({ name, title }) => [order.includes(name) ? order.indexOf(name) : order.length, title];
+      return [...items, ...sections.sort((a, b) => compareAll(rank(a), rank(b)))];
+    };
+    return walk('.', true);
+  }
+
+  navHtml(tree, current) {
+    const page = this.page(current);
+    const contains = items => items.some(x => x.md === current || contains(x.children));
+    const walk = items => items.map(({ title, md, children }) => {
+      const link = md ? `<a href="${this.linkTo(md, page)}"${md === current ? ' aria-current="page"' : ''}>${esc(title)}</a>` : `<span>${esc(title)}</span>`;
+      if (!children.length) return `<li>${link}</li>`;
+      return `<li class="section"><details${md === current || contains(children) ? ' open' : ''}><summary>${link}</summary><ul>${walk(children)}</ul></details></li>`;
+    }).join('');
+    return `<ul>${walk(tree)}</ul>`;
+  }
+}
+
+export function tocHtml(toc) {
+  if (!toc.length) return '';
+  return `<p class="toc-title">이 문서의 목차</p><ul>${toc.map(({ level, slug, text }) => `<li class="l${level}"><a href="#${esc(slug)}">${esc(text)}</a></li>`).join('')}</ul>`;
+}

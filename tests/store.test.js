@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, rmSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
-import { filesIn } from '../site/archive.js';
+import { filesIn } from '../site/editions/archive.js';
 import { commit, git, maker, read, ROOT, writeFiles } from './helpers.js';
 
 // releases.json에 Release를 적고, 첨부파일은 <id>/에 둔다. 공개하면 원격 저장소에 태그가 생긴다.

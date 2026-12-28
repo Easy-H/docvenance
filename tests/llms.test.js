@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { publicMarkdown } from '../site/llms.js';
+import { publicMarkdown } from '../site/output/llms.js';
 import { commit, maker, read, writeFiles } from './helpers.js';
 
 test('주석을 빼고 링크만 바꾼다. 코드 안은 그대로 둔다', () => {

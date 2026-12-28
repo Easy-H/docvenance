@@ -67,22 +67,19 @@ git push -f origin refs/tags/v2
 
 ## 빌더 구조
 
-사이트 생성기를 쓰지 않고 `site/build.js`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it`과 각주 확장, 설정 파일용 `yaml`, XML 검사용 `saxes`, HTML 글자 참조용 `entities`, 정적 그림용 `playwright-core`다.
+사이트 생성기를 쓰지 않고 `site/build/`가 직접 만든다. 외부 패키지는 Markdown 변환용 `markdown-it`과 각주 확장, 설정 파일용 `yaml`, XML 검사용 `saxes`, HTML 글자 참조용 `entities`, 정적 그림용 `playwright-core`다.
 
-| 파일 | 하는 일 |
+`site/` 맨 위에는 명령(`cli.js`, `init.js`), 워크플로가 부르는 `store.js`(Release에 저장하기), `template.html`, 화면 코드 `assets/`가 있고, 나머지는 역할별 폴더에 있다.
+
+| 폴더 | 하는 일 |
 | --- | --- |
-| `cli.js`, `init.js` | 명령과 옵션, 문서 저장소에 붙이는 파일 만들기 |
-| `build.js` | 설정, 목차, 페이지, 역링크, 검색 색인 |
-| `markdown.js`, `dollarmath.js` | Markdown 문법, 상호 참조, 파일 펼치기, 수식 |
-| `jssnap.js` | 펼친 파일의 정적 그림(Chrome) |
-| `preview.js`, `server.js` | 미리보기 |
-| `llms.js` | `llms.txt`와 문서별 Markdown |
-| `report.js`, `text.js` | 고칠 곳을 알리는 글, 여러 모듈이 함께 쓰는 글·주소·경로 함수 |
-| `editions.js`, `archive.js`, `store.js`, `diff.js`, `matcher.js`, `datadiff.js`, `gitlog.js` | 판 발행과 비교, 보관, 데이터에서 바뀐 값, git 읽기 |
-| `usage.js`, `corrections.js`, `bundle.js` | 데이터가 쓰인 곳과 다시 읽을 절, 정정과 철회, Release의 자료 묶음 |
-| `size.js` | 사이트 크기 |
-| `bib.js`, `csvtable.js`, `datadict.js`, `notebook.js`, `feed.js`, `paper.js` | 참고문헌, CSV 표, 열 설명과 값 검사, Jupyter 노트북, 사이트맵과 피드, 저자와 DOI |
-
+| `build/` | 사이트 한 벌 만들기. `index.js`가 순서를 정한다. 설정(`config.js`), 문서 모으기(`project.js`, `sources.js`), 주소와 목차(`site.js`), 본문(`documents.js`, `body.js`), 페이지(`template.js`, `pages.js`, `meta.js`, `backlinks.js`), 검색·피드 같은 전체 파일(`outputs.js`), 외부 라이브러리 태그(`libs.js`), 정적 그림 채우기(`snaps.js`) |
+| `markdown/` | `index.js`가 문법을 등록한다. GitHub 문법(`github.js`), 코드·수식 블록(`blocks.js`, `dollarmath.js`), 상호 참조와 번호(`refs.js`, `numbering.js`), 파일 펼치기(`embeds.js`, `check.js`, `files.js`, `notebook.js`), 문서 사이의 링크(`links.js`) |
+| `data/` | CSV 표, 열 설명과 값 검사, 데이터에서 바뀐 값, 데이터가 쓰인 곳과 다시 읽을 절, 참고문헌 |
+| `editions/` | 판 발행(`publish.js`, `version.js`), 비교(`compare.js`, `diff.js`, `matcher.js`), 고정과 보관(`freeze.js`, `archive.js`), 마지막 판과 베타 모으기(`release.js`, `assemble.js`), 정정과 철회(`corrections.js`) |
+| `output/` | `llms.txt`와 문서별 Markdown, 사이트맵과 피드, 저자와 DOI, Release의 자료 묶음, 사이트 크기 |
+| `preview/` | 미리보기와 서버, 펼친 파일의 정적 그림(Chrome) |
+| `shared/` | 고칠 곳을 알리는 글, 글·주소·경로 함수, git 읽기 |
 
 - 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 문서 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.

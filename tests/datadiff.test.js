@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { browserTest } from './browser.js';
-import { compareTables } from '../site/datadiff.js';
+import { compareTables } from '../site/data/datadiff.js';
 import { commit, maker, read, serve, writeFiles } from './helpers.js';
 
 const table = text => { const [names, ...rows] = text.trim().split('\n').map(l => l.split(',')); return { names, rows }; };

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
-import { filesIn } from '../site/archive.js';
+import { filesIn } from '../site/editions/archive.js';
 import { RESULTS, search } from './browser.js';
 import { commit, maker, read, serve, writeFiles } from './helpers.js';
 
