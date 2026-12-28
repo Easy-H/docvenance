@@ -3,10 +3,16 @@
 3D 파일을 가리키는 링크만 한 문단에 적으면 그 자리에서 돌려 볼 수 있다. GitHub에서는 보통 링크로 보인다. `.stl`은 링크를 열면 GitHub도 3D로 보여 준다.
 
 ```markdown
-[청동 거울](models/mirror.glb)
+[사각뿔](models/pyramid.glb)
 
-[크람빈의 구조](molecules/1crn.pdb)
+[나선 구조](molecules/helix.pdb)
 ```
+
+위처럼 적으면 아래처럼 보인다.
+
+[사각뿔](models/pyramid.glb)
+
+[나선 구조](molecules/helix.pdb)
 
 | 파일 | 형식 | 알맞은 때 |
 | --- | --- | --- |
