@@ -1,13 +1,21 @@
-# 브라우저만으로 시작하기
+# 코드를 몰라도 시작하기
 
-프로그램을 설치하거나 명령어를 치지 않고, GitHub 웹 화면에서 문서를 써서 사이트를 만든다. [Markdown](https://docs.github.com/ko/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax)으로 글을 쓰면 되고, 처음 설정은 한 번만 한다.
+프로그램을 짜지 않고 문서를 써서 사이트를 만든다. [Markdown](https://docs.github.com/ko/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax)으로 글을 쓰면 되고, 처음 설정은 브라우저에서 한 번만 한다.
+
+그다음 글을 쓰는 방법은 두 가지다.
+
+| 방법 | 준비 | 맞는 경우 |
+| --- | --- | --- |
+| **GitHub Desktop + VS Code**(권장) | 두 프로그램 설치 | 꾸준히 쓰거나, 긴 글과 파일 여러 개를 다룰 때 |
+| 브라우저 | 없음 | 먼저 써 보거나, 오타를 바로 고칠 때 |
 
 알아 둘 말은 세 가지다.
 
 | 말 | 뜻 |
 | --- | --- |
 | 저장소(repository) | 문서와 그림을 담아 두는 폴더. 고친 이력이 함께 남는다 |
-| 커밋(commit) | 고친 것을 저장하는 일. 저장하면 사이트에도 반영된다 |
+| 커밋(commit) | 고친 것을 이력에 남기는 일. 브라우저에서는 커밋하면 사이트에 반영된다 |
+| 푸시(push) | 내 컴퓨터의 커밋을 GitHub에 올리는 일. 올려야 사이트에 반영된다 |
 | Actions | 저장할 때마다 사이트를 만드는 GitHub의 자동 작업 |
 
 ## 처음 한 번
@@ -54,7 +62,42 @@
 
 몇 분 뒤 `https://<내 GitHub 이름>.github.io/<저장소 이름>/`에서 사이트가 열린다. 첫 화면은 `README.md`의 내용이다.
 
-## 글 쓰기
+## 내 컴퓨터에서 쓰기(권장)
+
+### 설치
+
+1. [GitHub Desktop](https://desktop.github.com): 문서를 내려받고 올린다. 설치한 뒤 GitHub 계정으로 로그인한다.
+2. [Visual Studio Code](https://code.visualstudio.com): 글을 쓰는 편집기다.
+
+### 쓰고 올리기
+
+1. GitHub Desktop에서 **File → Clone repository**를 누르고 만든 저장소를 고른다. 문서 폴더가 내 컴퓨터에 생긴다.
+2. **Open in Visual Studio Code**를 눌러 문서를 고치고 저장한다. 글 모양은 ⌘⇧V(Windows는 Ctrl+Shift+V)로 본다.
+3. GitHub Desktop으로 돌아와 왼쪽 아래 **Summary**에 무엇을 고쳤는지 적고 **Commit to main**을 누른다.
+4. **Push origin**을 누른다. 여기까지 해야 사이트에 반영된다.
+
+다른 곳에서도 고쳤다면(브라우저나 다른 컴퓨터) 쓰기 전에 **Fetch origin**을 누르고, **Pull origin**이 나오면 누른다.
+
+### 올리기 전에 사이트 모양 보기
+
+VS Code의 글 미리 보기에는 펼친 표, 그래프, 목차가 나오지 않는다. 올리기 전에 사이트 그대로 보려면 **Node.js와 Git이 필요하다.** 글만 쓰고 올릴 것이라면 설치하지 않아도 된다.
+
+1. [Node.js](https://nodejs.org/ko)의 LTS 버전(22 이상)을 설치한다.
+2. [Git](https://git-scm.com/downloads)을 설치한다. GitHub Desktop 안의 Git은 아래 명령에서 쓰지 못한다. Mac은 처음 `git`을 쓸 때 뜨는 설치 창을 따라도 된다.
+3. VS Code를 다시 켜고 **Terminal → New Terminal**을 누른 뒤 아래를 붙여 넣고 Enter를 누른다. `Ok to proceed?`라고 물으면 `y`를 누른다.
+
+   ```sh
+   npx github:Easy-H/docvenance#v2 preview
+   ```
+
+4. 브라우저에 사이트가 열린다. 파일을 저장할 때마다 새로고침된다. 끝내려면 터미널에서 `Ctrl+C`를 누른다.
+
+> [!TIP]
+> Windows에서 `npx.ps1`을 실행할 수 없다고 나오면, 터미널 창 오른쪽 위 `+` 옆의 화살표를 눌러 **Command Prompt**를 고르고 다시 실행한다.
+
+자세한 것은 [내 컴퓨터에서 미리 보기](preview.md)에 있다.
+
+## 브라우저에서 쓰기
 
 | 하려는 일 | 방법 |
 | --- | --- |
@@ -65,7 +108,7 @@
 | 그림 넣기 | **Add file → Upload files**로 올린 뒤 `![지도 설명](map.png)` |
 | 표 파일 보이기 | CSV 파일을 올리고 한 줄에 `[지역별 인구](population.csv)`만 적는다 |
 
-파일 이름에는 띄어쓰기를 넣지 않는 것이 편하다. 링크가 띄어쓰기에서 끊긴다.
+내 컴퓨터에서 쓸 때도 파일 이름과 링크를 적는 법은 같다. 파일은 폴더에 만들거나 옮겨 넣으면 된다. 파일 이름에는 띄어쓰기를 넣지 않는 것이 편하다. 링크가 띄어쓰기에서 끊긴다.
 
 저장하기 전에 편집 화면의 **Preview**를 눌러 모양을 볼 수 있다. 표 파일처럼 사이트에서만 펼쳐지는 것은 Preview에 링크로 보인다.
 

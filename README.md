@@ -10,7 +10,7 @@
 
 ## 시작하기
 
-코드를 다루지 않는다면 [브라우저만으로 시작하기](docs/setup/without-code.md)를 따라 한다. 설치할 것이 없다.
+코드를 다루지 않는다면 [코드를 몰라도 시작하기](docs/setup/without-code.md)를 따라 한다. 브라우저만으로도 시작할 수 있다.
 
 처음이라면 [문서 저장소에 사이트 붙이기](docs/setup/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
 
