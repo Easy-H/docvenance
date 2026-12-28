@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { appendFileSync, cpSync, existsSync, readFileSync, rmSync, truncateSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { test } from 'node:test';
-import { filesIn } from '../site/archive.js';
-import { report } from '../site/size.js';
+import { filesIn } from '../site/editions/archive.js';
+import { report } from '../site/output/size.js';
 import { commit, maker, read, tempDir, writeFiles } from './helpers.js';
 
 const MAP = '```geojson\n{"type": "Point", "coordinates": [127, 37]}\n```\n';

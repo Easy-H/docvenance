@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, cpSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { before, test } from 'node:test';
-import { take } from '../site/jssnap.js';
+import { take } from '../site/preview/jssnap.js';
 import { build, commit, exampleSite, maker, read, SITE, tempDir, writeFiles } from './helpers.js';
 
 let site;

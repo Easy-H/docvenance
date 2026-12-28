@@ -5,8 +5,8 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'no
 import { dirname, join, resolve } from 'node:path';
 import { before, test } from 'node:test';
 import { SaxesParser } from 'saxes';
-import { filesIn } from '../site/archive.js';
-import { linkedFiles } from '../site/build.js';
+import { filesIn } from '../site/editions/archive.js';
+import { linkedFiles } from '../site/build/sources.js';
 import { build, commit, exampleSite, git, maker, read, ROOT, run, SITE, tempDir, writeFiles } from './helpers.js';
 
 let site;
@@ -45,8 +45,8 @@ test('파일 링크에 미리보기의 종류를 붙인다', () => {
     { 'data/표.csv': 'csv', 'data/엑셀.csv': 'csv', 'data/셈.py': 'text', 'cases/지도.svg': 'image' });
 });
 
-test('화학식 확장(site.js)과 KaTeX(build.js)의 버전이 같다', () => {
-  const version = read(ROOT, 'site/build.js').match(/npm\/(katex@[\d.]+)\/dist/)[1];
+test('화학식 확장(site.js)과 KaTeX(build/libs.js)의 버전이 같다', () => {
+  const version = read(ROOT, 'site/build/libs.js').match(/npm\/(katex@[\d.]+)\/dist/)[1];
   assert.ok(read(ROOT, 'site/assets/site.js').includes(`${version}/dist/contrib/mhchem.min.js`));
 });
 

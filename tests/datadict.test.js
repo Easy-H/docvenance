@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { browserTest, choose } from './browser.js';
-import { check } from '../site/datadict.js';
+import { check } from '../site/data/datadict.js';
 import { commit, maker, read, serve, writeFiles } from './helpers.js';
 
 const table = text => { const [names, ...rows] = text.split('\n').map(l => l.split(',')); return { names, rows }; };

@@ -4,9 +4,9 @@ import { existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
-import { filesIn } from '../site/archive.js';
+import { filesIn } from '../site/editions/archive.js';
 import { browserTest } from './browser.js';
-import { createServer, listen } from '../site/server.js';
+import { createServer, listen } from '../site/preview/server.js';
 import { commit, git, maker, read, writeFiles } from './helpers.js';
 
 const cff = v => `cff-version: 1.2.0\nversion: "${v}"\n`;

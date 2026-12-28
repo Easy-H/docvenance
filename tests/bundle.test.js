@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { filesIn } from '../site/archive.js';
+import { filesIn } from '../site/editions/archive.js';
 import { commit, git, read, run, tempDir, writeFiles } from './helpers.js';
 
 const pack = (...resources) => JSON.stringify({ resources });
