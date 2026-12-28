@@ -93,4 +93,4 @@ number_sections: false            # true면 절 제목(H2부터)에 1, 1.1 같�
 
 ---
 
-[← 기능 차례](../../README.md#문서)
+[← 기능 차례](../README.md#문서)

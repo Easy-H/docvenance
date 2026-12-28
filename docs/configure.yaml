@@ -1,0 +1,4 @@
+# 사용 설명서 사이트(https://easy-h.github.io/docvenance/)의 설정.
+exclude: [operation/development.md, operation/principles.md]   # 빌더를 고치는 사람이 볼 문서는 GitHub에서 본다
+feedback:
+  mode: github-url   # 접수처 없이 GitHub의 새 이슈 화면을 연다

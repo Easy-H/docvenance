@@ -100,4 +100,4 @@ number_captions:            # 하나씩 정한다. 적지 않은 것은 true
 
 ---
 
-[← 기능 차례](../../README.md#문서)
+[← 기능 차례](../README.md#문서)
