@@ -75,11 +75,25 @@ git push -f origin refs/tags/v2
 - To roll back, write the commit that was `v2` before in place of `origin/main`. Note it with `git rev-parse v2` before moving.
 - If settings or addresses change incompatibly, leave `v2` and make a new tag (`v3`). Then also update the `site_ref` defaults of `build.yml` and `release.yml`, `site/init.js`, and `@v2` and `#v2` in the documents and `site/cli.js`.
 
+## Screen text
+
+Text shown on the site is written as `"key": "text"` in `site/locales/ko.json` and `en.json`. To change wording, edit only these files.
+
+| Used in | How it is called |
+| --- | --- |
+| Builder | `tr('cite.button')` |
+| Screen code (`assets/`) | `rsT('cite.button')`. The build writes the text of the language to `assets/strings.js` |
+| Template (`template.html`) | `{{cite.button}}` |
+
+- Add new text to both files under the same key. Placeholders such as `{name}` must match.
+- `tests/language.test.js` catches missing or unused keys and Korean written directly in screen code.
+- Build warnings and command messages are not kept here; they are written in Korean in the code.
+
 ## Builder layout
 
 No site generator is used; `site/build/` builds everything itself. External packages are `markdown-it` and its footnote extension for Markdown, `yaml` for configuration files, `saxes` for checking XML, `entities` for HTML character references, and `playwright-core` for static images.
 
-At the top of `site/` are the commands (`cli.js`, `init.js`), `store.js` called by the workflow (storing in Releases), `template.html` and the screen code in `assets/`; the rest is in folders by role.
+At the top of `site/` are the commands (`cli.js`, `init.js`), `store.js` called by the workflow (storing in Releases), `template.html`, the screen code in `assets/` and the screen text in `locales/`; the rest is in folders by role.
 
 | Folder | What it does |
 | --- | --- |

@@ -120,18 +120,18 @@ export function bundle({ docs, repo, version, out }, notice = s => console.log(`
 /** Release의 설명. 앞 버전(가까운 태그) 뒤로 바뀐 자료, 그 자료를 쓴 절, 새 정정과 철회를 적는다. */
 function notes({ docs, sha, tree, files, cfg, hidden, titles, pages, env, made, bytes }) {
   const out = [], code = p => `\`${p.replaceAll('`', '')}\``, md = s => s.replace(/[\\`*_[\]<>|]/g, '\\$&'), prev = git(docs, 'describe', '--tags', '--abbrev=0', '--exclude=edition/*', `${sha}^`)?.toString().trim();
-  if (made) out.push(`## ${tr('자료 묶음')}\n\n${tr('{zip}에 자료와 열 설명, 이용 조건 등 {count}개 파일({size})과 파일 목록 {manifest}이 있습니다. 커밋 {sha}의 내용입니다.', { zip: code(basename(made)), count: files.length, size: size(bytes), manifest: code(MANIFEST), sha: sha.slice(0, 10) })}`);
+  if (made) out.push(`## ${tr('bundle.title')}\n\n${tr('bundle.contents', { zip: code(basename(made)), count: files.length, size: size(bytes), manifest: code(MANIFEST), sha: sha.slice(0, 10) })}`);
   const old = prev ? treeOf(docs, prev) : null, was = new Set(old ? packedFiles([...old.names], old.read).files : []);
   if (old) {
-    const rows = [...files.filter(p => !was.has(p)).map(p => `- ${tr('추가')}: ${code(p)}`), ...files.filter(p => was.has(p) && !old.read(p)?.equals(tree.read(p))).map(p => `- ${tr('수정')}: ${code(p)}`),
-      ...[...was].filter(p => !files.includes(p)).map(p => `- ${tr('뺌')}: ${code(p)}`)];
-    if (rows.length) out.push(`## ${tr('{version} 뒤로 바뀐 자료', { version: prev })}\n\n${rows.join('\n')}`);
+    const rows = [...files.filter(p => !was.has(p)).map(p => `- ${tr('changes.added')}: ${code(p)}`), ...files.filter(p => was.has(p) && !old.read(p)?.equals(tree.read(p))).map(p => `- ${tr('changes.changed')}: ${code(p)}`),
+      ...[...was].filter(p => !files.includes(p)).map(p => `- ${tr('bundle.dropped')}: ${code(p)}`)];
+    if (rows.length) out.push(`## ${tr('bundle.changedSince', { version: prev })}\n\n${rows.join('\n')}`);
     const places = [...new Set((review(docs, prev, pages, env, tree.read).rows ?? []).filter(r => !r.lost).map(r => md(placeText(r))))];
-    if (places.length) out.push(`${tr('바뀐 자료를 쓴 곳:')}\n\n${places.map(p => `- ${p}`).join('\n')}`);
+    if (places.length) out.push(`${tr('bundle.whereUsed')}\n\n${places.map(p => `- ${p}`).join('\n')}`);
   }
   const listOf = (c, names) => corrections.read(c.corrections ?? [], names, () => {}), before = new Set(old ? listOf(configOf(old), new Set(old.names)).map(c => JSON.stringify(c)) : []);
   const news = listOf(cfg, tree.names).filter(c => !before.has(JSON.stringify(c)) && !hidden.has(c.doc));
-  if (news.length) out.push(`## ${tr('정정과 철회')}\n\n${news.map(c => `- ${tr(c.type === 'retraction' ? '철회' : '정정')}(${c.date}): ${md(titles.get(c.doc) ?? c.doc)} — ${md(titles.get(c.notice) ?? c.notice)}`).join('\n')}`);
+  if (news.length) out.push(`## ${tr('corrections.title')}\n\n${news.map(c => `- ${tr(c.type === 'retraction' ? 'corrections.retraction' : 'corrections.correction')}(${c.date}): ${md(titles.get(c.doc) ?? c.doc)} — ${md(titles.get(c.notice) ?? c.notice)}`).join('\n')}`);
   return out.length ? out.join('\n\n') + '\n' : '';
 }
 

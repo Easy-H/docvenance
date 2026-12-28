@@ -78,23 +78,23 @@ export function sourcesOf(file, read) {
 
 // ---------------------------------------------------------------- 보이기
 
-const TYPES = { integer: '정수', number: '수', boolean: '참·거짓', date: '날짜', time: '시각', datetime: '날짜와 시각', year: '연도', yearmonth: '연월', duration: '기간', geopoint: '경위도', list: '목록' };
+const TYPES = { integer: 'column.integer', number: 'column.number', boolean: 'column.boolean', date: 'column.date', time: 'column.time', datetime: 'column.datetime', year: 'column.year', yearmonth: 'column.yearmonth', duration: 'column.duration', geopoint: 'column.geopoint', list: 'column.list' };
 
 /** 열의 규칙을 짧은 말로. */
 function rules(field) {
   const c = isObject(field.constraints) ? field.constraints : {}, out = [];
   if (Object.hasOwn(TYPES, field.type ?? '')) out.push(tr(TYPES[field.type]));
-  for (const [key, said] of [['minimum', '{value} 이상'], ['exclusiveMinimum', '{value} 초과'], ['maximum', '{value} 이하'], ['exclusiveMaximum', '{value} 미만']]) if (c[key] !== undefined) out.push(tr(said, { value: c[key] }));
+  for (const [key, said] of [['minimum', 'column.min'], ['exclusiveMinimum', 'column.exclusiveMin'], ['maximum', 'column.max'], ['exclusiveMaximum', 'column.exclusiveMax']]) if (c[key] !== undefined) out.push(tr(said, { value: c[key] }));
   const values = field.categories ? labelled(field.categories) : labelled(c.enum);
-  if (values.length) out.push(tr('가능한 값: {values}', { values: values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ') }));
-  if (c.required === true) out.push(tr('빈 칸 없음'));
-  if (c.unique === true) out.push(tr('겹치지 않음'));
+  if (values.length) out.push(tr('column.allowed', { values: values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ') }));
+  if (c.required === true) out.push(tr('column.required'));
+  if (c.unique === true) out.push(tr('column.unique'));
   const missing = labelled(field.missingValues).filter(v => v.value !== '');
   if (missing.length) out.push(missingText(missing));
   return out.join(' · ');
 }
 
-const missingText = values => tr('값이 없다는 표시: {values}', { values: values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ') });
+const missingText = values => tr('column.missing', { values: values.map(v => v.label ? `${v.value}(${v.label})` : v.value).join(', ') });
 
 /** 열 제목에 마우스를 올리면 뜨는 글: 열 이름 → 글. */
 export const hints = found => new Map((found?.schema.fields ?? []).map(f => [f.name.trim(), [text(f.title), text(f.description)].filter(Boolean).join(': ')]).filter(([, hint]) => hint));
@@ -107,7 +107,7 @@ export function render(found, name = '') {
     const title = text(f.title), said = text(f.description), rule = rules(f);
     return `<dt>${esc(f.name)}${title && title !== f.name ? ` <span>${esc(title)}</span>` : ''}</dt><dd>${said ? `<p>${esc(said)}</p>` : ''}${rule ? `<p class="data-rule">${esc(rule)}</p>` : ''}</dd>`;
   });
-  return `<details class="data-dict"><summary>${tr('열 설명')}${name ? `: ${esc(name)}` : ''}</summary>${about ? `<p>${esc(about)}</p>` : ''}<dl>${rows.join('\n')}</dl>`
+  return `<details class="data-dict"><summary>${tr('column.title')}${name ? `: ${esc(name)}` : ''}</summary>${about ? `<p>${esc(about)}</p>` : ''}<dl>${rows.join('\n')}</dl>`
     + `${missing.length ? `<p class="data-rule">${esc(missingText(missing))}</p>` : ''}</details>\n`;
 }
 

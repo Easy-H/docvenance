@@ -27,7 +27,7 @@ export function mentions(body, page, mdOf, yearOf) {
       urls = [...inner.matchAll(/href="([^"]*)"/g)].map(m => m[1]);  // 제목 안에 건 링크도 센다.
       cite(inner);
     } else if (note) {
-      here = { slug: note, name: tr('각주 {n}', { n }) };
+      here = { slug: note, name: tr('footnote.label', { n }) };
       urls = [];
     }
     for (const url of urls.map(u => unesc(u))) {
@@ -59,14 +59,14 @@ export function backlinksHtml(found) {
   const rows = found.map(({ url, title, places }) => {
     const named = places.filter(p => p.slug);
     const links = named.slice(0, 3).map(p => `<a href="${esc(url)}#${esc(quote(p.slug))}">${esc(p.name)}</a>`).join(', ');
-    return `<li><a href="${esc(url)}">${esc(title)}</a>${links && `<span> › ${links}${named.length > 3 ? ` ${tr('외 {n}곳', { n: named.length - 3 })}` : ''}</span>`}</li>\n`;
+    return `<li><a href="${esc(url)}">${esc(title)}</a>${links && `<span> › ${links}${named.length > 3 ? ` ${tr('list.more', { n: named.length - 3 })}` : ''}</span>`}</li>\n`;
   }).join('');
-  return `<section class="backlinks" aria-labelledby="backlinks-title">\n<h2 id="backlinks-title">${tr('이 문서를 언급한 문서')}</h2>\n<ul>\n${rows}</ul>\n</section>`;
+  return `<section class="backlinks" aria-labelledby="backlinks-title">\n<h2 id="backlinks-title">${tr('backlinks.title')}</h2>\n<ul>\n${rows}</ul>\n</section>`;
 }
 
 /** 문헌 아래에 붙는, 이 문서와 다른 문서에서 인용한 자리. */
 export function citedByHtml(own, others) {
-  const links = (url, places) => places.map(({ id, name, at }) => `<a href="${esc(url)}#${esc(quote(id))}">${esc([name || tr('첫머리'), at].filter(Boolean).join(', '))}</a>`).join(' · ');
-  return (own.length ? `<span class="cited-by">${tr('인용한 곳:')} ${links('', own)}</span>` : '')
-    + (others.length ? `<span class="cited-by">${tr('이 문헌을 인용한 다른 문서:')} ${others.map(({ url, title, places }) => `<a href="${esc(url)}">${esc(title)}</a> › ${links(url, places)}`).join(', ')}</span>` : '');
+  const links = (url, places) => places.map(({ id, name, at }) => `<a href="${esc(url)}#${esc(quote(id))}">${esc([name || tr('backlinks.top'), at].filter(Boolean).join(', '))}</a>`).join(' · ');
+  return (own.length ? `<span class="cited-by">${tr('backlinks.citedIn')} ${links('', own)}</span>` : '')
+    + (others.length ? `<span class="cited-by">${tr('backlinks.otherCiting')} ${others.map(({ url, title, places }) => `<a href="${esc(url)}">${esc(title)}</a> › ${links(url, places)}`).join(', ')}</span>` : '');
 }

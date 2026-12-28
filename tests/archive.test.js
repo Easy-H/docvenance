@@ -36,7 +36,7 @@ test('여러 판이 같은 파일을 함께 쓰고, 판마다 그때의 내용�
   }
   const kept = editions(archive);
   assert.equal(kept.length, 4);
-  assert.deepEqual(objects(archive), ['a b.csv', 'a b.csv', 'a.png', 'land.json', 'map.js', 'site.js', 'style.css']);
+  assert.deepEqual(objects(archive), ['a b.csv', 'a b.csv', 'a.png', 'land.json', 'map.js', 'site.js', 'strings.js', 'style.css']);
   for (const [i, v] of kept.entries()) {
     assert.deepEqual(filesIn(join(archive, v)).filter(f => /\.(csv|png)$|assets\/(site\.js|style\.css)$/.test(f)), []);
     for (const [name, data] of [['a b.csv', i < 3 ? was : now], ['a.png', 'png']]) {
@@ -70,7 +70,7 @@ test('그래프와 웹 페이지가 읽는 파일은 원래 경로에 둔다', a
   assert.equal(r.code, 0, r.stderr);
   const [v] = editions(archive);
   for (const f of ['a.csv', 'a.vl.json', 'p.html', 'i.png', 's.svg']) assert.ok(existsSync(join(archive, v, 'd', f)), f);
-  assert.deepEqual(objects(archive), ['site.js', 'style.css']);
+  assert.deepEqual(objects(archive), ['site.js', 'strings.js', 'style.css']);
 });
 
 test('전에 문서마다 보관한 판은 고치지 않고 함께 내놓는다', async () => {

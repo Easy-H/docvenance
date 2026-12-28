@@ -5,7 +5,7 @@ import { tr } from '../shared/i18n.js';
 
 /** 모은 페이지의 폴더. _로 시작하는 것은 사이트에 넣지 않으므로 문서 저장소의 파일과 겹치지 않는다. */
 export const PAGE = '_corrections';
-const TYPES = { correction: '정정', retraction: '철회' };
+const TYPES = { correction: 'corrections.correction', retraction: 'corrections.retraction' };
 const KEYS = ['doc', 'type', 'date', 'notice', 'versions', 'editions', 'replacement'];
 
 /** 모은 페이지에서 그 문서의 이력이 있는 자리. 보관한 판이 가리키므로 바꾸지 않는다. page는 문서의 페이지 폴더다. */
@@ -48,16 +48,16 @@ export function read(given, docs, warn, at = () => 'configure.yaml: ') {
 
 const time = date => `<time datetime="${date}">${date}</time>`;
 /** link(문서)는 그 문서로 가는 링크, version(문서, 커밋)은 그 판의 주소다. edition(문서, 판 번호)은 그 판의 주소이고, 모르면 비운다. */
-const details = (c, { link, version, edition = () => '' }) => [`${tr('사유:')} ${link(c.notice)}`,
-  ...(c.versions.length ? [`${tr('영향받은 판:')} ${c.versions.map(v => `<a href="${esc(version(c.doc, v))}">${esc(v.slice(0, 7))}</a>`).join(', ')}`] : []),
-  ...(c.editions.length ? [`${tr('영향받은 판본:')} ${c.editions.map(v => edition(c.doc, v) ? `<a href="${esc(edition(c.doc, v))}">${esc(v)}</a>` : esc(v)).join(', ')}`] : []),
-  ...(c.replacement ? [`${tr('대신 볼 문서:')} ${link(c.replacement)}`] : [])].join(' · ');
+const details = (c, { link, version, edition = () => '' }) => [`${tr('corrections.reason')} ${link(c.notice)}`,
+  ...(c.versions.length ? [`${tr('corrections.affectedVersions')} ${c.versions.map(v => `<a href="${esc(version(c.doc, v))}">${esc(v.slice(0, 7))}</a>`).join(', ')}`] : []),
+  ...(c.editions.length ? [`${tr('corrections.affectedEditions')} ${c.editions.map(v => edition(c.doc, v) ? `<a href="${esc(edition(c.doc, v))}">${esc(v)}</a>` : esc(v)).join(', ')}`] : []),
+  ...(c.replacement ? [`${tr('corrections.seeInstead')} ${link(c.replacement)}`] : [])].join(' · ');
 
 /** 문서 맨 위의 안내. 철회를 먼저 적는다. 보관한 판의 안내와 같은 모양(old-version)이라 타임머신으로 옛 판을 볼 때도 남는다(site.js). */
 export function banner(list, links) {
   if (!list.length) return '';
   const rows = [...list].sort((a, b) => (b.type === 'retraction') - (a.type === 'retraction')).map(c =>
-    `<p><strong>${tr(c.type === 'retraction' ? '철회된 문서입니다' : '정정한 문서입니다')}</strong> (${time(c.date)}) ${details(c, links)}</p>`);
+    `<p><strong>${tr(c.type === 'retraction' ? 'corrections.retracted' : 'corrections.corrected')}</strong> (${time(c.date)}) ${details(c, links)}</p>`);
   return `<div class="old-version correction${list.some(c => c.type === 'retraction') ? ' retracted' : ''}" role="note">${rows.join('')}</div>\n`;
 }
 
@@ -65,5 +65,5 @@ export function banner(list, links) {
 export function pageBody(groups, links, reason) {
   const rows = groups.map(({ id, title, list }) => `<h2 id="${esc(id)}">${title}</h2>\n<ul>\n${list.map(c =>
     `<li><strong>${tr(TYPES[c.type])}</strong> ${time(c.date)} · ${details(c, links)}${reason(c.notice) ? `<br>${esc(reason(c.notice))}` : ''}</li>\n`).join('')}</ul>\n`).join('');
-  return `<h1 id="정정-이력">${tr('정정과 철회')}</h1>\n${rows || `<p>${tr('알린 정정이나 철회가 없습니다.')}</p>\n`}`;
+  return `<h1 id="정정-이력">${tr('corrections.title')}</h1>\n${rows || `<p>${tr('corrections.none')}</p>\n`}`;
 }

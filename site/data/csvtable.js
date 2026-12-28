@@ -69,7 +69,7 @@ export function table(data, file) {
     throw e;
   }
   const seen = new Map(), names = head.map((name, i) => {
-    name ||= tr('{n}번째 열', { n: i + 1 });
+    name ||= tr('csv.columnNumber', { n: i + 1 });
     const n = (seen.get(name) ?? 0) + 1;
     seen.set(name, n);
     return n > 1 ? `${name} (${n})` : name;
@@ -88,8 +88,8 @@ export function render(data, name, href, limit, hints = new Map(), key = []) {
   const hint = c => hints.has(c.trim()) ? ` title="${esc(hints.get(c.trim()))}"` : '';
   const line = (tag, r) => `<tr>${r.map((c, i) => `<${tag}${style[i]}${tag === 'th' ? hint(c) : ''}>${esc(c)}</${tag}>`).join('')}</tr>`;
   const comma = n => n.toLocaleString('en-US');
-  const more = body.length > max ? `<span class="csv-more">${tr('전체 {total}행 중 처음 {shown}행', { total: comma(body.length), shown: comma(max) })}</span>` : '';
-  return `<div class="file-tools">${more}<a href="${esc(href)}" download="${esc(name)}">${tr('CSV 내려받기')}</a></div>`
+  const more = body.length > max ? `<span class="csv-more">${tr('csv.truncated', { total: comma(body.length), shown: comma(max) })}</span>` : '';
+  return `<div class="file-tools">${more}<a href="${esc(href)}" download="${esc(name)}">${tr('csv.download')}</a></div>`
     + `<div class="csv-scroll" tabindex="0"${key.length ? ` data-key="${key.join()}"` : ''}><table class="csv-data"><thead>${line('th', top)}</thead>\n<tbody>`
     + body.slice(0, max).map(r => line('td', r)).join('\n') + '</tbody></table></div>\n';
 }

@@ -7,7 +7,7 @@ import { tr } from '../shared/i18n.js';
 import { across } from './translations.js';
 
 const FOLDER_NAMES = {
-  cases: '사례', sources: '자료', primary: '1차 사료', literature: '연구 문헌', data: '데이터', analysis: '분석', fetch: '수집',
+  cases: 'folder.cases', sources: 'folder.sources', primary: 'folder.primary', literature: 'folder.literature', data: 'folder.data', analysis: 'folder.analysis', fetch: 'folder.collection',
 };
 
 export const nfc = s => s.normalize('NFC');
@@ -126,7 +126,7 @@ export class Site {
       const linked = this.linkRank(dir, [...docs, ...names.map(name => join(dir, name))]);
       // 링크하지 않은 문서는 확장자를 뺀 이름으로 정렬해 본문(x.md)이 보조 문서(x-연구-자료.md)보다 앞에 온다.
       const items = docs.sort((a, b) => linked(a) - linked(b) || compare(a.slice(0, -3), b.slice(0, -3))).map(p => item(p));
-      if (top && shown.includes('README.md') && this.home !== 'README.md') items.unshift(item('README.md', tr('소개')));
+      if (top && shown.includes('README.md') && this.home !== 'README.md') items.unshift(item('README.md', tr('toc.intro')));
       if (top && this.home && shown.includes(this.home)) items.unshift(item(this.home));
       const sections = [];
       for (const name of names) {
@@ -155,5 +155,5 @@ export class Site {
 
 export function tocHtml(toc) {
   if (!toc.length) return '';
-  return `<p class="toc-title">${tr('이 문서의 목차')}</p><ul>${toc.map(({ level, slug, text }) => `<li class="l${level}"><a href="#${esc(slug)}">${esc(text)}</a></li>`).join('')}</ul>`;
+  return `<p class="toc-title">${tr('nav.onThisPage')}</p><ul>${toc.map(({ level, slug, text }) => `<li class="l${level}"><a href="#${esc(slug)}">${esc(text)}</a></li>`).join('')}</ul>`;
 }

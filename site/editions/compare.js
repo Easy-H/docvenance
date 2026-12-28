@@ -52,7 +52,7 @@ export function linkCompare(tree, fromDir, libs) {
   for (const file of filesIn(tree).filter(f => f.endsWith('index.html'))) {
     const at = path(tree, file), text = read(at), page = file === 'index.html' ? '' : file.slice(0, -'index.html'.length);
     const button = fromDir && existsSync(path(tree, page, '_diff.json'))
-      ? `<button type="button" data-compare data-from="rs-top:v/${esc(fromDir)}/${esc(quote(page, '/'))}" data-libs="${esc(JSON.stringify(libs))}">${tr('앞 판과 비교')}</button>` : '';
+      ? `<button type="button" data-compare data-from="rs-top:v/${esc(fromDir)}/${esc(quote(page, '/'))}" data-libs="${esc(JSON.stringify(libs))}">${tr('editions.comparePrevious')}</button>` : '';
     const next = text.replace('<!--rs-compare-->', button)
       .replace(/ data-changes="([^"]*)"/g, (_, list) => {
         const found = list.split(' ').map(x => `_data/${x.slice('rs-data:'.length)}.json`).filter(f => existsSync(path(tree, f)));

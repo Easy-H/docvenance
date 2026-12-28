@@ -23,13 +23,13 @@ export function soleLink(inline) {
 
 // 펼칠 수 있는 파일. 종류 → [캡션의 종류, 알림에 쓸 이름, 파일 링크의 글]. 「자료」에는 번호를 붙이지 않는다.
 export const EMBEDS = {
-  csv: ['표', '표', ''], map: ['그림', '지도', 'GeoJSON 내려받기'],
-  graph: ['그래프', '그래프', '그래프 파일(Vega-Lite) 내려받기'], page: ['그래프', '웹 페이지', '따로 열기'],
-  score: ['그림', '악보', '악보 파일 내려받기'], mol: ['그림', '구조식', '구조식 파일(SMILES) 내려받기'],
-  dot: ['그림', '관계도', '그래프 파일(Graphviz) 내려받기'], model: ['그림', '3D 모델', '3D 파일 내려받기'],
-  pdf: ['자료', 'PDF', 'PDF 열기'], audio: ['자료', '소리', '소리 파일 내려받기'], video: ['자료', '영상', '영상 파일 내려받기'], notebook: ['자료', '노트북', ''],
+  csv: ['표', '표', ''], map: ['그림', '지도', 'file.downloadGeojson'],
+  graph: ['그래프', '그래프', 'file.downloadVegaLite'], page: ['그래프', '웹 페이지', 'file.openSeparately'],
+  score: ['그림', '악보', 'file.downloadScore'], mol: ['그림', '구조식', 'file.downloadSmiles'],
+  dot: ['그림', '관계도', 'file.downloadGraphviz'], model: ['그림', '3D 모델', 'file.download3d'],
+  pdf: ['자료', 'PDF', 'file.openPdf'], audio: ['자료', '소리', 'file.downloadAudio'], video: ['자료', '영상', 'file.downloadVideo'], notebook: ['자료', '노트북', ''],
 };
-const LINK_WORDS = { '.vg.json': '그래프 파일(Vega) 내려받기', '.topojson': 'TopoJSON 내려받기', '.kml': 'KML 내려받기', '.gpx': 'GPX 내려받기' };
+const LINK_WORDS = { '.vg.json': 'file.downloadVega', '.topojson': 'file.downloadTopojson', '.kml': 'file.downloadKml', '.gpx': 'file.downloadGpx' };
 const BIG = 50_000_000;  // 이보다 큰 파일을 펼치면 알린다. 저장소와 보관한 판마다 들어간다
 const HEAVY = 5_000_000;  // 노트북이 페이지에 이보다 많이 더하면 알린다
 const WAIT = 5_000_000;  // 이보다 큰 3D 모델은 읽는 사람이 단추를 눌러야 불러온다(site.js의 미리보기도 같은 값을 쓴다)
@@ -93,7 +93,7 @@ export function embedBox(env, { kind, line, href = null, text = '', size = 0, di
   if (kind === 'audio' || kind === 'video') {
     // 종이에는 재생기 대신 파일 이름을 찍는다.
     return `<div class="rs-media"><${kind} controls preload="metadata"${kind === 'video' ? ' playsinline' : ''} src="${esc(href)}"></${kind}>`
-      + `<p class="print-only">${tr('{what} 파일: {name}', { what: tr(what), name: esc(name) })}</p>${tools}</div>\n`;
+      + `<p class="print-only">${tr('file.named', { what: tr(kind === 'audio' ? 'file.audio' : 'file.video'), name: esc(name) })}</p>${tools}</div>\n`;
   }
   let attrs = ` data-preview="${kind}"`, inner = '<div class="run-out"></div>';
   if (kind === 'model' && size > WAIT) attrs += ` data-wait="${Math.round(size / 1e6)}"`;

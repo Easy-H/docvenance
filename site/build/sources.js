@@ -101,6 +101,6 @@ export function addDataDates(text, page, site, docs, commitOf, changes) {
     if (!found.length || found.some(x => !x.commit)) return whole;  // 커밋하지 않은 파일
     const sorted = [...new Map(found.map(x => [x.f, x])).values()].sort((a, b) => new Date(b.commit.time) - new Date(a.commit.time)), { f, commit } = sorted[0];
     const records = sorted.map(x => changes(x.f)).filter(Boolean).join(' ');
-    return `${start}<span class="data-date">${tr('데이터')} <a href="${esc(blobUrl(site.repo, site.ref, site.source(f), 'commits'))}" target="_blank" rel="noopener" title="${esc(tr('{name}의 변경 이력', { name: f.split('/').at(-1) }))}"${records && ` data-changes="${esc(records)}"`}><time datetime="${commit.date}">${commit.date}</time></a>${tr(' 수정')}</span>${end}`;
+    return `${start}<span class="data-date">${tr('folder.data')} <a href="${esc(blobUrl(site.repo, site.ref, site.source(f), 'commits'))}" target="_blank" rel="noopener" title="${esc(tr('doc.historyOf', { name: f.split('/').at(-1) }))}"${records && ` data-changes="${esc(records)}"`}><time datetime="${commit.date}">${commit.date}</time></a>${tr('data.updatedSuffix')}</span>${end}`;
   });
 }
