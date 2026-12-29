@@ -101,6 +101,57 @@ export function linkSince(tree, dir) {
   setLanguage(before);
 }
 
+/** 그 판의 문서: [{md, page, title}]. 목차에서 뺀 문서는 제목을 기록하지 않아 주소를 쓴다. */
+const docsOf = detail => [...Object.entries(detail.hidden ?? {}).map(([md, page]) => ({ md, page, title: page })),
+  ...Object.entries(detail.pages).map(([page, d]) => ({ md: d.md, page, title: d.title }))];
+
+/** 마지막 판에서 삭제했거나 주소를 옮긴 문서의 자리를 정리한다. 원래 주소에는 안내 페이지를 두어 인용한 주소가 열리게 하고,
+ *  배포하는 사본의 지난 판 안내문은 「최신 판 보기」를 새 주소나 「최신 판에는 없는 문서」로 바꾼다. */
+export function writeGone(out, record, shell, current) {
+  const details = record.editions.map(e => json(path(out, 'v', e.dir, DETAIL), null));
+  if (!details.at(-1)) return;
+  const now = new Map(docsOf(details.at(-1)).map(d => [d.md, d.page]));
+  const there = (...parts) => existsSync(path(out, ...parts, 'index.html'));
+  const before = language(), gone = new Map();
+  for (const [i, e] of record.editions.slice(0, -1).entries()) {
+    if (!details[i]) continue;
+    const sites = [['', docsOf(details[i])], ...Object.entries(details[i].translated ?? {}).map(([lang, t]) =>
+      [`${lang}/`, Object.entries(t.pages).map(([page, d]) => ({ md: d.md, page, title: d.title }))])];
+    for (const [prefix, docs] of sites) {
+      for (const { md, page, title } of docs) {
+        const moved = now.get(md);
+        if (moved === page) continue;  // 그대로 있다
+        const address = prefix + under(page), taken = [...now.values()].includes(page);
+        if (!there(address) || gone.has(address)) gone.set(address, { i, md, prefix, page, title, moved });
+        const at = path(out, 'v', e.dir, address, 'index.html');
+        if (!existsSync(at)) continue;
+        const text = read(at);
+        setLanguage(text.match(/<html lang="(\w+)"/)?.[1]);
+        const latest = moved === undefined ? address : there(prefix + under(moved)) ? prefix + under(moved) : under(moved);
+        writeFileSync(at, text.replace(/(<p class="old-version" role="note">[^<]*)<a href="rs-top:[^"]*">([^<]*)<\/a>/, (_, start, label) => {
+          if (moved !== undefined) return `${start}${link(`rs-top:${quote(latest, '/')}`, label)}`;
+          // 그 주소를 다른 문서가 쓰면 잇지 않는다.
+          return start + (taken ? tr('gone.note') : link(`rs-top:${quote(address, '/')}`, tr('gone.note')));
+        }));
+      }
+    }
+  }
+  const links = noticeLinks(out, record, current);
+  for (const [address, { i, md, prefix, page, title, moved }] of gone) {
+    if (there(address)) continue;  // 그 주소를 다른 문서가 쓴다
+    const last = record.editions[i], since = record.editions[i + 1].version;
+    setLanguage(prefix.slice(0, -1) || before);
+    const notices = current.corrected.filter(c => c.doc === md && (!c.editions.length || c.editions.includes(last.version)));
+    const to = moved !== undefined && (there(prefix + under(moved)) ? prefix + under(moved) : under(moved));
+    const content = `<h1 id="문서">${esc(title)}</h1>\n${notices.length ? corrections.banner(notices, links) : ''}`
+      + `<p>${moved === undefined ? tr('gone.removed', { version: esc(since) }) : `${tr('gone.moved', { version: esc(since) })} ${link(`rs-top:${quote(to, '/')}`, tr('gone.newAddress'))}`}</p>\n`
+      + `<ul>\n<li>${link(`rs-top:v/${last.dir}/${quote(address, '/')}`, tr('editions.textOf', { version: last.version }))}</li>\n<li>${link('rs-top:versions/', tr('editions.all'))}</li>\n</ul>`;
+    const folder = address.replace(/\/$/, '');
+    write(path(out, address, 'index.html'), shell(folder, title, content).replace('</head>', '<meta name="robots" content="noindex">\n</head>'));
+  }
+  setLanguage(before);
+}
+
 /** 견주는 페이지(_compare/)를 쓴다. 비교 코드는 빌더의 것을 그대로 옮겨 브라우저가 계산한다. */
 function writeCompare(out, record, shell, libs) {
   const source = name => path(dirname(fileURLToPath(import.meta.url)), name);
