@@ -7,13 +7,14 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read   # 판을 발행하지 않으므로 쓰기 권한을 주지 않는다
+  contents: write  # docs/configure.yaml의 version으로 판을 발행해 Release와 edition/ 태그에 저장한다
   pages: write
   id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
+  queue: max   # 기다리는 배포를 취소하지 않는다
 
 jobs:
   site:

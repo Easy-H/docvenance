@@ -75,6 +75,14 @@ git push -f origin refs/tags/v2
 - 되돌릴 때는 `origin/main` 자리에 직전에 `v2`였던 커밋을 적는다. 옮기기 전에 `git rev-parse v2`로 적어 둔다.
 - 설정이나 주소가 호환되지 않게 바뀌면 `v2`는 그대로 두고 새 태그(`v3`)를 만든다. 이때 `build.yml`과 `release.yml`의 `site_ref` 기본값, `site/init.js`, 문서와 `site/cli.js`의 `@v2`, `#v2`를 함께 고친다.
 
+### 설명 사이트의 판
+
+설명 사이트(`docs/`)도 판본을 낸다. `docs/configure.yaml`의 `version`을 올려 `main`에 합치면 `edition/<판>` 태그와 「<판> 판」 Release가 생긴다. 이것은 설명서의 보관본이며 빌더의 새 버전이 아니다. 빌더의 버전은 `v2` 태그다.
+
+- 판 번호는 `2026.12`처럼 날짜로 매긴다.
+- `version`을 올리기 전까지 고친 설명서는 `/beta/`에만 보인다.
+- 판을 버리려면 Release와 태그를 둘 다 지운다. Release만 지우면 다음 배포가 멈춘다. 지운 판을 인용한 주소는 열리지 않는다.
+
 ## 화면의 글
 
 사이트에 보이는 글은 `site/locales/ko.json`과 `en.json`에 `"키": "글"`로 적는다. 문구를 고칠 때는 이 파일만 고친다.
