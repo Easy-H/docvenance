@@ -5,7 +5,7 @@ import { dirname, join as path } from 'node:path';
 import { build } from '../build/index.js';
 import { esc, join } from '../shared/text.js';
 import { copyArchive, filesIn } from './archive.js';
-import { applyNotices, copyPage, liveBeta, noticeLinks, relink, rootIndex, sinceRelease, writePages } from './assemble.js';
+import { applyNotices, copyPage, liveBeta, linkSince, noticeLinks, relink, rootIndex, sinceRelease, writePages } from './assemble.js';
 import { DETAIL, json, read } from './common.js';
 import { linkCompare } from './compare.js';
 import { atCommit, buildStable } from './publish.js';
@@ -68,7 +68,8 @@ async function assemble({ options, folder, latest, record, beta, current }) {
   }
   copyArchive(folder, out);
   const links = noticeLinks(out, record, current);
-  writePages(out, record, rebuilt.result.shell, current);
+  writePages(out, record, rebuilt.result.shell, current, rebuilt.result.libs);
+  for (const e of record.editions.slice(0, -1)) linkSince(path(out, 'v', e.dir), e.dir);
   const published = new Map(rebuilt.result.docs.map(d => [d.md, d.page]));
   applyNotices(out, current.corrected, latest.version, current, links, md => published.get(md) ?? null);
   rmSync(path(out, DETAIL));

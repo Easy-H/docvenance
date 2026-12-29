@@ -2097,12 +2097,26 @@ window.rsRenderEmbeds = (function () {
       at.href = 'https://github.com/' + REPO + '/blob/' + wanted + '/' + DOC.split('/').map(encodeURIComponent).join('/');
       gone.setAttribute('role', 'alert'); gone.append(at); $('.page-meta', article).after(gone);
     }
-    if (!opener) return;
     var KEEP = '.byline, .page-meta, .cite, .tm-bar, .old-version, .beta-note';
     var live = null, bar = null, nav = null, data = null, hold = null, changes = [], at = 0;
-    var libs = JSON.parse(opener.dataset.libs);
+    var libs = null;
     // 지금 문서에 수식이나 다이어그램이 없어도 이전 판에 있으면 그때 불러온다.
     var loading = {};
+    // 지난 판과 견주는 페이지(_compare/)가 본문을 넣은 뒤에 부른다. 표와 그림을 살리고 바뀐 곳을 옮겨 다니게 한다.
+    window.rsViewDiff = function (at, found) {
+      libs = found;
+      bar = at;
+      body.classList.add('tm-old');
+      nav = navBox();
+      bar.append(nav);
+      setToc(toc());
+      changes = findChanges();
+      nav.hidden = !changes.length;
+      decorate();
+      if (changes.length) go(0);
+    };
+    if (!opener) return;
+    libs = JSON.parse(opener.dataset.libs);
     function library(name) {
       return loading[name] = loading[name] || Promise.all(Object.keys(libs[name]).map(function (url) {
         return new Promise(function (done) {

@@ -252,6 +252,33 @@ browserTest('앞 판과 비교', async open => {
   await expect(old.locator('.tm-bar')).toContainText('더 이상 제공하지 않아');
 });
 
+browserTest('지난 판을 마지막 판과 브라우저에서 견준다', async open => {
+  const p = project();
+  await p.step({ 'README.md': doc(10), 'README.en.md': '# Study\n\nThere are 10 people.\n', 'data/p.csv': data(10), '옛.md': '# 옛 글\n\n지울 글\n', 'CITATION.cff': cff('1.1.0') });
+  await p.step({ 'CITATION.cff': cff('1.2.0'), 'README.md': doc(20), 'data/p.csv': data(20) });
+  const frozen = read(p.archive, '1.1.0', 'index.html');
+  rmSync(join(p.make.docs, '옛.md'));
+  await p.step({ 'CITATION.cff': cff('1.3.0'), 'README.md': doc(30), 'README.en.md': '# Study\n\nThere are 30 people.\n', '새.md': '# 새 글\n\n더한 글\n' });
+  assert.equal(read(p.archive, '1.1.0', 'index.html'), frozen);  // 보관본은 고치지 않는다
+  assert.ok(!p.out('v/1.3.0/index.html').includes('_compare/'));
+
+  const server = createServer(() => p.make.out);
+  const url = `http://127.0.0.1:${await listen(server)}/`;
+  server.unref();
+  const page = await open('', { network: true });
+  await page.goto(url + 'v/1.1.0/');
+  await page.locator('.old-version a', { hasText: '최신 판과 비교' }).click();
+  const article = page.locator('article.markdown');
+  await expect(article.locator('.tm-bar')).toContainText('1.1.0 → 1.3.0');
+  await expect(article.locator('ins').first()).toHaveText(/30/);
+  await expect(article.locator('del').first()).toHaveText(/10/);
+  assert.equal(await article.locator('a[href$="p.csv"]').first().evaluate(a => a.href), url + 'data/p.csv');
+  await article.getByRole('link', { name: '달라진 문서 모두' }).click();
+  await expect(article.locator('li')).toHaveText(['수정 · 인구 연구', '추가 · 새 글', '삭제 · 옛 글']);
+  await page.goto(url + '_compare/?from=1.1.0&page=.&lang=en');
+  await expect(article.locator('ins').first()).toHaveText(/30/);
+});
+
 test('첫 판은 판 번호를 처음 적은 커밋을 고정하고, 그 뒤의 수정은 베타에 둔다', async () => {
   const p = project();
   writeFiles(p.make.docs, { 'configure.yaml': METADATA, 'CITATION.cff': cff('1'), 'README.md': doc(10), 'data/p.csv': data(10) });
@@ -336,6 +363,7 @@ test('번역 사이트도 정식 판 링크, 빌드 요약, 판 비교, 철회 �
     for (const [, url] of diff.html.matchAll(/\s(?:href|src)="([^"#]+)"/g)) assert.ok(existsSync(join(p.make.out, at, url)), `${at}: ${url}`);
   }
   assert.doesNotMatch(p.out('v/3/method/index.html'), /data-compare /);
+  assert.match(p.out('v/2/en/method/index.html'), /_compare\/\?from=2&amp;page=method&amp;lang=en">Compare with latest edition/);
   checkLinks(p.make.out);
 
   // 철회: 영어 색인에서도 일반 목록에서 빼고, 사유는 영어 사이트로 잇는다.
