@@ -1,7 +1,7 @@
 # 사용 설명서 사이트(https://easy-h.github.io/docvenance/)의 설정.
 # 판 번호는 날짜로 매긴다(연.월, 같은 달에 더 내면 2026.12.2처럼 붙인다). 빌더의 태그 v2와 헷갈리지 않게 한다.
 # 새 값으로 올려 main에 합치면 판을 발행한다. 올리기 전까지의 수정은 /beta/에만 보인다.
-version: "2026.12"
+version: "2026.12.2"
 exclude: [operation/development.md, operation/principles.md]   # 빌더를 고치는 사람이 볼 문서는 GitHub에서 본다
 feedback:
   mode: github-url   # 접수처 없이 GitHub의 새 이슈 화면을 연다
