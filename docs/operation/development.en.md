@@ -75,6 +75,14 @@ git push -f origin refs/tags/v2
 - To roll back, write the commit that was `v2` before in place of `origin/main`. Note it with `git rev-parse v2` before moving.
 - If settings or addresses change incompatibly, leave `v2` and make a new tag (`v3`). Then also update the `site_ref` defaults of `build.yml` and `release.yml`, `site/init.js`, and `@v2` and `#v2` in the documents and `site/cli.js`.
 
+### Editions of the manual site
+
+The manual site (`docs/`) releases editions too. Raising `version` in `docs/configure.yaml` and merging to `main` creates an `edition/<edition>` tag and a Release titled "<edition> 판". It is an archived copy of the manual, not a new version of the builder. The builder's version is the `v2` tag.
+
+- Number editions by date, like `2026.12`.
+- Until `version` is raised, changes to the manual appear only at `/beta/`.
+- To discard an edition, delete both the Release and the tag. Deleting only the Release stops the next deployment. Addresses that cite a discarded edition no longer open.
+
 ## Screen text
 
 Text shown on the site is written as `"key": "text"` in `site/locales/ko.json` and `en.json`. To change wording, edit only these files.

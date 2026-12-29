@@ -21,6 +21,16 @@ function repo(files = FILES) {
   return { docs, out, save, make, open };
 }
 
+test('버전을 적지 않으면 가장 가까운 태그를 쓰되, 판의 태그는 쓰지 않는다', async () => {
+  const { docs, out, save } = repo();
+  git(docs, 'tag', 'v1.0');
+  save({ 'README.md': '# 고침\n' });
+  git(docs, 'tag', 'edition/2026.12');
+  const r = await run(['bundle', docs, '--repo', 'owner/repo', '--out', out]);
+  assert.equal(r.code, 0, r.said);
+  assert.match(readdirSync(out).find(f => f.endsWith('.zip')), /^repo-v1\.0-1-g[0-9a-f]{10}-data\.zip$/);
+});
+
 test('적은 파일만 담고, 목록이 실제 파일과 맞는다', async () => {
   const { docs, out, make, open, save } = repo(), r = await make('v1.0/가');
   assert.equal(r.code, 0, r.said);

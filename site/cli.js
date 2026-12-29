@@ -95,7 +95,7 @@ async function main([command, ...args]) {
     return good;
   }
   if (command === 'bundle') {
-    const { bundle } = await import('./output/bundle.js'), version = values.version ?? git(docs, 'describe', '--tags', '--always', '--abbrev=10')?.toString().trim() ?? '';
+    const { bundle } = await import('./output/bundle.js'), version = values.version ?? git(docs, 'describe', '--tags', '--always', '--abbrev=10', '--exclude=edition/*')?.toString().trim() ?? '';
     const made = bundle({ docs, repo, version, out: values.out ?? '_build/release' });
     if (!values.out && !existsSync('_build/.gitignore')) writeFileSync('_build/.gitignore', '*\n');
     if (made.zip) console.log(`${made.files.length}개 파일 → ${made.zip}`);
