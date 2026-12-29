@@ -150,9 +150,10 @@ export function writeStubs(out, pages) {
 export function relink(file, from, to) {
   const diff = JSON.parse(read(file));
   if (!diff.html) return;
+  const edition = from.split('/').slice(0, 2).join('/') + '/';  // 이 밖의 파일(함께 쓰는 파일, 앞 판의 그림)은 v/에 있다
   diff.html = diff.html.replace(ATTR, (whole, attr, value) => {
     const p = resolveUrl(from, value);
-    return p?.startsWith('v/_objects/') ? `${attr}="${esc(quote(relative(p, to)))}"` : whole;
+    return p?.startsWith('v/') && !p.startsWith(edition) ? `${attr}="${esc(quote(relative(p, to)))}"` : whole;
   });
   writeFileSync(file, JSON.stringify(diff));
 }
@@ -218,7 +219,10 @@ export function sinceRelease(docs, edition, sha, detail, pages, site) {
     return file.endsWith(`.${l}.md`) && before.has(base) && now.has(base);
   }));
   if (translated.length) counts.push(`번역 변경 ${translated.length}개`);
-  const data = Object.entries(detail.data).filter(([file, d]) => existsSync(path(site, file)) && sha256(readFileSync(path(site, file))) !== d.hash).length;
-  if (data) counts.push(`자료 수정 ${data}개`);
+  const altered = list => Object.entries(list).filter(([file, d]) => existsSync(path(site, file)) && sha256(readFileSync(path(site, file))) !== d.hash).map(([file]) => file);
+  const data = altered(detail.data);
+  if (data.length) counts.push(`자료 수정 ${data.length}개`);
+  const images = altered(detail.images ?? {}).filter(file => !data.includes(file));
+  if (images.length) counts.push(`그림 수정 ${images.length}개`);
   return `${edition.version} 판 뒤로 ${counts.join(', ') || '바뀐 문서가 없습니다'}`;
 }

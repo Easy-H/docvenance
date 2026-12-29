@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { filesIn } from '../site/editions/archive.js';
+import { Diff, markImages } from '../site/editions/diff.js';
 import { browserTest } from './browser.js';
 import { createServer, listen } from '../site/preview/server.js';
 import { commit, git, maker, read, writeFiles } from './helpers.js';
@@ -277,6 +278,44 @@ browserTest('지난 판을 마지막 판과 브라우저에서 견준다', async
   await expect(article.locator('li')).toHaveText(['수정 · 인구 연구', '추가 · 새 글', '삭제 · 옛 글']);
   await page.goto(url + '_compare/?from=1.1.0&page=.&lang=en');
   await expect(article.locator('ins').first()).toHaveText(/30/);
+});
+
+test('그림의 해시를 기록하기 전의 판과 견줄 때는 그림을 바뀐 것으로 보지 않는다', () => {
+  const body = '<p><img src="a.svg" alt="도표"></p>', after = { 'a.svg': { hash: 'b'.repeat(64) } };
+  assert.ok(new Diff(...markImages([body, '.'], [body, '.'], undefined, after, p => p)).same);
+  assert.ok(!new Diff(...markImages([body, '.'], [body, '.'], { 'a.svg': { hash: 'a'.repeat(64), path: '1/a.svg' } }, after, p => p)).same);
+});
+
+const picture = color => `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="${color}"/></svg>`;
+const PNG = [
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/pLpCzwAAAABJRU5ErkJggg==',
+].map(x => Buffer.from(x, 'base64'));
+
+browserTest('그림 파일만 바꿔도 두 판의 비교에 옛 그림과 새 그림이 보인다', async open => {
+  const p = project();
+  const page1 = '# 그림\n\n![도표](a.svg)\n\n사진 ![점](b.png) 하나\n';
+  await p.step({ 'README.md': page1, 'a.svg': picture('red'), 'b.png': PNG[0], 'CITATION.cff': cff('1') });
+  const r = await p.step({ 'a.svg': picture('blue'), 'b.png': PNG[1], 'CITATION.cff': cff('2') });
+  assert.equal(r.code, 0, r.said);
+  assert.ok(!p.out('versions/2/changes/index.html').includes('본문은 달라지지 않았습니다'));
+
+  const server = createServer(() => p.make.out);
+  const url = `http://127.0.0.1:${await listen(server)}/`;
+  server.unref();
+  const sources = async (page, how) => {
+    const images = page.locator(`article ${how} img`);
+    await expect(images).toHaveCount(2);
+    await expect.poll(() => images.evaluateAll(all => all.every(x => x.naturalWidth > 0))).toBe(true);
+    return images.evaluateAll(all => Promise.all(all.map(async x => new Uint8Array(await (await fetch(x.src)).arrayBuffer()).join())));
+  };
+  const wanted = { del: [Buffer.from(picture('red')), PNG[0]], ins: [Buffer.from(picture('blue')), PNG[1]] };
+  for (const at of ['', 'v/2/', '_compare/?from=1&page=.']) {
+    const page = await open('', { network: true });
+    await page.goto(url + at);
+    if (!at.startsWith('_')) await page.click('[data-compare]');
+    for (const how of ['del', 'ins']) assert.deepEqual(await sources(page, how), wanted[how].map(x => new Uint8Array(x).join()), `${at} ${how}`);
+  }
 });
 
 test('첫 판은 판 번호를 처음 적은 커밋을 고정하고, 그 뒤의 수정은 베타에 둔다', async () => {

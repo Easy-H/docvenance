@@ -58,6 +58,6 @@ export function freeze(folder, tree, edition, fixed, latest) {
     } else write(path(to, file), out);
   }
   setLanguage(before);
-  const data = Object.fromEntries(Object.entries(edition.detail.data).map(([file, d]) => [file, { ...d, path: moved.has(file) ? moved.get(file).slice('v/'.length) : `${edition.dir}/${file}` }]));
-  write(path(to, DETAIL), JSON.stringify({ ...edition.detail, data }));
+  const placed = list => Object.fromEntries(Object.entries(list).map(([file, d]) => [file, { ...d, path: moved.has(file) ? moved.get(file).slice('v/'.length) : `${edition.dir}/${file}` }]));
+  write(path(to, DETAIL), JSON.stringify({ ...edition.detail, data: placed(edition.detail.data), images: placed(edition.detail.images) }));
 }

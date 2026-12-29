@@ -1,5 +1,5 @@
 // 새 판을 발행한다: 커밋을 골라 정식 판을 만들고, 앞 판과 견주고, 고정한다.
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
 import { build } from '../build/index.js';
@@ -8,7 +8,8 @@ import { sharedBody } from '../output/share.js';
 import { git } from '../shared/gitlog.js';
 import { Problem, quote, sha256 } from '../shared/text.js';
 import { DETAIL, json, read, under } from './common.js';
-import { compare, linkCompare } from './compare.js';
+import { compare, inLang, linkCompare } from './compare.js';
+import { imageFiles } from './diff.js';
 import { freeze } from './freeze.js';
 import { versionAt } from './version.js';
 
@@ -67,7 +68,12 @@ async function publishEdition(options, folder, record, sha, version, dir = null)
     const hidden = Object.fromEntries(result.docs.filter(d => d.hidden).map(d => [d.md, d.page]));
     await atCommit(options.docs, sha, async docs => {
       const found = [...new Set(Object.values(pages).flatMap(d => d.data))];
-      edition.detail = { pages, translated, hidden, data: Object.fromEntries(found.map(f => [f, { hash: sha256(readFileSync(path(tree, f))), key: keyOf(f, docs) }])) };
+      const hashOf = f => sha256(readFileSync(path(tree, f)));
+      // 본문의 그림. 파일만 바뀐 것을 다음 판에서 알아챈다.
+      const bodies = [...Object.entries(pages), ...Object.entries(translated).flatMap(([lang, t]) => Object.entries(t.pages).map(([page, d]) => [inLang(lang, page), d]))];
+      const images = [...new Set(bodies.flatMap(([at, d]) => imageFiles(at, d.body)))].filter(f => statSync(path(tree, f), { throwIfNoEntry: false })?.isFile());
+      edition.detail = { pages, translated, hidden, data: Object.fromEntries(found.map(f => [f, { hash: hashOf(f), key: keyOf(f, docs) }])),
+        images: Object.fromEntries(images.map(f => [f, { hash: hashOf(f) }])) };
     });
     const changes = before ? compare(folder, tree, { ...before, detail: json(path(folder, before.dir, DETAIL)) }, edition) : null;
     linkCompare(tree, before?.dir, result.libs);

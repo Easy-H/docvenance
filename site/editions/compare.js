@@ -3,14 +3,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { table } from '../data/csvtable.js';
 import { compareTables } from '../data/datadiff.js';
-import { esc, quote, sha256 } from '../shared/text.js';
+import { esc, join, quote, relative, sha256 } from '../shared/text.js';
 import { filesIn } from './archive.js';
 import { read, write } from './common.js';
-import { Diff, MAJOR } from './diff.js';
+import { Diff, MAJOR, markImages } from './diff.js';
 import { NAMES } from '../build/translations.js';
 import { language, LANGUAGES, setLanguage, tr } from '../shared/i18n.js';
 
-const inLang = (lang, page) => page === '.' ? lang : `${lang}/${page}`;
+export const inLang = (lang, page) => page === '.' ? lang : `${lang}/${page}`;
 
 /** 앞 판과 견주어 tree에 <페이지>/_diff.json과 _data/<파일>.json을 만든다. 달라진 문서의 목록을 돌려준다. */
 export function compare(folder, tree, before, after) {
@@ -28,9 +28,11 @@ export function compare(folder, tree, before, after) {
     if (compared) write(path(tree, `_data/${sha256(file).slice(0, 12)}.json`), JSON.stringify({ file: file.split('/').at(-1), more: false, versions: [{ sha: after.commit, date: after.date, title: `${from} → ${to}`, ...compared }] }));
   }
   const rows = [];
-  /** 두 본문이 다르면 <at>/_diff.json을 만들고 목록에 넣는다. */
-  const changed = (at, was, now, title) => {
-    const diff = new Diff(was.body, now.body);
+  /** 두 본문이 다르면 <at>/_diff.json을 만들고 목록에 넣는다. wasAt은 옛 판에서 그 문서의 자리다. */
+  const changed = (at, wasAt, was, now, title) => {
+    // 옛 그림의 주소는 새 판의 v/<판>/<at>/에서 본 것이다.
+    const address = file => quote(relative(`v/${file}`, join('v', after.dir, at)));
+    const diff = new Diff(...markImages([was.body, wasAt], [now.body, at], before.detail.images, after.detail.images, address));
     if (diff.same) return;
     const major = diff.ratio > MAJOR;
     write(path(tree, at, '_diff.json'), JSON.stringify({ from, to, major, ...(!major && { html: diff.html }) }));
@@ -42,7 +44,7 @@ export function compare(folder, tree, before, after) {
     old.delete(now.md);
     if (!was) rows.push({ how: 'added', page, title: now.title });
     else {
-      const row = changed(page, was, now, now.title);
+      const row = changed(page, was.page, was, now, now.title);
       if (row) rows.push({ ...row, page, was: was.page });
     }
   }
@@ -56,7 +58,7 @@ export function compare(folder, tree, before, after) {
       then.delete(now.md);
       if (now.translated && !was?.translated) rows.push({ how: 'added', page: at, title: named(now) });
       else if (now.translated) {
-        const row = changed(at, was, now, named(now));
+        const row = changed(at, inLang(lang, was.page), was, now, named(now));
         if (row) rows.push({ ...row, page: at, was: inLang(lang, was.page) });
       } else if (was?.translated) rows.push({ how: 'removed', title: named(was), was: inLang(lang, was.page) });
     }

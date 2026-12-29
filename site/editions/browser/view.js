@@ -1,6 +1,6 @@
 // 지난 판과 마지막 판을 독자의 브라우저에서 견준다(<사이트>/_compare/?from=<판의 폴더>&page=<페이지>&lang=<번역 언어>).
 // 본문은 판마다 있는 v/<판>/_edition.json에서 읽고, 견주는 계산은 발행할 때의 것(diff.js)을 그대로 쓴다. page가 없으면 달라진 문서의 목록이다.
-import { Diff, MAJOR } from './editions/diff.js';
+import { Diff, MAJOR, markImages } from './editions/diff.js';
 
 const root = new URL('..', import.meta.url);  // 사이트 맨 위
 const at = document.querySelector('[data-editions-compare]');
@@ -20,12 +20,16 @@ const get = async (url, as) => {
   if (!answer.ok) throw new Error(`${url} ${answer.status}`);
   return answer[as]();
 };
-/** 그 판의 {페이지: {md, title, body}}. 번역 본문을 기록하기 전의 판에는 번역이 없다. */
-const pagesOf = async edition => {
+/** 그 판의 {pages: {페이지: {md, title, body}}, images}. 번역 본문을 기록하기 전의 판에는 번역이 없다. */
+const recordOf = async edition => {
   const detail = await get(new URL(`v/${encodeURIComponent(edition.dir)}/_edition.json`, root), 'json');
-  return lang ? detail.translated?.[lang]?.pages ?? {} : detail.pages;
+  return { pages: lang ? detail.translated?.[lang]?.pages ?? {} : detail.pages, images: detail.images };
 };
 const findByMd = (pages, md) => Object.entries(pages).find(([, d]) => d.md === md);
+const fileAt = page => !lang ? page : page === '.' ? lang : `${lang}/${page}`;  // 사이트 맨 위에서 본 페이지의 자리
+const fileUrl = file => new URL('v/' + file.split('/').map(encodeURIComponent).join('/'), root).href;
+let images = [];  // [옛 판의 것, 마지막 판의 것]
+const diffOf = (was, wasPage, now, nowPage) => new Diff(...markImages([was.body, fileAt(wasPage)], [now.body, fileAt(nowPage)], ...images, fileUrl));
 
 function note(text, ...links) {
   const p = make('p', '', text);
@@ -65,11 +69,11 @@ function list(then, now) {
     rows.push(li);
   };
   const here = page => `?from=${encodeURIComponent(old.dir)}&page=${encodeURIComponent(page)}${lang ? '&lang=' + lang : ''}`;
-  for (const d of Object.values(now)) {
+  for (const [page, d] of Object.entries(now)) {
     const was = left.get(d.md);
     left.delete(d.md);
-    if (!was) row('changes.added', null, d.title, new URL(prefix + under(findByMd(now, d.md)[0]), root));
-    else if (!new Diff(was.body, d.body).same) row('changes.changed', was.page, d.title, here(was.page));
+    if (!was) row('changes.added', null, d.title, new URL(prefix + under(page), root));
+    else if (!diffOf(was, was.page, d, page).same) row('changes.changed', was.page, d.title, here(was.page));
   }
   for (const d of left.values()) row('changes.removed', d.page, d.title, new URL(`v/${encodeURIComponent(old.dir)}/${prefix}${under(d.page)}`, root));
   at.append(make('h1', '', t('since.title')), make('p', '', `${old.version} → ${latest.version}`));
@@ -81,7 +85,9 @@ function list(then, now) {
 
 async function show() {
   if (!old || old === latest) return note(t('since.noEdition'), link(new URL('versions/', root), t('editions.title')));
-  const [then, now] = await Promise.all([pagesOf(old), pagesOf(latest)]);
+  const records = await Promise.all([recordOf(old), recordOf(latest)]);
+  const [then, now] = records.map(r => r.pages);
+  images = records.map(r => r.images);
   const page = params.get('page');
   if (page === null) return list(then, now);
   const was = then[page];
@@ -92,7 +98,7 @@ async function show() {
   if (!found) return note(t('since.removed', { version: latest.version }), textOld());
   const [newPage, d] = found, newUrl = new URL(prefix + under(newPage), root);
   const textNew = () => link(newUrl, t('editions.textOf', { version: latest.version }));
-  const diff = new Diff(was.body, d.body);
+  const diff = diffOf(was, page, d, newPage);
   const bar = make('div', 'tm-bar'), said = make('span', '', `${old.version} → ${latest.version}` + (diff.same ? ' · ' + t('since.same') : diff.ratio > MAJOR ? ' · ' + t('compare.restructured') : ''));
   said.setAttribute('role', 'status');
   bar.append(said, textOld(), textNew(), link(`?from=${encodeURIComponent(old.dir)}${lang ? '&lang=' + lang : ''}`, t('since.all')));
