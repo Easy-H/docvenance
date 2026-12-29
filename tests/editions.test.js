@@ -262,6 +262,14 @@ browserTest('지난 판을 마지막 판과 브라우저에서 견준다', async
   await p.step({ 'CITATION.cff': cff('1.3.0'), 'README.md': doc(30), 'README.en.md': '# Study\n\nThere are 30 people.\n', '새.md': '# 새 글\n\n더한 글\n' });
   assert.equal(read(p.archive, '1.1.0', 'index.html'), frozen);  // 보관본은 고치지 않는다
   assert.ok(!p.out('v/1.3.0/index.html').includes('_compare/'));
+  // 삭제한 문서의 원래 주소에는 안내를 두고, 지난 판의 안내문도 그렇게 알린다.
+  checkLinks(p.make.out);
+  const gone = p.out('옛/index.html');
+  assert.ok(gone.includes('1.3.0 판에서 삭제되었습니다') && gone.includes('<meta name="robots" content="noindex">'), gone);
+  assert.ok(gone.includes('href="../v/1.2.0/%EC%98%9B/">1.2.0 원문'), gone);  // 마지막으로 실렸던 판
+  assert.ok(p.out('v/1.1.0/옛/index.html').includes('>최신 판에는 없는 문서입니다</a>'));
+  assert.ok(p.out('en/옛/index.html').includes('This document was removed in edition 1.3.0.'));
+  assert.ok(!p.out('sitemap.xml').includes('%EC%98%9B'));
 
   const server = createServer(() => p.make.out);
   const url = `http://127.0.0.1:${await listen(server)}/`;
