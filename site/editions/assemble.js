@@ -1,6 +1,7 @@
 // 마지막 판과 베타를 한 사이트로 모을 때 덧붙이는 것: 정정 안내, 판본 목록, 주소, 색인.
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join as path } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { retractedNote } from '../build/meta.js';
 import * as llms from '../output/llms.js';
 import { git } from '../shared/gitlog.js';
@@ -82,11 +83,40 @@ export function applyNotices(tree, list, version, current, links, pageOf = null)
   setLanguage(before);
 }
 
+/** tree(v/<dir>/)의 화면마다 「이 판은 …」 옆에 마지막 판과 견주는 링크를 단다. 배포하는 사본에만 달고 보관본은 고치지 않는다. */
+export function linkSince(tree, dir) {
+  const detail = json(path(tree, DETAIL), null);
+  if (!detail) return;
+  const before = language();
+  for (const file of filesIn(tree).filter(f => /(^|\/)index\.html$/.test(f))) {
+    const lang = LANGUAGES.find(l => file.startsWith(`${l}/`) && existsSync(path(tree, l, 'assets'))) ?? '';
+    const page = dirname(file.slice(lang ? lang.length + 1 : 0));
+    // 목차에서 뺀 문서는 본문을 기록하지 않아 견줄 수 없다.
+    if (!(lang ? detail.translated?.[lang]?.pages : detail.pages)?.[page]) continue;
+    const at = path(tree, file), text = read(at);
+    setLanguage(text.match(/<html lang="(\w+)"/)?.[1]);
+    const query = new URLSearchParams({ from: dir, page, ...(lang && { lang }) });
+    writeFileSync(at, text.replace(/(<p class="old-version" role="note">[^]*?)<\/p>/, (whole, note) => `${note} · <a href="rs-top:_compare/?${esc(String(query))}">${tr('since.title')}</a></p>`));
+  }
+  setLanguage(before);
+}
+
+/** 견주는 페이지(_compare/)를 쓴다. 비교 코드는 빌더의 것을 그대로 옮겨 브라우저가 계산한다. */
+function writeCompare(out, record, shell, libs) {
+  const source = name => path(dirname(fileURLToPath(import.meta.url)), name);
+  for (const [from, to] of [['diff.js', 'editions/diff.js'], ['matcher.js', 'editions/matcher.js'], ['browser/text.js', 'shared/text.js'], ['browser/view.js', 'view.js']]) {
+    mkdirSync(dirname(path(out, '_compare', to)), { recursive: true });
+    cpSync(source(from), path(out, '_compare', to));
+  }
+  const data = { editions: record.editions.map(({ version, dir }) => ({ version, dir })), libs };
+  write(path(out, '_compare/index.html'), shell('_compare', tr('since.title'), `<div data-editions-compare="${esc(JSON.stringify(data))}"></div>\n<noscript><p>${tr('since.noScript')}</p></noscript>\n<script type="module" src="view.js"></script>`));
+}
+
 /** 판본 목록, 판마다의 달라진 내용, 정정 이력 페이지를 쓴다. shell은 build/template.js의 shellOf가 만든 것이다. */
-export function writePages(out, record, shell, current) {
+export function writePages(out, record, shell, current, libs) {
   const editions = record.editions.toReversed();
   write(path(out, 'versions/index.html'), shell('versions', tr('editions.title'), `<h1 id="판본">${tr('editions.title')}</h1>\n<p>${link('rs-top:beta/', tr('editions.viewBeta'))}${tr('editions.workInProgress')}</p>\n<ul>\n${editions.map(e =>
-    `<li><strong>${link(`rs-top:v/${e.dir}/`, tr('editions.editionName', { version: e.version }))}</strong> <time datetime="${e.date}">${e.date}</time>${e.from ? ` · ${link(`rs-top:versions/${e.dir}/changes/`, tr('editions.changesSince', { version: e.from }))}` : ` · ${tr('editions.first')}`}</li>\n`).join('')}</ul>\n`));
+    `<li><strong>${link(`rs-top:v/${e.dir}/`, tr('editions.editionName', { version: e.version }))}</strong> <time datetime="${e.date}">${e.date}</time>${e !== editions[0] ? ` · ${link(`rs-top:_compare/?from=${encodeURIComponent(e.dir)}`, tr('since.title'))}` : ''}${e.from ? ` · ${link(`rs-top:versions/${e.dir}/changes/`, tr('editions.changesSince', { version: e.from }))}` : ` · ${tr('editions.first')}`}</li>\n`).join('')}</ul>\n`));
   for (const [i, e] of record.editions.entries()) {
     if (!e.from) continue;
     const before = record.editions[i - 1], here = p => `rs-top:v/${e.dir}/${quote(under(p), '/')}`, then = p => `rs-top:v/${before.dir}/${quote(under(p), '/')}`;
@@ -97,6 +127,7 @@ export function writePages(out, record, shell, current) {
       `<h1 id="달라진-내용">${esc(e.from)} → ${esc(e.version)}</h1>\n${rows ? `<h2 id="문서">${tr('changes.documents')}</h2>\n<ul>\n${rows}</ul>\n` : `<p>${tr('changes.textUnchanged')}</p>\n`}`
       + (data ? `<h2 id="데이터">${tr('folder.data')}</h2>\n<ul>\n${data}</ul>\n<p>${tr('changes.valuesHint')}</p>\n` : '')));
   }
+  if (record.editions.length > 1) writeCompare(out, record, shell, libs);
   if (current.corrected.length) {
     const links = noticeLinks(out, record, current);
     const summaries = new Map(current.docs.map(d => [d.md, d.summary]));

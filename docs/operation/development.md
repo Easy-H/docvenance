@@ -100,7 +100,7 @@ git push -f origin refs/tags/v2
 | `build/` | 사이트 한 벌 만들기. `index.js`가 순서를 정한다. 설정(`config.js`), 문서 모으기(`project.js`, `sources.js`), 주소와 목차(`site.js`), 본문(`documents.js`, `body.js`), 페이지(`template.js`, `pages.js`, `meta.js`, `backlinks.js`), 검색·피드 같은 전체 파일(`outputs.js`), 외부 라이브러리 태그(`libs.js`), 정적 그림 채우기(`snaps.js`), 번역 문서(`translations.js`) |
 | `markdown/` | `index.js`가 문법을 등록한다. GitHub 문법(`github.js`), 코드·수식 블록(`blocks.js`, `dollarmath.js`), 상호 참조와 번호(`refs.js`, `numbering.js`), 파일 펼치기(`embeds.js`, `check.js`, `files.js`, `notebook.js`), 문서 사이의 링크(`links.js`) |
 | `data/` | CSV 표, 열 설명과 값 검사, 데이터에서 바뀐 값, 데이터가 쓰인 곳과 다시 읽을 절, 참고문헌 |
-| `editions/` | 판 발행(`publish.js`, `version.js`), 비교(`compare.js`, `diff.js`, `matcher.js`), 고정과 보관(`freeze.js`, `archive.js`), 마지막 판과 베타 모으기(`release.js`, `assemble.js`), 정정과 철회(`corrections.js`) |
+| `editions/` | 판 발행(`publish.js`, `version.js`), 비교(`compare.js`, `diff.js`, `matcher.js`), 고정과 보관(`freeze.js`, `archive.js`), 마지막 판과 베타 모으기(`release.js`, `assemble.js`), 지난 판과 마지막 판을 브라우저에서 견주는 화면(`browser/`), 정정과 철회(`corrections.js`) |
 | `output/` | `llms.txt`와 문서별 Markdown, 사이트맵과 피드, 저자와 DOI, Release의 자료 묶음, 사이트 크기 |
 | `preview/` | 미리보기와 서버, 펼친 파일의 정적 그림(Chrome) |
 | `shared/` | 고칠 곳을 알리는 글, 글·주소·경로 함수, git 읽기, 화면의 언어 |
