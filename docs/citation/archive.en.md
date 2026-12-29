@@ -64,6 +64,7 @@ jobs:
 
 - "Cite" on a released edition includes the edition number and the `<site>/v/<edition>/…` address.
 - "Compare with previous edition" shows added and removed text in the body, and you can step through the changes. The comparison is made only once, at release.
+- If an image file changed while its address stayed the same, both the old and the new image are shown. Both editions need a record of their images, so this is not detected against editions released before that record was kept.
 - "Compare with latest edition", at the top of an older edition's pages and in `/versions/`, shows how that edition differs from the latest one, so a reader can check what changed after they cited it.
   - The reader's browser computes it at `<site>/_compare/`. No comparison files pile up as editions are added, and editions released earlier get the link at deploy time. The archived sources are not modified.
   - Without a document, it lists the documents added, changed or removed since. A renamed file counts as removed and added.

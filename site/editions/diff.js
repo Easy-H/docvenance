@@ -14,6 +14,44 @@ const GONE = /<(div|span) class="tm-gone".*?<\/\1>/gs;
 const noTags = (s, to = '') => s.replace(/<[^>]+>/g, to);
 const noIds = s => s.replace(/ id="[^"]*"/g, '');
 
+// ---------------------------------------------------------------- 그림
+// 그림 파일만 바뀌면 본문의 HTML은 같다. 판 기록의 해시를 <img>에 적어 다르게 만든다.
+
+const IMG = /<img\b[^>]*>/gi;
+const SRC = /(\ssrc=)(["'])(.*?)\2/i;
+
+/** 페이지(at)의 그림 주소가 가리키는 파일(사이트 맨 위에서 본 경로). 바깥 주소면 null. */
+function imageFile(at, src) {
+  if (!src || /^([a-z][a-z0-9+.-]*:|#|\/)/i.test(src)) return null;
+  const dir = at === '.' ? '' : at.split('/').map(encodeURIComponent).join('/') + '/';
+  try {
+    return decodeURIComponent(new URL(src.replaceAll('&amp;', '&'), `http://site/${dir}`).pathname.slice(1));
+  } catch {
+    return null;
+  }
+}
+
+export const imageFiles = (at, body) => (body.match(IMG) ?? []).map(tag => imageFile(at, tag.match(SRC)?.[3])).filter(Boolean);
+
+/** 두 본문의 <img>에 견줄 정보를 적어 [옛 본문, 새 본문]을 돌려준다. before와 after는 판 기록의 images({파일: {hash, path}})다.
+ *  옛 그림에는 옛 파일의 주소(address(path))도 적어, 뺀 그림이 새 파일을 보이지 않게 한다. 그림을 기록하기 전의 판과는 견주지 않는다. */
+export function markImages([was, wasAt], [now, nowAt], before, after, address) {
+  if (!before || !after) return [was, now];
+  const mark = (body, at, old) => body.replace(IMG, tag => {
+    const file = imageFile(at, tag.match(SRC)?.[3]), mine = (old ? before : after)[file];
+    if (!mine) return tag;
+    const hash = before[file] && after[file] ? ` data-hash="${mine.hash.slice(0, 12)}"` : '';
+    return tag.replace(/^<img/i, () => `<img${hash}${old ? ` data-old="${address(mine.path).replaceAll('&', '&amp;').replaceAll('"', '&quot;')}"` : ''}`);
+  });
+  return [mark(was, wasAt, true), mark(now, nowAt, false)];
+}
+
+/** 뺀 그림의 주소를 옛 파일의 것으로 바꾼다. */
+const useOld = html => html.replace(IMG, tag => {
+  const old = tag.match(/ data-old="([^"]*)"/)?.[1];
+  return old === undefined ? tag : tag.replace(/ data-old="[^"]*"/, '').replace(SRC, (_, name, q) => `${name}${q}${old}${q}`);
+});
+
 /** 낱말마다 몇 번 나오는가. */
 class Count extends Map {
   constructor(list = []) {
@@ -48,7 +86,7 @@ class Node {
     return this.#key ??= squeeze(this.raw.replace(GONE, '<gone>')
       .replace(/<sup class="footnote-ref">.*?<\/sup>/gs, '<fn>')
       .replace(/ <a [^>]*class="footnote-backref".*?<\/a>|<a class="anchor".*?<\/a>/gs, '')
-      .replace(/ (id|aria-label|data-id|data-key)="[^"]*"/g, '')
+      .replace(/ (id|aria-label|data-id|data-key|data-old)="[^"]*"/g, '')
       .replace(/href="#[^"]*"/g, 'href="#"')
       .replace(/\/(blob|raw|tree)\/[0-9a-f]{40}\//g, '/'));
   }
@@ -123,7 +161,7 @@ export class Diff {
     this.words = this.chars = 0;  // 더하고 뺀 낱말과 글자
     const a = read(old), b = read(now);
     this.same = a.key === b.key && goneText(old) === goneText(now);  // 화면에 보이는 글이 같다
-    this.html = this.#kids(a, b);
+    this.html = useOld(this.#kids(a, b));
     const total = a.words.total + b.words.total;
     this.ratio = total ? this.words / total : 0;
   }
