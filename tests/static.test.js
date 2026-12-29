@@ -107,6 +107,8 @@ test('10명을 인용한 뒤 20명으로 고치고 설명까지 바꿔도, 인�
   await step({ 'README.md': FILES['README.md'].replace('10명', '20명'), 'a.csv': '코드,인구\nA,20\n' });
   await step({ 'README.md': FILES['README.md'].replace('10명이 살았다', '20명이 살았다고 본다') });
   assert.equal(new Set(kept.map(([p]) => p)).size, 3);
-  for (const [i, [path, html]] of kept.entries()) assert.equal(read(make.out, path, 'index.html'), html, `${i + 1}번째 판`);
+  // 뒤에 새 판이 나온 지난 판의 안내문에는 최신 판과 비교하는 링크만 더해진다.
+  const since = / · <a href="[^"]*_compare\/[^"]*">최신 판과 비교<\/a>/;
+  for (const [i, [path, html]] of kept.entries()) assert.equal(read(make.out, path, 'index.html').replace(since, ''), html, `${i + 1}번째 판`);
   for (const [i, words] of [[0, ['10명이 살았다.', '>10<']], [1, ['20명이 살았다.', '>20<']], [2, ['20명이 살았다고 본다.', '>20<']]]) for (const w of words) assert.ok(kept[i][1].includes(w), `${i + 1}번째 판: ${w}`);
 });
