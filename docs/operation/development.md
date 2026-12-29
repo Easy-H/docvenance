@@ -38,7 +38,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # 이름에 검색이 �
 | `build.test.js` | 만든 파일과 명령 |
 | `embeds.test.js` | 펼친 파일과 정적 그림 |
 | `browser.test.js`, `browser-embeds.test.js` | Chrome에서 본 화면 동작 |
-| `editions.test.js`, `archive.test.js`, `store.test.js` | 판본 발행과 베타, 판이 함께 쓰는 파일, 사이트 크기, Release에 저장하기 |
+| `editions.test.js`, `diff.test.js`, `archive.test.js`, `store.test.js` | 판본 발행과 베타, 판이 함께 쓰는 파일, 사이트 크기, Release에 저장하기 |
 | `datadict.test.js`, `usage.test.js`, `data-feed.test.js`, `bundle.test.js` | 데이터 검사, 데이터가 쓰인 곳, 데이터 피드, 자료 묶음 |
 | `corrections.test.js`, `rows.test.js`, `aliases.test.js` | 정정과 철회, 표의 행 인용, 다른 표기 검색 |
 | `language.test.js`, `translations.test.js` | 화면의 언어, 번역 문서 |

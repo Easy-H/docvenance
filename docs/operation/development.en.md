@@ -38,7 +38,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # only those with 검�
 | `build.test.js` | Built files and commands |
 | `embeds.test.js` | Expanded files and static images |
 | `browser.test.js`, `browser-embeds.test.js` | Screen behavior in Chrome |
-| `editions.test.js`, `archive.test.js`, `store.test.js` | Releasing editions and beta, files shared between editions, site size, storing in Releases |
+| `editions.test.js`, `diff.test.js`, `archive.test.js`, `store.test.js` | Releasing editions and beta, files shared between editions, site size, storing in Releases |
 | `datadict.test.js`, `usage.test.js`, `data-feed.test.js`, `bundle.test.js` | Data checks, where data is used, data feed, data bundle |
 | `corrections.test.js`, `rows.test.js`, `aliases.test.js` | Corrections and retractions, citing table rows, searching by other spellings |
 | `language.test.js`, `translations.test.js` | Screen language, translated documents |
