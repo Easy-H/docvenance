@@ -33,6 +33,10 @@ test('행을 가릴 수 없으면 더하고 뺀 행으로 본다', () => {
 test('순서와 표기만 바뀐 것은 값이 바뀐 것이 아니다. 열을 더하고 빼고 이름을 바꾼 것을 알아챈다', () => {
   assert.deepEqual(diff('a,b\nx,1\ny,2', 'a,b\ny,2.0\nx,1').counts, { changed: 0, rows: 0, added: 0, removed: 0 });
   assert.equal(diff('a,b\nx,007', 'a,b\nx,7a').counts.changed, 1);
+  // 수로는 같아도 표기가 다르면 바뀐 것이다. 소수점 끝의 0만 눈감는다.
+  for (const [was, now, changed] of [['00110', '110', 1], ['12345678901234567', '12345678901234568', 1], ['1e3', '1000', 1], ['+5', '5', 1], ['10', '1', 1], ['1.50', '1.5', 0], ['-2.00', '-2', 0]]) {
+    assert.equal(diff(`a,b\nx,${was}`, `a,b\nx,${now}`).counts.changed, changed, `${was} → ${now}`);
+  }
   const d = diff('a,b,c\nx,1,p\ny,2,q', 'a,점수,d\nx,1,0\ny,2,0');
   assert.deepEqual([d.columns, d.counts.changed], [{ added: ['d'], removed: ['c'], renamed: [['b', '점수']] }, 0]);
 });

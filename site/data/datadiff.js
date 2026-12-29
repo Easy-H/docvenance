@@ -2,8 +2,9 @@
 import { tr } from '../shared/i18n.js';
 const SHOWN = 100;    // 한 번에 바뀐 값, 더한 행, 뺀 행을 저마다 이만큼 담는다
 
-/** 표기만 다른 수(1과 1.0)는 같은 값이다. */
-const same = (a, b) => a === b || a !== '' && b !== '' && /^[+-]?[\d.]/.test(a) && Number(a) === Number(b);
+/** 소수점 끝의 0만 다른 값(1과 1.0)은 같은 값이다. 수로 바꾸어 견주면 00110과 110, 긴 번호의 끝자리가 같아지므로 글자로 견준다. */
+const trimmed = v => v.replace(/^([+-]?\d+)\.0+$/, '$1').replace(/^([+-]?\d*\.\d*[1-9])0+$/, '$1');
+const same = (a, b) => a === b || trimmed(a) === trimmed(b);
 
 const keysOf = (rows, columns) => {
   const out = new Map();
