@@ -106,16 +106,61 @@ function group(node) {
   return out.filter(n => n.tag !== '#inline' || n.raw.trim());
 }
 
-/** old[start:end]에서 n과 가장 비슷한 옛 덩어리의 자리. 충분히 비슷하지 않으면 -1. */
-function mateOf(old, start, end, n) {
+/** old의 ranges([시작, 끝]) 안에서 n과 가장 비슷한 옛 덩어리의 자리. 충분히 비슷하지 않으면 -1. */
+function mateOf(old, ranges, n, columns) {
+  const mine = shared(n, 1, columns);
   let best = -1, score = SPLIT.has(n.tag) && n.tag !== 'tr' ? 0.05 : 0.35;  // 표와 목록은 틀을 맞추고 안에서 견준다
-  for (let i = start; i < end; i++) {
-    const o = old[i];
-    if (o.tag !== n.tag || n.atomic || o.atomic) continue;
-    const total = n.words.total + o.words.total, same = total ? 2 * o.words.common(n.words) / total : 1;
-    if (same > score) [best, score] = [i, same];
+  for (const [start, end] of ranges) {
+    for (let i = start; i < end; i++) {
+      const o = old[i];
+      if (o.tag !== n.tag || n.atomic || o.atomic) continue;
+      const theirs = shared(o, 0, columns), total = mine.total + theirs.total, same = total ? 2 * theirs.common(mine) / total : 1;
+      if (same > score) [best, score] = [i, same];
+    }
   }
   return best;
+}
+
+/** 짝을 찾을 범위. 바뀐 덩어리가 많으면(큰 표) 다 견주지 않고, 이어지는 자리와 끝에서 센 자리의 둘레만 본다. */
+function near(at, end, left, all) {
+  if (all <= 40_000) return [[at, end]];
+  const tail = end - left;  // 뒤에서부터 맞추면 짝이 있을 자리
+  return [[at, Math.min(end, at + 100)], [Math.max(at, tail - 50), Math.min(end, tail + 50)]];
+}
+
+// ---------------------------------------------------------------- 표
+// 값이 바뀐 칸은 낱말이 하나도 겹치지 않으므로, 행 안의 칸은 비슷한 정도가 아니라 열로 짝짓는다.
+
+const cellsOf = row => row.kids.filter(k => k.tag === 'td' || k.tag === 'th');
+const joined = node => node.kids.some(k => k.tag && /\s(col|row)span=/i.test(k.start));
+const firstRow = node => node.tag === 'tr' ? node : node.kids.reduce((found, k) => found ?? (k.kids ? firstRow(k) : null), null);
+
+/** 짝을 찾을 때 볼 낱말. 열이 달라진 표의 행은 두 표에 모두 있는 열의 것만 본다. side는 옛 것이면 0, 새것이면 1이다. */
+function shared(node, side, columns) {
+  if (node.tag !== 'tr' || !columns || columns.list.every(p => p[0] !== null && p[1] !== null)) return node.words;
+  const cells = cellsOf(node);
+  if (cells.length !== (side ? columns.now : columns.old)) return node.words;
+  const paired = columns.list.filter(([i, j]) => i !== null && j !== null).map(p => cells[p[side]].key);
+  return new Count(words(unesc(noTags(paired.join(' '), ' '))));
+}
+
+/** 두 표의 머리글로 정한 열의 짝 [[옛 열, 새 열], …]. 없는 쪽은 null이다. */
+function columnsOf(a, b) {
+  const [old, now] = [a, b].map(table => {
+    const row = firstRow(table);
+    return row && !joined(row) ? cellsOf(row).map(c => squeeze(noTags(c.key, ' '))) : null;
+  });
+  if (!old || !now) return null;
+  const out = [];
+  for (const [op, i1, i2, j1, j2] of opcodes(old, now)) {
+    if (op === 'equal' || i2 - i1 === j2 - j1) {  // 같은 수가 바뀌었으면 이름을 고친 것으로 본다
+      for (let k = 0; k < j2 - j1; k++) out.push([i1 + k, j1 + k]);
+    } else {
+      for (let i = i1; i < i2; i++) out.push([i, null]);
+      for (let j = j1; j < j2; j++) out.push([null, j]);
+    }
+  }
+  return { list: out, old: old.length, now: now.length };
 }
 
 export class Diff {
@@ -149,7 +194,32 @@ export class Diff {
     return clean(node.start) + inner + `</${node.tag}>`;
   }
 
-  #kids(a, b) {
+  /** 행을 열끼리 견준다. 칸 수가 머리글과 다르거나 칸을 합친 행은 null. */
+  #row(a, b, columns) {
+    const old = cellsOf(a), now = cellsOf(b);
+    if (!columns || joined(a) || joined(b) || old.length !== columns.old || now.length !== columns.now) return null;
+    return columns.list.map(([i, j]) => {
+      if (i === null) return this.#mark(now[j], 'ins');
+      if (j === null) return this.#mark(old[i], 'del');
+      return old[i].key === now[j].key ? now[j].raw : now[j].start + this.#kids(old[i], now[j]) + `</${now[j].tag}>`;
+    }).join('\n');
+  }
+
+  /** 더하거나 뺀 행. 열이 달라졌으면 없는 열의 자리를 비워 둔다. */
+  #wholeRow(row, how, columns) {
+    const cells = cellsOf(row), side = how === 'ins' ? 1 : 0;
+    if (!columns || columns.list.every(([i, j]) => i !== null && j !== null) || cells.length !== (side ? columns.now : columns.old)) return this.#mark(row, how);
+    this.#tally(row.words);
+    return row.start + columns.list.map(pair => pair[side] === null ? '<td></td>' : this.#mark(cells[pair[side]], how, true)).join('\n') + '</tr>';
+  }
+
+  #kids(a, b, columns = null) {
+    if (b.tag === 'table') columns = columnsOf(a, b);
+    if (b.tag === 'tr') {
+      const row = this.#row(a, b, columns);
+      if (row !== null) return row;
+    }
+    const whole = (node, how) => node.tag === 'tr' ? this.#wholeRow(node, how, columns) : this.#mark(node, how);
     const hasBlock = n => n.kids.some(k => BLOCK.has(k.tag));
     if (!hasBlock(a) && !hasBlock(b)) return this.#inline(a, b);
     const old = group(a), now = group(b), out = [];
@@ -159,15 +229,15 @@ export class Diff {
         continue;
       }
       let at = i1;
-      const removed = end => out.push(...old.slice(at, end).map(o => this.#mark(o, 'del')));
-      for (const n of now.slice(j1, j2)) {
-        const mate = (i2 - i1) * (j2 - j1) <= 40_000 ? mateOf(old, at, i2, n) : -1;
+      const removed = end => out.push(...old.slice(at, end).map(o => whole(o, 'del')));
+      for (const [k, n] of now.slice(j1, j2).entries()) {
+        const mate = mateOf(old, near(at, i2, j2 - j1 - k, (i2 - i1) * (j2 - j1)), n, columns);
         if (mate < 0) {
-          out.push(this.#mark(n, 'ins'));
+          out.push(whole(n, 'ins'));
           continue;
         }
         removed(mate);
-        out.push(n.start + this.#kids(old[mate], n) + (n.tag[0] === '#' ? '' : `</${n.tag}>`));
+        out.push(n.start + this.#kids(old[mate], n, columns) + (n.tag[0] === '#' ? '' : `</${n.tag}>`));
         at = mate + 1;
       }
       removed(i2);
