@@ -8,6 +8,7 @@ import { expect } from 'playwright/test';
 import { filesIn } from '../site/editions/archive.js';
 import { Diff } from '../site/editions/diff.js';
 import { LANGUAGES } from '../site/shared/i18n.js';
+import { screenCode } from '../site/build/screen.js';
 import { commit, maker, read, ROOT, serve, writeFiles } from './helpers.js';
 
 const HANGUL = /\p{Script=Hangul}/u;
@@ -33,8 +34,8 @@ test('화면 코드와 틀에는 언어 파일 밖의 한국어가 없다', () =
   // 접수처가 돌려주는 말과 GitHub 라벨 이름은 주고받는 값이라 코드에 적는다.
   const sent = new Set([...Object.entries(locale('ko')).filter(([key]) => key.startsWith('relay.') || key === 'feedback.failed').map(([, text]) => text), '제안']);
   const found = [];
-  for (const file of ['assets/site.js', 'assets/map.js']) {
-    const text = source(file).replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, '').replace(/(^|[;{}),]\s*)\/\/.*$|\/\*.*?\*\//gm, '$1').replace(/\/(\\.|\[[^\]]*\]|[^/\n\s\\[])+\/[gimu]*(?=[.,)])/g, '0');
+  for (const [file, code] of [['assets/site/', screenCode()], ['assets/map.js', source('assets/map.js')]]) {
+    const text = code.replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, '').replace(/(^|[;{}),]\s*)\/\/.*$|\/\*.*?\*\//gm, '$1').replace(/\/(\\.|\[[^\]]*\]|[^/\n\s\\[])+\/[gimu]*(?=[.,)])/g, '0');
     for (const [, , said] of text.matchAll(/(['"])((?:\\.|(?!\1)[^\\\n])*)\1/g)) if (HANGUL.test(said) && !sent.has(said)) found.push(`${file}: ${said}`);
   }
   const markup = source('template.html').replace(/<!--[^]*?-->|<script>[^]*?<\/script>/g, '');

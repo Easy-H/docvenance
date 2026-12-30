@@ -113,7 +113,7 @@ At the top of `site/` are the commands (`cli.js`, `init.js`), `store.js` called 
 
 | Folder | What it does |
 | --- | --- |
-| `build/` | Builds one set of the site. `index.js` sets the order. Configuration (`config.js`), collecting documents (`project.js`, `sources.js`), addresses and table of contents (`site.js`), body (`documents.js`, `body.js`), pages (`template.js`, `pages.js`, `meta.js`, `backlinks.js`), site-wide files such as search and feeds (`outputs.js`), external library tags (`libs.js`), filling static images (`snaps.js`), translations (`translations.js`) |
+| `build/` | Builds one set of the site. `index.js` sets the order. Configuration (`config.js`), collecting documents (`project.js`, `sources.js`), addresses and table of contents (`site.js`), body (`documents.js`, `body.js`), pages (`template.js`, `pages.js`, `meta.js`, `backlinks.js`), site-wide files such as search and feeds (`outputs.js`), external library tags (`libs.js`), filling static images (`snaps.js`), translations (`translations.js`), joining the screen code (`screen.js`) |
 | `markdown/` | `index.js` registers the syntax. GitHub syntax (`github.js`), code and math blocks (`blocks.js`, `dollarmath.js`), cross-references and numbering (`refs.js`, `numbering.js`), expanding files (`embeds.js`, `check.js`, `files.js`, `notebook.js`), links between documents (`links.js`) |
 | `data/` | CSV tables, column descriptions and value checks, changed values in data, where data is used and which sections to reread, bibliography |
 | `editions/` | Releasing editions (`publish.js`, `version.js`), comparison (`compare.js`, `diff.js`, `matcher.js`), freezing and archiving (`freeze.js`, `archive.js`), assembling the last edition and beta (`release.js`, `assemble.js`), the page comparing a past edition with the last one in the browser (`browser/`), corrections and retractions (`corrections.js`) |
@@ -121,7 +121,7 @@ At the top of `site/` are the commands (`cli.js`, `init.js`), `store.js` called 
 | `preview/` | Preview and server, static images of expanded files (Chrome) |
 | `shared/` | The text that reports what to fix, text, address and path functions, reading git, screen language |
 
-- Change the design through the variables (fonts, body width, colors) at the top of `site/assets/style.css`. The [`theme.css`](../setup/configuration.en.md#changing-the-design-with-css) of document repositories uses these variables, so don't change their names or meanings. Screen behavior (theme, search, table of contents, top and bottom buttons, suggestions) is in `site/assets/site.js`.
+- Change the design through the variables (fonts, body width, colors) at the top of `site/assets/style.css`. The [`theme.css`](../setup/configuration.en.md#changing-the-design-with-css) of document repositories uses these variables, so don't change their names or meanings. Screen behavior (theme, search, table of contents, top and bottom buttons, suggestions) has its source split by feature in `site/assets/site/`; the build joins the files in name order into a single `assets/site.js` (`build/screen.js`). Files 20 to 31 together form one function, so each of them alone is not valid JavaScript.
 - CSS and JS addresses get a `?v=` value that changes with their content. Even though GitHub Pages caches files for 10 minutes, old CSS is not mixed in right after a deployment.
 
 ---

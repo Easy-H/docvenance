@@ -9,6 +9,7 @@ import { MD } from '../markdown/index.js';
 import { compare, esc, quote, replaceOnce, sha256 } from '../shared/text.js';
 import { configAt, feedbackOf, feedbackParts, themeStyle } from './config.js';
 import { language, strings, tr, translateMarkup } from '../shared/i18n.js';
+import { PARTS, screenCode } from './screen.js';
 
 /** 빌더의 site/ 폴더. template.html과 assets/가 여기에 있다. */
 export const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -26,7 +27,8 @@ export function loadTemplate({ docs, cfg, cssFiles, endpoint, feedback, warn }) 
   const footer = (cfg.footer ? `<div>${MD.render(cfg.footer)}</div>` : '') + POWERED_BY;
   // 배포마다 바뀌는 자산 주소(브라우저가 예전 CSS·JS를 쓰지 않게)
   const digest = createHash('sha256').update(JSON.stringify(cfg));
-  for (const f of filesIn(path(HERE, 'assets')).sort(compare)) digest.update(readFileSync(path(HERE, 'assets', f)));
+  const assets = path(HERE, 'assets'), copied = filesIn(assets).filter(f => !path(assets, f).startsWith(PARTS));
+  for (const f of [...copied, 'site.js'].sort(compare)) digest.update(f === 'site.js' ? screenCode() : readFileSync(path(assets, f)));
   digest.update(JSON.stringify(strings()));
   for (const f of cssFiles) digest.update(readFileSync(path(docs, f)));
   const ver = digest.digest('hex').slice(0, 10);

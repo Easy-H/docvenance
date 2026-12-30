@@ -113,7 +113,7 @@ git push -f origin refs/tags/v2
 
 | フォルダー | 役割 |
 | --- | --- |
-| `build/` | サイトを1組作る。順序は `index.js` が決める。設定(`config.js`)、文書の収集(`project.js`、`sources.js`)、URL と目次(`site.js`)、本文(`documents.js`、`body.js`)、ページ(`template.js`、`pages.js`、`meta.js`、`backlinks.js`)、検索やフィードなどサイト全体のファイル(`outputs.js`)、外部ライブラリのタグ(`libs.js`)、静止画像の埋め込み(`snaps.js`)、翻訳(`translations.js`) |
+| `build/` | サイトを1組作る。順序は `index.js` が決める。設定(`config.js`)、文書の収集(`project.js`、`sources.js`)、URL と目次(`site.js`)、本文(`documents.js`、`body.js`)、ページ(`template.js`、`pages.js`、`meta.js`、`backlinks.js`)、検索やフィードなどサイト全体のファイル(`outputs.js`)、外部ライブラリのタグ(`libs.js`)、静止画像の埋め込み(`snaps.js`)、翻訳(`translations.js`)、画面コードの結合(`screen.js`) |
 | `markdown/` | `index.js` が文法を登録する。GitHub の文法(`github.js`)、コードと数式のブロック(`blocks.js`、`dollarmath.js`)、相互参照と番号(`refs.js`、`numbering.js`)、ファイルの展開(`embeds.js`、`check.js`、`files.js`、`notebook.js`)、文書間のリンク(`links.js`) |
 | `data/` | CSV の表、列の説明と値の検査、データの変わった値、データの使用箇所と読み直す節、参考文献 |
 | `editions/` | 版の発行(`publish.js`、`version.js`)、比較(`compare.js`、`diff.js`、`matcher.js`)、固定と保管(`freeze.js`、`archive.js`)、最後の版とベータ版の組み立て(`release.js`、`assemble.js`)、ブラウザーで過去の版と最後の版を比べるページ(`browser/`)、訂正と撤回(`corrections.js`) |
@@ -121,7 +121,7 @@ git push -f origin refs/tags/v2
 | `preview/` | プレビューとサーバー、展開するファイルの静止画像(Chrome) |
 | `shared/` | 直す点を知らせる文章、文字列・URL・パスの関数、git の読み取り、画面の言語 |
 
-- デザインは `site/assets/style.css` の一番上の変数(フォント、本文の幅、色)で変えます。文書リポジトリの [`theme.css`](../setup/configuration.ja.md#cssでデザインを直す) がこれらの変数を使うので、名前と意味は変えません。画面の動作(テーマ、検索、目次、上下のボタン、提案)は `site/assets/site.js` にあります。
+- デザインは `site/assets/style.css` の一番上の変数(フォント、本文の幅、色)で変えます。文書リポジトリの [`theme.css`](../setup/configuration.ja.md#cssでデザインを直す) がこれらの変数を使うので、名前と意味は変えません。画面の動作(テーマ、検索、目次、上下のボタン、提案)のソースは `site/assets/site/` に機能ごとに分けてあり、ビルドがファイル名の順につないで `assets/site.js` 1つにします(`build/screen.js`)。20番から31番までは合わせて1つの関数になるので、1ファイルだけではJavaScriptとして正しくありません。
 - CSS と JS の URL には、内容に応じて変わる `?v=` の値が付きます。GitHub Pages がファイルを10分キャッシュしても、公開直後に古い CSS が混ざりません。
 
 ---

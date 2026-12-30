@@ -113,7 +113,7 @@ git push -f origin refs/tags/v2
 
 | 폴더 | 하는 일 |
 | --- | --- |
-| `build/` | 사이트 한 벌 만들기. `index.js`가 순서를 정한다. 설정(`config.js`), 문서 모으기(`project.js`, `sources.js`), 주소와 목차(`site.js`), 본문(`documents.js`, `body.js`), 페이지(`template.js`, `pages.js`, `meta.js`, `backlinks.js`), 검색·피드 같은 전체 파일(`outputs.js`), 외부 라이브러리 태그(`libs.js`), 정적 그림 채우기(`snaps.js`), 번역 문서(`translations.js`) |
+| `build/` | 사이트 한 벌 만들기. `index.js`가 순서를 정한다. 설정(`config.js`), 문서 모으기(`project.js`, `sources.js`), 주소와 목차(`site.js`), 본문(`documents.js`, `body.js`), 페이지(`template.js`, `pages.js`, `meta.js`, `backlinks.js`), 검색·피드 같은 전체 파일(`outputs.js`), 외부 라이브러리 태그(`libs.js`), 정적 그림 채우기(`snaps.js`), 번역 문서(`translations.js`), 화면 코드 잇기(`screen.js`) |
 | `markdown/` | `index.js`가 문법을 등록한다. GitHub 문법(`github.js`), 코드·수식 블록(`blocks.js`, `dollarmath.js`), 상호 참조와 번호(`refs.js`, `numbering.js`), 파일 펼치기(`embeds.js`, `check.js`, `files.js`, `notebook.js`), 문서 사이의 링크(`links.js`) |
 | `data/` | CSV 표, 열 설명과 값 검사, 데이터에서 바뀐 값, 데이터가 쓰인 곳과 다시 읽을 절, 참고문헌 |
 | `editions/` | 판 발행(`publish.js`, `version.js`), 비교(`compare.js`, `diff.js`, `matcher.js`), 고정과 보관(`freeze.js`, `archive.js`), 마지막 판과 베타 모으기(`release.js`, `assemble.js`), 지난 판과 마지막 판을 브라우저에서 견주는 화면(`browser/`), 정정과 철회(`corrections.js`) |
@@ -121,7 +121,7 @@ git push -f origin refs/tags/v2
 | `preview/` | 미리보기와 서버, 펼친 파일의 정적 그림(Chrome) |
 | `shared/` | 고칠 곳을 알리는 글, 글·주소·경로 함수, git 읽기, 화면의 언어 |
 
-- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 문서 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)은 `site/assets/site.js`에 있다.
+- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 문서 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)의 원본은 `site/assets/site/`에 기능별로 나눠 있고, 빌드가 파일 이름 순서대로 이어 `assets/site.js` 하나로 만든다(`build/screen.js`). 20번부터 31번까지는 함수 하나를 함께 이루므로 파일 하나만으로는 JavaScript 문법에 맞지 않는다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.
 
 ---
