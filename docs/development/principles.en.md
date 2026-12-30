@@ -42,7 +42,7 @@ Link a file that says what to show and how (a declaration), not the steps to dra
 Data, explanations and correction history are kept in the Git repository. The builder checks the stored results, makes documents and indexes, and is done. Readers must be able to read, compare and cite documents with only the deployed files and a browser.
 
 - No server that computes per request, no database, no scheduled jobs.
-- The Cloudflare Worker is used only to receive opinions in [Suggestions](feedback.en.md) and create GitHub issues. Not for other features.
+- The Cloudflare Worker is used only to receive opinions in [Suggestions](../operation/feedback.en.md) and create GitHub issues. Not for other features.
 - New features read only files of the same site and call no external API. Large files are fetched when the reader chooses them.
 - Even without an intake service, or if outside services stop, the text, tables and cited addresses must open. Libraries that draw figures may be loaded from a CDN, but if loading fails, the source or a static image must remain.
 
