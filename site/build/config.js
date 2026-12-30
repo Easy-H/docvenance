@@ -20,6 +20,7 @@ const CONFIG_KEYS = {
   doi: null,              // DOI. 문서 머리말에서 바꿀 수 있다(authors, license도)
   license: null,          // CC-BY-4.0 같은 이름이나 {name, url}
   bibliography: [],       // 참고문헌 BibTeX 파일
+  image: null,            // 링크 미리보기의 공통 그림. 문서에 그림이 있으면 그 문서의 첫 그림을 쓴다
   url: null,              // 사이트 주소. 없으면 https://<주인>.github.io/<저장소>/
   footer: null,           // 모든 페이지 아래에 붙는 Markdown
   theme: {

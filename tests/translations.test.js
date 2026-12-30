@@ -153,3 +153,33 @@ test('대표 주소(canonical)와 다른 언어(hreflang)를 알린다. 번역�
   assert.deepEqual(links('data'), [`canonical ${site}data/`]);
   assert.deepEqual(links('en/data'), [`canonical ${site}data/`]);
 });
+
+test('사이트맵 하나에 번역이 있는 페이지도 넣는다', async () => {
+  const made = await maker()(FILES, ['--no-stills']), site = 'https://owner.github.io/repo/';
+  assert.equal(made.code, 0, made.said);
+  const found = [...read(made.out, 'sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].slice(site.length)).sort();
+  assert.deepEqual(found, ['', 'data/', 'en/', 'en/method/', 'method/']);
+  assert.ok(!existsSync(join(made.out, 'en/sitemap.xml')));
+});
+
+test('링크 미리보기의 그림은 문서의 첫 그림, 없으면 공통 그림이다', async () => {
+  const make = maker(), site = 'https://owner.github.io/repo/';
+  const files = {
+    ...FILES, 'configure.yaml': 'image: cover.png\n', 'cover.png': 'c', 'pic/그림 1.png': 'p', 'b.jpg': 'b', 'logo.svg': '<svg/>',
+    'method.md': '# 방법\n\n![바깥](https://example.com/a.png) ![벡터](logo.svg)\n\n![그림](<pic/그림 1.png>)\n\n![둘째](b.jpg)\n',
+    'method.en.md': '# Method\n\n<img src="b.jpg" alt="second">\n',
+  };
+  const made = await make(files, ['--no-stills']);
+  assert.equal(made.code, 0, made.said);
+  const picture = name => made.page(name).match(/<meta property="og:image" content="([^"]+)">/)?.[1];
+  assert.equal(picture('method'), `${site}pic/%EA%B7%B8%EB%A6%BC%201.png`);
+  assert.equal(picture('en/method'), `${site}b.jpg`);
+  assert.equal(picture('data'), `${site}cover.png`);
+  assert.equal(picture('en/data'), `${site}cover.png`);
+  const plain = await make({ 'configure.yaml': '' }, ['--no-stills']);
+  assert.equal(picture('data'), undefined);
+  assert.equal(plain.code, 0, plain.said);
+  const bad = await make({ 'configure.yaml': 'image: logo.svg\n' }, ['--no-stills']);
+  assert.equal(bad.code, 1);
+  assert.match(bad.said, /image에는 저장소 안의 PNG/);
+});

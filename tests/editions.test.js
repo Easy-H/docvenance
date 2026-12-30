@@ -417,6 +417,9 @@ test('번역 사이트도 정식 판 링크, 빌드 요약, 판 비교, 철회 �
   assert.match(old, /<link rel="canonical" href="[^"]*\/en\/method\/">/);
   assert.doesNotMatch(old, /hreflang="/);
   assert.match(p.out('en/method/index.html'), /hreflang="x-default"/);
+  // 지난 판의 미리보기 그림은 그 판에 보관한 파일을 가리킨다.
+  const [, shared] = old.match(/<meta property="og:image" content="https:\/\/[^"]+?\/repo\/(v\/[^"]+fig\.png)">/);
+  assert.ok(existsSync(join(p.make.out, shared)), shared);
   assert.doesNotMatch(p.out('beta/en/method/index.html'), /rel="canonical"|hreflang="/);
   checkLinks(p.make.out);
 

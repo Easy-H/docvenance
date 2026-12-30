@@ -31,7 +31,13 @@ export function writeSiteFiles(job, docsRead, shell) {
     if (!isBeta) writeFileSync(path(out, 'llms.txt'), llms.index(site, { status: stage ? llms.status(stage) : '', siteName, summary: docsRead.find(d => d.page === '.')?.summary, docs: inOrder(tree), about: isStable ? new Map() : about, title: titleOf(job),
       bibliography: list(cfg.bibliography).map(normal), corrections: !isStable && corrected.length ? corrections.PAGE : null, read }));
   }
-  if (!isBeta && !files.has('sitemap.xml')) writeFileSync(path(out, 'sitemap.xml'), feed.sitemap(shown));
+  // 사이트맵은 원문 사이트에 하나만 둔다. 번역이 있는 페이지의 주소도 넣고, 원문을 그대로 보이는 페이지는 뺀다.
+  if (!isBeta && !job.lang && !files.has('sitemap.xml')) {
+    const root = quote(site.url, ':/');
+    const translated = [...site.translations].flatMap(([lang, found]) => shown.filter(d => found.has(d.md))
+      .map(d => ({ url: `${root}${lang}/${d.page === '.' ? '' : quote(`${d.page}/`, '/')}`, commit: job.commitOf(found.get(d.md)) })));
+    writeFileSync(path(out, 'sitemap.xml'), feed.sitemap([...shown, ...translated]));
+  }
   if (hasFeed && !files.has('feed.xml')) {
     writeFileSync(path(out, 'feed.xml'), feed.atom(shown.filter(d => d.commit), siteName, quote(site.url, ':/'), repo.split('/')[0]));
   }

@@ -6,6 +6,9 @@ They are made automatically on every deployment. There is nothing to set.
 
 `sitemap.xml` holds the address and last-modified date of each document. To have search engines find new documents sooner, register the site with [Google Search Console](https://search.google.com/search-console) or [Naver Search Advisor](https://searchadvisor.naver.com) and submit the address of this file (`https://<owner>.github.io/<repo>/sitemap.xml`). Submitting does not guarantee appearing in search.
 
+- Addresses of pages with [translated documents](../writing/translation.en.md) are in this one file too. Pages showing the original for lack of a translation are not.
+- To verify that you own the site, choose the "HTML file" method. Put the file you get at the top of the document repository (in the document folder, if you chose one) and it is published as is. In a [repository that manages editions](../citation/archive.en.md), it reaches the main address with a new edition.
+
 ## Atom feed
 
 `feed.xml` holds the 30 most recently changed documents with title, opening text and modification time. Readers put the "Atom feed" address at the bottom of a page into a feed reader to hear about new documents and edits. Most readers also find the feed from the site address alone.

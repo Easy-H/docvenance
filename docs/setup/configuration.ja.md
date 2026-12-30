@@ -13,6 +13,7 @@ authors: [山田太郎, 佐藤花子]      # 著者。引用情報に使う。�
 doi: 10.5281/zenodo.1234567       # DOI
 license: CC-BY-4.0                # CC-BY-4.0、CC0-1.0、MIT などの名前か {name: 名前, url: アドレス}
 bibliography: refs.bib            # 参考文献の BibTeX ファイル。複数なら [a.bib, b.bib]
+image: images/cover.png           # リンクのプレビューの共通画像。文書に画像があれば最初のものを使う。「リンクのプレビュー」
 url: https://example.com/         # サイトの URL。なければ https://<所有者>.github.io/<リポジトリ>/
 footer: |                         # すべてのページの下に付く Markdown。横に「Powered by outpost」が付く
   ○○大学△△研究室 · [ホームページ](https://example.com) · 連絡先 lab@example.com
