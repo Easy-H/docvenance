@@ -1,11 +1,11 @@
+# outpost
+
+[한국어](README.md) · [English](README.en.md)
+
 <p>
   <a href="https://chess-freak.github.io/outpost/ja/"><img src="docs/images/screenshot.ja.png" width="76.04%" alt="PC で見た利用ガイドの最初の画面。左に文書一覧、中央に本文と最終更新日・変更履歴・引用ボタン、右にこのページの目次がある"></a>
   <a href="https://chess-freak.github.io/outpost/ja/"><img src="docs/images/screenshot-mobile.ja.png" width="21.96%" alt="スマートフォンで見た同じ画面。文書一覧は上のメニューボタンで開き、本文が画面の幅いっぱいになる"></a>
 </p>
-
-# outpost
-
-[한국어](README.md) · [English](README.en.md)
 
 **Markdown で文書を書くと、読者が根拠資料と版ごとの違いを確認できる静的サイトができます。** 文書が使うデータと出典、変わった値、訂正と撤回、引用できる正式版をサイトで確認できます。研究記録、報告書、政策や仕様の文書のように「何を根拠に、いつ変わったのか」が重要な文章に向いています。
 

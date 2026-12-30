@@ -1,11 +1,11 @@
+# outpost
+
+[한국어](README.md) · [日本語](README.ja.md)
+
 <p>
   <a href="https://chess-freak.github.io/outpost/en/"><img src="docs/images/screenshot.en.png" width="76.04%" alt="First page of the user guide on a desktop: document list on the left; text with last-updated date, history and cite button in the middle; table of contents of the page on the right"></a>
   <a href="https://chess-freak.github.io/outpost/en/"><img src="docs/images/screenshot-mobile.en.png" width="21.96%" alt="The same page on a phone: the document list opens from the menu button at the top and the text fills the width"></a>
 </p>
-
-# outpost
-
-[한국어](README.md) · [日本語](README.ja.md)
 
 **Write documents in Markdown and get a static site where readers can check the sources and see what changed between editions.** The site shows the data and sources a document uses, values that changed, corrections and retractions, and released editions that can be cited. It suits writing where "what is this based on, and when did it change" matters: research notes, reports, policy and specification documents.
 
