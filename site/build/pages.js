@@ -17,7 +17,7 @@ import { tocHtml } from './site.js';
 import { addDataDates, linkedFiles } from './sources.js';
 import { BACKLINKS_MARK, commonValues, feedLink, fill } from './template.js';
 import { tr } from '../shared/i18n.js';
-import { langSwitch, translationNote } from './translations.js';
+import { langSwitch, searchLinks, translationNote } from './translations.js';
 
 const META_MARK = '<!--rs-meta-->';
 
@@ -43,7 +43,7 @@ export function writePages(job, docsRead) {
     const values = {
       ...commonValues(job, root), lang_switch: langSwitch(site, page), title: esc(titles.get(md)), toc: tocHtml(d.toc), nav: site.navHtml(tree, md),
       link_preview: linkPreview(title, siteName, d.summary, d.url) + paper.head(d.info, title, d.url, commit?.date, job.site.file(md) === md ? job.site.original : job.site.lang)
-        + feedLink(job, root) + (isBeta ? '\n<meta name="robots" content="noindex">' : ''),
+        + feedLink(job, root) + (isBeta ? '\n<meta name="robots" content="noindex">' : searchLinks(site, md)),
       content: body.slice(0, cut) + META_MARK + body.slice(cut),
       doc_path: esc(site.source(md)), math_css: hasMath ? MATH_CSS : '',
       math_js: (hasMath ? MATH_JS : '') + (body.includes('<pre class="mermaid">') ? MERMAID_JS : '') + (body.includes('class="js-run"') ? EMBED_START : ''),
