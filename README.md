@@ -1,3 +1,8 @@
+<p>
+  <a href="https://chess-freak.github.io/outpost/"><img src="docs/images/screenshot.png" width="76.04%" alt="PC에서 본 사용 설명서 첫 화면. 왼쪽에 문서 목차, 가운데에 본문과 최종 수정일·변경 이력·인용 버튼, 오른쪽에 이 문서의 목차가 있다"></a>
+  <a href="https://chess-freak.github.io/outpost/"><img src="docs/images/screenshot-mobile.png" width="21.96%" alt="휴대폰에서 본 같은 화면. 목차는 위의 메뉴 버튼으로 열고 본문이 화면 너비를 채운다"></a>
+</p>
+
 # outpost
 
 [English](README.en.md) · [日本語](README.ja.md)
@@ -11,11 +16,6 @@
 **outpost가 사라져도 당신의 문서는 망가지지 않습니다.** 모든 글은 표준 Markdown으로 남고, 차트와 다이어그램(Vega-Lite, Mermaid)도 표준 선언 형식으로 적혀 있어 언제든 다른 도구에서 그대로 열 수 있습니다. [빌더가 없을 때 달라지는 것](docs/about.md#outpost가-없어도-문서는-남는다)
 
 **[사용 설명서](https://chess-freak.github.io/outpost/)** — 이 저장소의 `docs/`를 outpost로 만든 사이트다. GitHub에서는 [문서 차례](docs/README.md)부터 읽는다.
-
-<p>
-  <a href="https://chess-freak.github.io/outpost/"><img src="docs/images/screenshot.png" width="76%" alt="PC에서 본 사용 설명서 첫 화면. 왼쪽에 문서 목차, 가운데에 본문과 최종 수정일·변경 이력·인용 버튼, 오른쪽에 이 문서의 목차가 있다"></a>
-  <a href="https://chess-freak.github.io/outpost/"><img src="docs/images/screenshot-mobile.png" width="22%" alt="휴대폰에서 본 같은 화면. 목차는 위의 메뉴 버튼으로 열고 본문이 화면 너비를 채운다"></a>
-</p>
 
 ## 시작하기
 

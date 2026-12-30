@@ -1,3 +1,8 @@
+<p>
+  <a href="https://chess-freak.github.io/outpost/ja/"><img src="docs/images/screenshot.ja.png" width="76.04%" alt="PC で見た利用ガイドの最初の画面。左に文書一覧、中央に本文と最終更新日・変更履歴・引用ボタン、右にこのページの目次がある"></a>
+  <a href="https://chess-freak.github.io/outpost/ja/"><img src="docs/images/screenshot-mobile.ja.png" width="21.96%" alt="スマートフォンで見た同じ画面。文書一覧は上のメニューボタンで開き、本文が画面の幅いっぱいになる"></a>
+</p>
+
 # outpost
 
 [한국어](README.md) · [English](README.en.md)
@@ -11,11 +16,6 @@
 **outpost がなくなっても、あなたの文書は壊れません。** 文章はすべて標準の Markdown のまま残り、グラフや図(Vega-Lite、Mermaid)も標準の宣言形式で書かれているので、いつでも別のツールでそのまま開けます。[ビルダーがない場合に変わること](docs/about.ja.md#outpostがなくても文書は残る)
 
 **[利用ガイド](https://chess-freak.github.io/outpost/ja/)** — このリポジトリの `docs/` を outpost で作ったサイトです。GitHub では[文書の目次](docs/README.ja.md)から読んでください。
-
-<p>
-  <a href="https://chess-freak.github.io/outpost/ja/"><img src="docs/images/screenshot.ja.png" width="76%" alt="PC で見た利用ガイドの最初の画面。左に文書一覧、中央に本文と最終更新日・変更履歴・引用ボタン、右にこのページの目次がある"></a>
-  <a href="https://chess-freak.github.io/outpost/ja/"><img src="docs/images/screenshot-mobile.ja.png" width="22%" alt="スマートフォンで見た同じ画面。文書一覧は上のメニューボタンで開き、本文が画面の幅いっぱいになる"></a>
-</p>
 
 ## はじめる
 
