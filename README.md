@@ -1,11 +1,11 @@
+# outpost
+
+[English](README.en.md) · [日本語](README.ja.md)
+
 <p>
   <a href="https://chess-freak.github.io/outpost/"><img src="docs/images/screenshot.png" width="76.04%" alt="PC에서 본 사용 설명서 첫 화면. 왼쪽에 문서 목차, 가운데에 본문과 최종 수정일·변경 이력·인용 버튼, 오른쪽에 이 문서의 목차가 있다"></a>
   <a href="https://chess-freak.github.io/outpost/"><img src="docs/images/screenshot-mobile.png" width="21.96%" alt="휴대폰에서 본 같은 화면. 목차는 위의 메뉴 버튼으로 열고 본문이 화면 너비를 채운다"></a>
 </p>
-
-# outpost
-
-[English](README.en.md) · [日本語](README.ja.md)
 
 **Markdown으로 문서를 쓰고, 독자가 근거 자료와 판마다 달라진 내용을 확인할 수 있는 정적 사이트를 만든다.** 문서가 쓰는 데이터와 출처, 바뀐 값, 정정과 철회, 인용할 수 있는 정식 판을 사이트에서 확인한다. 연구 기록, 보고서, 정책과 규격 문서처럼 「무엇을 근거로, 언제 바뀌었는가」가 중요한 글에 쓴다.
 
