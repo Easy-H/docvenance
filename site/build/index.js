@@ -30,6 +30,7 @@ import { dataChanges, readDocuments, renderBodies } from './documents.js';
 import { printMessages, summarize, writeSiteFiles } from './outputs.js';
 import { finishPages, hasMap, writePages } from './pages.js';
 import { loadExtras, loadProject } from './project.js';
+import { PARTS, screenCode } from './screen.js';
 import { fillSnaps } from './snaps.js';
 import { lastCommits } from './sources.js';
 import { HERE, loadTemplate, shellOf } from './template.js';
@@ -69,7 +70,8 @@ export async function build({ docs, repo, endpoint = '', out, base = null, still
 
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  cpSync(path(HERE, 'assets'), path(out, 'assets'), { recursive: true });
+  cpSync(path(HERE, 'assets'), path(out, 'assets'), { recursive: true, filter: f => resolve(f) !== resolve(PARTS) });
+  writeFileSync(path(out, 'assets/site.js'), screenCode());
   writeFileSync(path(out, 'assets/strings.js'), `window.rsStrings = ${JSON.stringify(strings())};\n`);  // 화면 코드가 읽는 글
   for (const f of other) cpSync(path(docs, f), path(out, f), { preserveTimestamps: true, dereference: true });
 

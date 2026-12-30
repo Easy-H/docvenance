@@ -7,6 +7,7 @@ import { before, test } from 'node:test';
 import { SaxesParser } from 'saxes';
 import { filesIn } from '../site/editions/archive.js';
 import { linkedFiles } from '../site/build/sources.js';
+import { screenCode } from '../site/build/screen.js';
 import { build, commit, exampleSite, git, maker, read, ROOT, run, SITE, tempDir, writeFiles } from './helpers.js';
 
 let site;
@@ -47,7 +48,7 @@ test('파일 링크에 미리보기의 종류를 붙인다', () => {
 
 test('화학식 확장(site.js)과 KaTeX(build/libs.js)의 버전이 같다', () => {
   const version = read(ROOT, 'site/build/libs.js').match(/npm\/(katex@[\d.]+)\/dist/)[1];
-  assert.ok(read(ROOT, 'site/assets/site.js').includes(`${version}/dist/contrib/mhchem.min.js`));
+  assert.ok(screenCode().includes(`${version}/dist/contrib/mhchem.min.js`));
 });
 
 test('그래프와 웹 페이지가 쓰는 파일을 따라간다', () => {
@@ -586,7 +587,7 @@ test('정적 그림을 만들 문서에만 글꼴을 준비한다', () => {
 
 test('site.js에 같은 이름을 두 번 선언하지 않는다', () => {
   // 한 함수 안에 같은 이름을 두 번 선언하면 뒤의 것이 앞의 것을 조용히 덮는다.
-  const text = read(ROOT, 'site/assets/site.js'), main = text.slice(text.indexOf('// 문서 사이트의 화면 동작'));
+  const text = screenCode(), main = text.slice(text.indexOf('// 문서 사이트의 화면 동작'));
   const names = main.split('\n').flatMap(line => {
     const functions = all(line, /^ {2}function (\w+)/g);
     if (functions.length) return functions;
