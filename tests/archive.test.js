@@ -129,3 +129,16 @@ test('700MB부터 큰 파일과 겹친 파일을 알리고, 1GB를 넘으면 실
   check(1e9);
   assert.deepEqual([said.notice.length, said.warn.length], [0, 1]);
 });
+
+test('srcset과 poster의 주소도 지금 사이트와 보관한 판에서 열린다', async () => {
+  const { make, archive, step } = steps();
+  const text = '# 글\n\n<picture><source srcset="a.png 1x, b.png 2x"><img src="a.png" alt=""></picture>\n\n<video poster="c.png"></video>\n';
+  const r = await step('첫 판', { '나/글.md': text, '나/a.png': 'a', '나/b.png': 'b', '나/c.png': 'c' });
+  assert.equal(r.code, 0, r.stderr);
+  const [v] = editions(archive);
+  for (const at of ['나/글', posix.join('v', v, '나/글')]) {
+    const html = read(make.out, at, 'index.html');
+    const found = [/srcset="([^" ]+) 1x, ([^" ]+) 2x"/, /poster="([^"]+)"/].flatMap(p => html.match(p).slice(1));
+    assert.deepEqual(found.map(url => read(make.out, posix.join(at, decodeURIComponent(url)))), ['a', 'b', 'c'], at);
+  }
+});

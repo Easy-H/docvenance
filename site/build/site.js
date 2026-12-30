@@ -1,7 +1,7 @@
 // 사이트의 주소 규칙, 문서끼리의 링크, 왼쪽과 오른쪽의 목차.
 import { basename } from 'node:path';
 import { lineIn } from '../shared/report.js';
-import { compare, compareAll, esc, isOutside, join, normal, parent, quote, relative, unesc, unquote } from '../shared/text.js';
+import { compare, compareAll, esc, isOutside, join, mapUrls, normal, parent, quote, relative, unesc, unquote } from '../shared/text.js';
 import { siteUrl } from './config.js';
 import { tr } from '../shared/i18n.js';
 import { across } from './translations.js';
@@ -85,11 +85,11 @@ export class Site {
       if (missing) return outside ? '#' : missing(rel);
       const kind = outside || !rel.startsWith('..') ? null : this.place.kindOf(this.source(rel));
       if (!kind) return null;
-      return this.source(rel) === '.' ? `https://github.com/${this.repo}` : this.github(rel, this.ref, attr === 'src' ? 'raw' : kind);
+      return this.source(rel) === '.' ? `https://github.com/${this.repo}` : this.github(rel, this.ref, attr === 'href' ? kind : 'raw');
     };
-    return body.replace(/(href|src)="([^"]*)"/g, (whole, attr, value) => {
+    return mapUrls(body, (value, attr) => {
       const url = unesc(value);
-      if (!url || url[0] === '#' || isOutside(url)) return whole;
+      if (!url || url[0] === '#' || isOutside(url)) return;
       const cut = url.indexOf('#'), rel = this.canon(join(parent(src), unquote(cut < 0 ? url : url.slice(0, cut)))), known = rel.startsWith('..') || this.translated.has(rel) || this.md.has(rel) || this.dirs.has(rel) || this.files.has(rel);
       const to = target(rel, attr);
       if (to === null) {
@@ -98,9 +98,9 @@ export class Site {
         const found = [...this.md, ...this.files].find(f => basename(f).toLowerCase() === name.toLowerCase());
         warn(`${src}: ${lineIn(source, [url, plain], nth)}찾을 수 없는 링크 ${url}`,
           found ? `${relative(found, parent(src))}를 가리키려던 것인지 확인합니다` : '파일 이름과 대소문자를 확인합니다. 경로는 이 문서가 있는 폴더를 기준으로 적습니다(예: ../notes.md)');
-        return whole;
+        return;
       }
-      return `${attr}="${esc(to + (known && to !== '#' && cut >= 0 && cut < url.length - 1 ? url.slice(cut) : ''))}"`;
+      return esc(to + (known && to !== '#' && cut >= 0 && cut < url.length - 1 ? url.slice(cut) : ''));
     }).replace(/<a href="(https?:\/\/[^"]*)"/g, '<a href="$1" target="_blank" rel="noopener"');  // 바깥 링크는 새 탭으로
   }
 

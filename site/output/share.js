@@ -2,15 +2,11 @@
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join as path } from 'node:path';
 import { filesIn, resolveUrl } from '../editions/archive.js';
-import { MD_LINK } from '../editions/common.js';
-import { esc, join, quote, relative, suffix, unesc } from '../shared/text.js';
+import { CODE, MD_LINK } from '../editions/common.js';
+import { esc, join, mapUrls, quote, relative, suffix, unesc } from '../shared/text.js';
 
 // 다른 파일을 상대 주소로 읽지 않는 형식만 옮긴다.
 const TYPES = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.mp3', '.mp4', '.wav', '.ogg', '.m4a', '.webm', '.mov', '.zip', '.xlsx']);
-// site.js는 map.js를, map.js는 land.json을 제 옆에서 찾으므로 함께 둔다.
-const CODE = ['assets/site.js', 'assets/style.css', 'assets/map.js', 'assets/land.json'];
-const ATTR = /\b(href|src|poster|srcset)="([^"]*)"/g;
-
 /** <lang>/<page>의 주소를 moved에 있는 파일은 원문 사이트의 것으로 바꾸는 함수. */
 function mover(lang, dir, moved) {
   return (url, encode) => {
@@ -19,7 +15,7 @@ function mover(lang, dir, moved) {
   };
 }
 
-const inHtml = (text, next) => text.replace(ATTR, (_, attr, value) => `${attr}="${attr === 'srcset' ? value.split(',').map(one => one.trim().replace(/^\S+/, url => next(url, esc))).join(', ') : next(value, esc)}"`);
+const inHtml = (text, next) => mapUrls(text, url => next(url, esc));
 
 /** 번역 본문은 파일을 빼기 전의 것이라, 판 비교에 쓰기 전에 out에 만든 페이지와 같은 주소로 바꾼다. */
 export function sharedBody(out, lang, page, body) {
