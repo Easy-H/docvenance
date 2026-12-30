@@ -69,6 +69,13 @@ class Count extends Map {
 
 const rawOf = kids => kids.map(k => typeof k === 'string' ? k : k.raw).join('');
 
+// 일본어는 띄어 쓰지 않으므로, 가나와 한자가 이어진 곳은 낱말로 더 나눈다. 띄어 쓰는 글은 그대로다.
+const UNSPACED = /([\u3000-\u30ff\u3400-\u9fff\uff00-\uff9f々]+)/;
+const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
+/** 띄어 쓴 한 덩이를 견줄 낱말로. 이어 붙이면 원래 글이 된다. */
+const pieces = word => word.split(UNSPACED).flatMap((run, i) => i % 2 ? Array.from(segmenter.segment(run), s => s.segment) : run ? [run] : []);
+const tokens = text => words(text).flatMap(pieces);
+
 class Node {
   #raw; #key; #words;
 
@@ -92,7 +99,7 @@ class Node {
   }
 
   get words() {
-    return this.#words ??= new Count(words(unesc(noTags(this.key, ' '))));
+    return this.#words ??= new Count(tokens(unesc(noTags(this.key, ' '))));
   }
 
   get atomic() {
@@ -179,7 +186,7 @@ function shared(node, side, columns) {
   const cells = cellsOf(node);
   if (cells.length !== (side ? columns.now : columns.old)) return node.words;
   const paired = columns.list.filter(([i, j]) => i !== null && j !== null).map(p => cells[p[side]].key);
-  return new Count(words(unesc(noTags(paired.join(' '), ' '))));
+  return new Count(tokens(unesc(noTags(paired.join(' '), ' '))));
 }
 
 /** 두 표의 머리글로 정한 열의 짝 [[옛 열, 새 열], …]. 없는 쪽은 null이다. */
@@ -289,7 +296,11 @@ export class Diff {
       const out = [];
       let text = '';
       const flush = () => {
-        const parts = text.match(/\s*\S+\s*/g)?.map(w => ({ key: w.trim(), ins: w, del: w }));
+        const parts = text.match(/\s*\S+\s*/g)?.flatMap(chunk => pieces(chunk.trim()).map((word, i, all) => {
+          // 앞뒤 빈칸은 첫 낱말과 마지막 낱말에 붙인다.
+          const w = (i ? '' : chunk.match(/^\s*/)[0]) + word + (i < all.length - 1 ? '' : chunk.match(/\s*$/)[0]);
+          return { key: word, ins: w, del: w };
+        }));
         out.push(...(parts ?? (text ? [{ key: ' ', ins: text, del: text }] : [])));
         text = '';
       };
@@ -312,7 +323,7 @@ export class Diff {
       }
       for (const [how, part] of [['del', old.slice(i1, i2)], ['ins', now.slice(j1, j2)]]) {
         if (!part.length) continue;
-        this.#tally(new Count(words(unesc(noTags(part.map(t => t.key).join(' '), ' ')))));
+        this.#tally(new Count(tokens(unesc(noTags(part.map(t => t.key).join(' '), ' ')))));
         out.push(`<${how}>${part.map(t => t[how]).join('')}</${how}>`);
       }
     }

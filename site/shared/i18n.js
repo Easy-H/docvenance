@@ -3,7 +3,7 @@
 // 키가 빠지거나 남은 언어 파일은 tests/language.test.js가 잡는다. 그래도 빠진 글은 영어, 한국어 순서로 보인다.
 import { readFileSync } from 'node:fs';
 
-export const LANGUAGES = ['ko', 'en'];
+export const LANGUAGES = ['ko', 'en', 'ja'];
 const DICTS = Object.fromEntries(LANGUAGES.map(l => [l, JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'))]));
 let current = 'ko';
 

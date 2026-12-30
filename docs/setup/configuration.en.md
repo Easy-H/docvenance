@@ -16,7 +16,7 @@ bibliography: refs.bib            # BibTeX bibliography file. Several: [a.bib, b
 url: https://example.com/         # site address. Default: https://<owner>.github.io/<repo>/
 footer: |                         # Markdown at the bottom of every page. "Powered by outpost" appears beside it
   Example Lab, Example University · [Home](https://example.com) · Contact lab@example.com
-language: ko                      # ko | en. Language of the documents and screen. See "Screen language" below
+language: ko                      # ko | en | ja. Language of the documents and screen. See "Screen language" below
 theme:
   accent: "#3949ab"               # accent color (links, buttons, current position)
   accent_dark: "#8c9eff"          # accent color of the dark theme. Default: accent
@@ -48,10 +48,10 @@ Unknown settings or a missing document make the build warn and fail.
 
 ## Screen language
 
-With `language: en`, screen text such as buttons, search, history, citation, editions, correction notices and figure and table numbers (Figure 1, Table 1, Chart 1) is in English. Notices in feeds, `llms.txt` and per-document Markdown are in English too.
+With `language: en`, screen text such as buttons, search, history, citation, editions, correction notices and figure and table numbers (Figure 1, Table 1, Chart 1) is in English. Notices in feeds, `llms.txt` and per-document Markdown are in English too. With `language: ja` the same text is in Japanese, and the body uses Japanese fonts and line breaking.
 
 - `language` is the language your documents are written in. The builder does not translate them. To offer another language as well, add [translated documents](../writing/translation.en.md).
-- If you write a number in the text of a link, the English notation (`Table 1`, `Figure 2`, `Chart 3`, `Eq. (1)`, `Section 1.2`) is replaced with the actual number.
+- If you write a number in the text of a link, the English notation (`Table 1`, `Figure 2`, `Chart 3`, `Eq. (1)`, `Section 1.2`) is replaced with the actual number. The Japanese notation is `表1`, `図2`, `グラフ3`, `式(1)`, `1.2節`.
 - Build warnings and command messages are in Korean.
 - With the intake service, the field names of filed issues are in Korean. `feedback.mode: github-url` writes them in English.
 - Screens of already released editions stay in the language of their release.

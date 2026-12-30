@@ -18,6 +18,8 @@
   --accent: #3949ab;
   --accent-soft: #e8eaf6;
 }
+/* 일본어: 한자를 일본 글꼴로 그린다. theme.font와 theme.css가 이기도록 :root와 같은 우선순위로 둔다 */
+:where(:root):lang(ja) { --font-body: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", "Meiryo", "Segoe UI", sans-serif; }
 :root[data-theme="dark"] {
   --bg: #0f1117; --bg-soft: #171a22; --fg: #e6e8ee; --fg-soft: #9aa3b2; --line: #2b313c;
   --accent: #8c9eff; --accent-soft: #1f2440;
@@ -32,6 +34,7 @@
 * { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--topbar-height) + 1rem); }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.75 var(--font-body); word-break: keep-all; overflow-wrap: anywhere; transition: background-color var(--mid), color var(--mid); }
+body:lang(ja) { word-break: normal; line-break: strict; }
 .topbar, .sidebar, .search input, .markdown th, .markdown td, .fb { transition: background-color var(--mid), border-color var(--mid), color var(--mid); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }

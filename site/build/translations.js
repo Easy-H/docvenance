@@ -1,11 +1,11 @@
-// 번역 문서: a.md의 영어 번역은 a.en.md다. 언어를 붙이지 않은 문서가 configure.yaml의 language로 쓴 원문이다.
+// 번역 문서: a.md의 영어 번역은 a.en.md, 일본어 번역은 a.ja.md다. 언어를 붙이지 않은 문서가 configure.yaml의 language로 쓴 원문이다.
 // 번역이 있는 언어마다 사이트를 한 벌 더 만들어 <사이트>/<언어>/에 둔다. 번역이 없는 문서는 원문을 보인다.
 import { posix } from 'node:path';
 import { LANGUAGES, tr } from '../shared/i18n.js';
 import { esc, quote } from '../shared/text.js';
 
-export const NAMES = { ko: '한국어', en: 'English' };
-const MISSING = { ko: 'translation.missingKo', en: 'translation.missingEn' };
+export const NAMES = { ko: '한국어', en: 'English', ja: '日本語' };
+const MISSING = { ko: 'translation.missingKo', en: 'translation.missingEn', ja: 'translation.missingJa' };
 
 /** 문서 목록에서 번역을 갈라낸다. {mdList: 원문, translations: 언어 → (원문 → 번역 파일)}
  *  원문이 없는 a.en.md는 보통 문서다. */

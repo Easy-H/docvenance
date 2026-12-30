@@ -93,7 +93,7 @@ git push -f origin refs/tags/v2
 
 ## 화면의 글
 
-사이트에 보이는 글은 `site/locales/ko.json`과 `en.json`에 `"키": "글"`로 적는다. 문구를 고칠 때는 이 파일만 고친다.
+사이트에 보이는 글은 `site/locales/ko.json`, `en.json`, `ja.json`에 `"키": "글"`로 적는다. 문구를 고칠 때는 이 파일만 고친다.
 
 | 쓰는 곳 | 부르는 법 |
 | --- | --- |
@@ -101,7 +101,7 @@ git push -f origin refs/tags/v2
 | 화면 코드(`assets/`) | `rsT('cite.button')`. 빌드가 그 언어의 글을 `assets/strings.js`로 만든다 |
 | 틀(`template.html`) | `{{cite.button}}` |
 
-- 새 글은 두 파일에 같은 키로 더한다. `{name}` 같은 자리도 같아야 한다.
+- 새 글은 모든 파일에 같은 키로 더한다. `{name}` 같은 자리도 같아야 한다.
 - 빠지거나 남은 키, 화면 코드에 바로 적은 한국어는 `tests/language.test.js`가 잡는다.
 - 빌드 경고와 명령의 안내는 여기에 두지 않고 코드에 한국어로 적는다.
 

@@ -27,7 +27,7 @@ export function description(source, env, limit = 150) {
 
 /** 메신저와 SNS에 주소를 붙였을 때 나오는 제목과 설명. */
 export function linkPreview(title, siteName, desc, url) {
-  const tags = [['property', 'og:type', 'article'], ['property', 'og:locale', language() === 'en' ? 'en_US' : 'ko_KR'], ['property', 'og:site_name', siteName],
+  const tags = [['property', 'og:type', 'article'], ['property', 'og:locale', { ko: 'ko_KR', en: 'en_US', ja: 'ja_JP' }[language()]], ['property', 'og:site_name', siteName],
     ['property', 'og:title', title], ['property', 'og:url', url], ['name', 'twitter:card', 'summary'],
     ...(desc ? [['name', 'description', desc], ['property', 'og:description', desc]] : [])];
   return tags.map(([kind, key, value]) => `<meta ${kind}="${key}" content="${esc(value)}">`).join('\n');

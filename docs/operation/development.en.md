@@ -93,7 +93,7 @@ The manual site (`docs/`) releases editions too. Raising `version` in `docs/conf
 
 ## Screen text
 
-Text shown on the site is written as `"key": "text"` in `site/locales/ko.json` and `en.json`. To change wording, edit only these files.
+Text shown on the site is written as `"key": "text"` in `site/locales/ko.json`, `en.json` and `ja.json`. To change wording, edit only these files.
 
 | Used in | How it is called |
 | --- | --- |
@@ -101,7 +101,7 @@ Text shown on the site is written as `"key": "text"` in `site/locales/ko.json` a
 | Screen code (`assets/`) | `rsT('cite.button')`. The build writes the text of the language to `assets/strings.js` |
 | Template (`template.html`) | `{{cite.button}}` |
 
-- Add new text to both files under the same key. Placeholders such as `{name}` must match.
+- Add new text to every file under the same key. Placeholders such as `{name}` must match.
 - `tests/language.test.js` catches missing or unused keys and Korean written directly in screen code.
 - Build warnings and command messages are not kept here; they are written in Korean in the code.
 

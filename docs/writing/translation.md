@@ -1,6 +1,6 @@
 # 번역 문서
 
-문서 옆에 언어를 붙인 파일을 두면 그 언어로도 볼 수 있다. `install.md`의 영어 번역은 `install.en.md`다.
+문서 옆에 언어를 붙인 파일을 두면 그 언어로도 볼 수 있다. `install.md`의 영어 번역은 `install.en.md`, 일본어 번역은 `install.ja.md`다.
 
 ```
 docs/
@@ -8,8 +8,8 @@ docs/
   setup/install.md setup/install.en.md
 ```
 
-- 언어를 붙이지 않은 문서가 원문이다. 원문의 언어는 [`configure.yaml`의 `language`](../setup/configuration.md#화면의-언어)(`ko` 또는 `en`, 기본 `ko`)로 정한다.
-- 붙일 수 있는 언어는 `ko`, `en`이다. 원문 없이 `a.en.md`만 있으면 보통 문서로 다룬다.
+- 언어를 붙이지 않은 문서가 원문이다. 원문의 언어는 [`configure.yaml`의 `language`](../setup/configuration.md#화면의-언어)(`ko`, `en`, `ja`, 기본 `ko`)로 정한다.
+- 붙일 수 있는 언어는 `ko`, `en`, `ja`다. 원문 없이 `a.en.md`만 있으면 보통 문서로 다룬다.
 - 번역 파일이 하나라도 있으면 상단의 테마 버튼 옆에 언어를 고르는 목록이 생긴다. 같은 문서의 다른 언어로 옮겨 간다.
 - [`exclude`](../setup/configuration.md#사이트에서-빼기)로 원문을 빼면 번역도 함께 빠진다.
 - 목차의 폴더 이름은 그 폴더에 `README.md`와 `README.en.md`를 두면 각 문서의 H1이 된다. 사이트 이름(`title`)과 `footer`는 언어가 함께 쓴다.

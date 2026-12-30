@@ -1,6 +1,6 @@
 # Translated documents
 
-Put a file with a language suffix next to a document and it can be read in that language too. The English translation of `install.md` is `install.en.md`.
+Put a file with a language suffix next to a document and it can be read in that language too. The English translation of `install.md` is `install.en.md`, the Japanese one `install.ja.md`.
 
 ```
 docs/
@@ -8,8 +8,8 @@ docs/
   setup/install.md setup/install.en.md
 ```
 
-- A document without a suffix is the original. Its language is set by [`language` in `configure.yaml`](../setup/configuration.en.md#screen-language) (`ko` or `en`, default `ko`).
-- The suffixes are `ko` and `en`. An `a.en.md` with no original is treated as an ordinary document.
+- A document without a suffix is the original. Its language is set by [`language` in `configure.yaml`](../setup/configuration.en.md#screen-language) (`ko`, `en` or `ja`, default `ko`).
+- The suffixes are `ko`, `en` and `ja`. An `a.en.md` with no original is treated as an ordinary document.
 - If there is at least one translation file, a language menu appears next to the theme button at the top. It moves to the same document in the other language.
 - Leaving an original out with [`exclude`](../setup/configuration.en.md#leaving-files-out-of-the-site) leaves out its translations too.
 - To name a folder in the table of contents, put `README.md` and `README.en.md` in it: each H1 is the name in that language. The site name (`title`) and `footer` are shared between languages.

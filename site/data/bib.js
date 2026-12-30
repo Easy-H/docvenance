@@ -1,6 +1,6 @@
 // BibTeX 파일을 읽고, 본문 인용(홍길동, 2024)과 참고문헌 목록의 글을 만든다. 외부 패키지를 쓰지 않는다.
 import { compareAll, esc, Problem, squeeze, W, words } from '../shared/text.js';
-import { tr } from '../shared/i18n.js';
+import { language, tr } from '../shared/i18n.js';
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').map((m, i) => [m, String(i + 1)]);
 const ACCENTS = { '"': '\u0308', "'": '\u0301', '`': '\u0300', '^': '\u0302', '~': '\u0303', '=': '\u0304', '.': '\u0307',
@@ -8,6 +8,9 @@ const ACCENTS = { '"': '\u0308', "'": '\u0301', '`': '\u0300', '^': '\u0302', '~
 const LETTERS = { ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', aa: 'å', AA: 'Å', i: 'ı', j: 'ȷ' };
 const LETTER = new RegExp(`\\\\(${Object.keys(LETTERS).sort((a, b) => b.length - a.length).join('|')})(?![A-Za-z])(?:\\{\\}|\\s+)?`, 'g');
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]/;
+/** 한글·한자·가나 문헌의 저자를 잇는 말. 가나가 있거나 일본어 사이트의 한자 문헌은 일본어로 적는다. */
+const joiners = text => !/[\uac00-\ud7a3]/.test(text) && (/[\u3040-\u30ff]/.test(text) || language() === 'ja')
+  ? { and: '・', more: 'ほか' } : { and: '·', more: ' 외' };
 const RAW = new Set(['url', 'doi', 'howpublished', 'author', 'editor']);  // 글로 다듬지 않고 두는 항목(이름은 나눈 뒤에 다듬는다)
 
 /** i부터 읽어 짝이 맞는 닫는 글자의 자리. 없으면 -1. */
@@ -153,8 +156,8 @@ export function short(e) {
     return title.length > 21 ? `「${title.slice(0, 20).join('')}…」` : `「${title.join('')}」`;
   }
   const lasts = who.map(n => n[0]), korean = CJK.test(lasts[0]);
-  if (lasts.length > 2 || lasts.at(-1) === 'others') return korean ? `${lasts[0]} 외` : `${lasts[0]} et al.`;
-  return lasts.join(korean ? '·' : ' & ');
+  if (lasts.length > 2 || lasts.at(-1) === 'others') return korean ? lasts[0] + joiners(who.flat().join('') + (e.title ?? '')).more : `${lasts[0]} et al.`;
+  return lasts.join(korean ? joiners(who.flat().join('') + (e.title ?? '')).and : ' & ');
 }
 
 /** 저자와 연도가 같은 문헌에 a, b를 붙인다. */
@@ -194,7 +197,8 @@ export function full(e, suffix = '') {
   const tail = (vol && `${esc(vol)}`), page = pages && `, ${esc(pages)}`;
   let parts;
   if (korean) {
-    const head = who.map(n => n[0]).join('·') + (more ? ' 외' : '');
+    const { and, more: others } = joiners(who.flat().join('') + (e.title ?? ''));
+    const head = who.map(n => n[0]).join(and) + (more ? others : '');
     parts = [who.length ? `${esc(head)}(${esc(y)})` : '', where || !['book', 'proceedings'].includes(e.type) ? `「${esc(title)}」` : `『${esc(title)}』`];
     if (!who.length) parts[1] += `(${esc(y)})`;
     if (where) parts.push(`『${esc(where)}』${tail && ' ' + tail}${page}`);

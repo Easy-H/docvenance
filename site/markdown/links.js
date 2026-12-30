@@ -11,6 +11,7 @@ import { language } from '../shared/i18n.js';
 const NUMBERED = {
   ko: '(?:(?:그림|그래프|표) ?\\d+|식 ?\\(?\\d+\\)?|\\d+(?:\\.\\d+)*절)',
   en: '(?:(?:Figure|Chart|Table) ?\\d+|Eq\\. ?\\(?\\d+\\)?|Section \\d+(?:\\.\\d+)*)',
+  ja: '(?:(?:図|グラフ|表) ?\\d+|式 ?\\(?\\d+\\)?|\\d+(?:\\.\\d+)*節)',
 };
 
 export function resolveLinks(tokens, env) {
