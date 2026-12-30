@@ -55,7 +55,7 @@ In the repository's **Settings → Pages**, choose **GitHub Actions** as the **S
      queue: max
    jobs:
      site:
-       uses: Easy-H/docvenance/.github/workflows/build.yml@v2
+       uses: Easy-H/outpost/.github/workflows/build.yml@v2
    ```
 
 4. Press **Commit changes**.
@@ -87,7 +87,7 @@ VS Code's Markdown preview does not show expanded tables, charts or the table of
 3. Restart VS Code, press **Terminal → New Terminal**, paste the line below and press Enter. If asked `Ok to proceed?`, press `y`.
 
    ```sh
-   npx github:Easy-H/docvenance#v2 preview
+   npx github:Easy-H/outpost#v2 preview
    ```
 
 4. The site opens in the browser. It reloads every time you save. To stop, press `Ctrl+C` in the terminal.

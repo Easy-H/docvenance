@@ -59,7 +59,7 @@ function cacheOf(docs, settings) {
 /** 끝내라는 신호(Ctrl+C)를 받을 때까지 돌아간다. */
 export async function preview({ docs, repo, endpoint, port, open }) {
   docs = resolve(docs);
-  const temp = mkdtempSync(join(tmpdir(), 'docvenance-')), clients = new Set();
+  const temp = mkdtempSync(join(tmpdir(), 'outpost-')), clients = new Set();
   let shown = null, builder = null, again = false, count = 0, head = '', timer;
 
   /** 사이트를 새 폴더에 만들고, 다 되면 보이는 폴더를 바꾼다. 만드는 동안에는 앞의 것이 그대로 보인다. */

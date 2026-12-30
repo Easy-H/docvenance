@@ -1,4 +1,4 @@
-# docvenance
+# outpost
 
 [한국어](README.md)
 
@@ -8,13 +8,13 @@ It turns the Markdown documents of a repository into a website, and files sugges
 
 **Figures are declared, not programmed.** Keep a file in the repository that says what to show and how, and just link to it from a document. The builder expands the figure in place. Charts use declarative formats such as Vega-Lite, and flowcharts use Mermaid.
 
-**Your documents stay intact even if docvenance disappears.** All text remains standard Markdown, and charts and diagrams (Vega-Lite, Mermaid) are written in standard declarative formats, so you can open them in other tools at any time. [What changes without the builder](docs/about.en.md#your-documents-remain-without-docvenance)
+**Your documents stay intact even if outpost disappears.** All text remains standard Markdown, and charts and diagrams (Vega-Lite, Mermaid) are written in standard declarative formats, so you can open them in other tools at any time. [What changes without the builder](docs/about.en.md#your-documents-remain-without-outpost)
 
-**[User guide](https://easy-h.github.io/docvenance/en/)** — the `docs/` folder of this repository built with docvenance. On GitHub, start from the [table of contents](docs/README.en.md).
+**[User guide](https://easy-h.github.io/outpost/en/)** — the `docs/` folder of this repository built with outpost. On GitHub, start from the [table of contents](docs/README.en.md).
 
 <p>
-  <a href="https://easy-h.github.io/docvenance/en/"><img src="docs/images/screenshot.en.png" width="76%" alt="First page of the user guide on a desktop: document list on the left; text with last-updated date, history and cite button in the middle; table of contents of the page on the right"></a>
-  <a href="https://easy-h.github.io/docvenance/en/"><img src="docs/images/screenshot-mobile.en.png" width="22%" alt="The same page on a phone: the document list opens from the menu button at the top and the text fills the width"></a>
+  <a href="https://easy-h.github.io/outpost/en/"><img src="docs/images/screenshot.en.png" width="76%" alt="First page of the user guide on a desktop: document list on the left; text with last-updated date, history and cite button in the middle; table of contents of the page on the right"></a>
+  <a href="https://easy-h.github.io/outpost/en/"><img src="docs/images/screenshot-mobile.en.png" width="22%" alt="The same page on a phone: the document list opens from the menu button at the top and the text fills the width"></a>
 </p>
 
 ## Getting started
@@ -23,12 +23,12 @@ If you don't work with code, follow [Getting started without code](docs/setup/wi
 
 If this is your first time, read [Adding a site to your document repository](docs/setup/getting-started.en.md). Add one `site.yml` and turn on GitHub Pages.
 
-Running `npx github:Easy-H/docvenance#v2 init` creates the files you need.
+Running `npx github:Easy-H/outpost#v2 init` creates the files you need.
 
 You can also view the site on your own computer before deploying. Run this in the document repository folder ([details](docs/setup/preview.en.md)).
 
 ```sh
-npx github:Easy-H/docvenance#v2 preview
+npx github:Easy-H/outpost#v2 preview
 ```
 
 ## Development

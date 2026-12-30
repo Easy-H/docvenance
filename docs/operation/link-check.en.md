@@ -32,7 +32,7 @@ Results appear as a table in the run summary. A failed check does not affect dep
 
 - For a vanished page, find the old version in the [Internet Archive](https://web.archive.org) and use that address. Saving pages you will cite there lets you check them even if they disappear.
 - For papers, a DOI lasts longer than a web address.
-- It is not run on a schedule ([rule 6](https://github.com/Easy-H/docvenance/blob/main/docs/operation/principles.en.md#6-core-features-work-with-static-hosting-alone)).
+- It is not run on a schedule ([rule 6](https://github.com/Easy-H/outpost/blob/main/docs/operation/principles.en.md#6-core-features-work-with-static-hosting-alone)).
 
 ---
 

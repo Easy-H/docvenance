@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 명령: docvenance init, docvenance preview, docvenance build
+// 명령: outpost init, outpost preview, outpost build
 import { existsSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -7,10 +7,10 @@ import { pagesUrl, Problem } from './shared/text.js';
 import { git } from './shared/gitlog.js';
 
 const HELP = `쓰는 법
-  docvenance init [문서 폴더]      사이트를 붙이는 워크플로와 설정 파일을 만든다. 이미 있는 파일은 그대로 둔다
-  docvenance preview [문서 폴더]   사이트를 만들어 브라우저에 띄우고, 저장할 때마다 새로고침한다
-  docvenance build [문서 폴더]     배포할 사이트를 만든다
-  docvenance bundle [문서 폴더]    Release에 붙일 자료 묶음과 설명을 만든다. datapackage.json에 적은 파일을 담는다
+  outpost init [문서 폴더]      사이트를 붙이는 워크플로와 설정 파일을 만든다. 이미 있는 파일은 그대로 둔다
+  outpost preview [문서 폴더]   사이트를 만들어 브라우저에 띄우고, 저장할 때마다 새로고침한다
+  outpost build [문서 폴더]     배포할 사이트를 만든다
+  outpost bundle [문서 폴더]    Release에 붙일 자료 묶음과 설명을 만든다. datapackage.json에 적은 파일을 담는다
 
 문서 폴더를 적지 않으면 지금 폴더를 쓴다. 저장소 안의 폴더 하나만 적어도 된다(예: docs).
 
@@ -67,7 +67,7 @@ async function main([command, ...args]) {
     for (const f of kept) console.log(`이미 있음 ${f} (고치지 않았습니다)`);
     console.log(`
 다음에 할 일
-  1. 미리 보기: npx github:Easy-H/docvenance#v2 preview${dir ? ` ${dir}` : ''}
+  1. 미리 보기: npx github:Easy-H/outpost#v2 preview${dir ? ` ${dir}` : ''}
   2. ${name ? `https://github.com/${name}/settings/pages` : 'GitHub 저장소의 Settings → Pages'}에서 Source를 「GitHub Actions」로 고릅니다(무료 계정은 공개 저장소에서만 됩니다)
   3. 만든 파일을 커밋하고 push합니다
 

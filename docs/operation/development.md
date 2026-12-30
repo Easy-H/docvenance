@@ -21,7 +21,7 @@ npm install
 npm run dev   # http://localhost:8787
 ```
 
-`npm link`를 한 번 실행하면 어느 폴더에서나 고치고 있는 빌더를 `docvenance`로 부를 수 있다. 명령과 옵션은 [내 컴퓨터에서 미리 보기](../setup/preview.md)에 있다.
+`npm link`를 한 번 실행하면 어느 폴더에서나 고치고 있는 빌더를 `outpost`로 부를 수 있다. 명령과 옵션은 [내 컴퓨터에서 미리 보기](../setup/preview.md)에 있다.
 
 ## 테스트
 

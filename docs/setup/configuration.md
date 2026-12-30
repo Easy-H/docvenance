@@ -14,7 +14,7 @@ doi: 10.5281/zenodo.1234567       # DOI
 license: CC-BY-4.0                # CC-BY-4.0, CC0-1.0, MIT 같은 이름이나 {name: 이름, url: 주소}
 bibliography: refs.bib            # 참고문헌 BibTeX 파일. 여럿이면 [a.bib, b.bib]
 url: https://example.com/         # 사이트 주소. 없으면 https://<주인>.github.io/<저장소>/
-footer: |                         # 모든 페이지 아래에 붙는 Markdown. 옆에 「Powered by docvenance」가 붙는다
+footer: |                         # 모든 페이지 아래에 붙는 Markdown. 옆에 「Powered by outpost」가 붙는다
   ○○대학교 △△연구실 · [홈페이지](https://example.com) · 문의 lab@example.com
 language: ko                      # ko | en. 문서와 화면의 언어. 아래 「화면의 언어」
 theme:

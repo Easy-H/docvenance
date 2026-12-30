@@ -17,7 +17,7 @@ permissions:
   contents: write
 jobs:
   release:
-    uses: Easy-H/docvenance/.github/workflows/release.yml@v2
+    uses: Easy-H/outpost/.github/workflows/release.yml@v2
 ```
 
 Then push a tag.
@@ -68,7 +68,7 @@ It lists data added, changed or removed since the previous version, [the section
 ## Making it on your computer
 
 ```bash
-npx github:Easy-H/docvenance#v2 bundle --version v1.0
+npx github:Easy-H/outpost#v2 bundle --version v1.0
 ```
 
 The ZIP and description (`notes.md`) are created in `_build/release`. Uncommitted content is not included. Use this to upload to Zenodo or an institutional repository yourself.

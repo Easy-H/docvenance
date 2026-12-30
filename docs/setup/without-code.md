@@ -55,7 +55,7 @@
      queue: max
    jobs:
      site:
-       uses: Easy-H/docvenance/.github/workflows/build.yml@v2
+       uses: Easy-H/outpost/.github/workflows/build.yml@v2
    ```
 
 4. **Commit changes**를 누른다.
@@ -87,7 +87,7 @@ VS Code의 글 미리 보기에는 펼친 표, 그래프, 목차가 나오지 �
 3. VS Code를 다시 켜고 **Terminal → New Terminal**을 누른 뒤 아래를 붙여 넣고 Enter를 누른다. `Ok to proceed?`라고 물으면 `y`를 누른다.
 
    ```sh
-   npx github:Easy-H/docvenance#v2 preview
+   npx github:Easy-H/outpost#v2 preview
    ```
 
 4. 브라우저에 사이트가 열린다. 파일을 저장할 때마다 새로고침된다. 끝내려면 터미널에서 `Ctrl+C`를 누른다.

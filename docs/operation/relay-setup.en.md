@@ -2,7 +2,7 @@
 
 Needed only if you run the intake service with your own GitHub App and Cloudflare Worker. To just accept suggestions, [connect the running intake service](feedback.en.md#connecting-the-intake-service).
 
-1. **Make docvenance public**: the workflow of the document repository downloads this repository, so it must be public. It contains no secrets.
+1. **Make outpost public**: the workflow of the document repository downloads this repository, so it must be public. It contains no secrets.
 2. **GitHub App**: Settings → Developer settings → GitHub Apps → New GitHub App.
    - The Homepage URL can be this repository's address. Turn off Webhook's Active.
    - Give only the Repository permission Issues: Read and write.
@@ -17,7 +17,7 @@ Needed only if you run the intake service with your own GitHub App and Cloudflar
    - Under Install App, install on each account and organization that has target repositories, choosing only those with Only select repositories.
    - To use a token instead of an app, leave `GITHUB_APP_ID` empty and put a fine-grained token (Issues: Read and write) in `GITHUB_TOKEN`. One token covers only the repositories of one account (or organization). The token is used only for repositories in `ALLOWED_REPOS`. If both exist, the app is used, and the token only when app authentication fails.
 3. **Deploy the Cloudflare Worker** (the free tier is enough)
-   - In the Cloudflare dashboard, go to Workers & Pages → Create → Import a repository and choose docvenance.
+   - In the Cloudflare dashboard, go to Workers & Pages → Create → Import a repository and choose outpost.
    - Name the Worker `research-site-relay`, the same as `name` in `relay/wrangler.toml`.
    - Build settings: Root directory `relay` (expand advanced settings if not shown), Deploy command `npx wrangler deploy`. If there are Build watch paths, set `relay/*`.
    - After deploying, under the Worker's Settings → Variables and Secrets, add `GITHUB_APP_PRIVATE_KEY` of type **Secret**. Its value is the whole content of the converted `app-key.pem`. Then delete the downloaded and converted key files.

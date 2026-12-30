@@ -47,7 +47,7 @@ test('init은 바로 빌드되는 파일을 만들고, 이미 있는 파일은 �
   let r = await run(['init', docs]);
   assert.equal(r.code, 0, r.said);
   assert.match(r.stdout, /이미 있음 docs\/README\.md/);
-  assert.match(r.stdout, /github:Easy-H\/docvenance#v2 preview docs/);
+  assert.match(r.stdout, /github:Easy-H\/outpost#v2 preview docs/);
   assert.match((await run(['init', docs, '--repo', 'Owner/notes'])).stdout, /https:\/\/owner\.github\.io\/notes\//);
   assert.equal(read(docs, 'README.md'), '# 내 글\n');
   for (const name of ['site.yml', 'check.yml']) assert.match(read(top, '.github/workflows', name), /build\.yml@v2\n[^]*docs_dir: docs/);

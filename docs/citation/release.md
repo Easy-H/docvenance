@@ -17,7 +17,7 @@ permissions:
   contents: write
 jobs:
   release:
-    uses: Easy-H/docvenance/.github/workflows/release.yml@v2
+    uses: Easy-H/outpost/.github/workflows/release.yml@v2
 ```
 
 그런 다음 태그를 올린다.
@@ -68,7 +68,7 @@ git push origin v1.0
 ## 내 컴퓨터에서 만들기
 
 ```bash
-npx github:Easy-H/docvenance#v2 bundle --version v1.0
+npx github:Easy-H/outpost#v2 bundle --version v1.0
 ```
 
 `_build/release`에 ZIP과 설명(`notes.md`)이 생긴다. 커밋하지 않은 것은 들어가지 않는다. Zenodo나 기관 저장소에 직접 올릴 때 쓴다.

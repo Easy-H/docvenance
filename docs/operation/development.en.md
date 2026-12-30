@@ -21,7 +21,7 @@ npm install
 npm run dev   # http://localhost:8787
 ```
 
-After running `npm link` once, you can call the builder you are editing as `docvenance` from any folder. Commands and options are in [Previewing on your computer](../setup/preview.en.md).
+After running `npm link` once, you can call the builder you are editing as `outpost` from any folder. Commands and options are in [Previewing on your computer](../setup/preview.en.md).
 
 ## Tests
 

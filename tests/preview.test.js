@@ -1,4 +1,4 @@
-// docvenance preview: 저장하면 다시 만들어 새로고침하는지 본다.
+// outpost preview: 저장하면 다시 만들어 새로고침하는지 본다.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { rmSync, statSync, writeFileSync } from 'node:fs';

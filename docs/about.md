@@ -1,6 +1,6 @@
-# docvenance로 만든 문서
+# outpost로 만든 문서
 
-지금 읽던 사이트는 [docvenance](https://github.com/Easy-H/docvenance)로 만든 것이다. docvenance는 Git 저장소의 Markdown 문서를 웹 사이트로 만드는 도구로, 「무엇을 근거로, 언제 바뀌었는가」를 읽는 사람이 확인할 수 있게 한다.
+지금 읽던 사이트는 [outpost](https://github.com/Easy-H/outpost)로 만든 것이다. outpost는 Git 저장소의 Markdown 문서를 웹 사이트로 만드는 도구로, 「무엇을 근거로, 언제 바뀌었는가」를 읽는 사람이 확인할 수 있게 한다.
 
 ## 읽는 사람이 확인할 수 있는 것
 
@@ -11,9 +11,9 @@
 
 글쓴이가 쓰는 기능에 따라 사이트마다 보이는 것이 다르다.
 
-## docvenance가 없어도 문서는 남는다
+## outpost가 없어도 문서는 남는다
 
-**docvenance가 사라져도 당신의 문서는 망가지지 않습니다. 모든 글은 표준 Markdown으로 남고, 차트와 다이어그램(Vega-Lite, Mermaid)도 표준 선언 형식으로 적혀 있어 언제든 다른 도구에서 그대로 열 수 있습니다.**
+**outpost가 사라져도 당신의 문서는 망가지지 않습니다. 모든 글은 표준 Markdown으로 남고, 차트와 다이어그램(Vega-Lite, Mermaid)도 표준 선언 형식으로 적혀 있어 언제든 다른 도구에서 그대로 열 수 있습니다.**
 
 - 글은 저장소의 Markdown 파일이다. GitHub에서 바로 읽을 수 있다.
 - Vega-Lite 그래프는 문서와 따로 둔 파일(`.vl.json`)이고, Mermaid 다이어그램은 문서 안의 `mermaid` 블록이다.

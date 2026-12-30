@@ -1,4 +1,4 @@
-// docvenance init: 문서 저장소에 사이트를 붙이는 파일을 만든다. 이미 있는 파일은 고치지 않는다.
+// outpost init: 문서 저장소에 사이트를 붙이는 파일을 만든다. 이미 있는 파일은 고치지 않는다.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { git } from './shared/gitlog.js';
@@ -20,7 +20,7 @@ concurrency:
   queue: max
 jobs:
   site:
-    uses: Easy-H/docvenance/.github/workflows/build.yml@v2
+    uses: Easy-H/outpost/.github/workflows/build.yml@v2
 ${dir ? `    with:\n      docs_dir: ${scalar(dir)}\n` : ''}`;
 
 const checkWorkflow = dir => `name: 문서 검증
@@ -33,12 +33,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    uses: Easy-H/docvenance/.github/workflows/build.yml@v2
+    uses: Easy-H/outpost/.github/workflows/build.yml@v2
     with:
       deploy: false
 ${dir ? `      docs_dir: ${scalar(dir)}\n` : ''}`;
 
-const CONFIG = `# 사이트 설정. 더 쓰려는 줄은 앞의 #을 지운다. 모든 항목: https://github.com/Easy-H/docvenance/blob/main/docs/setup/configuration.md
+const CONFIG = `# 사이트 설정. 더 쓰려는 줄은 앞의 #을 지운다. 모든 항목: https://github.com/Easy-H/outpost/blob/main/docs/setup/configuration.md
 
 # title: 사이트 이름            # 없으면 README.md의 첫 제목
 # language: en                  # 화면의 언어. 적지 않으면 한국어(ko)

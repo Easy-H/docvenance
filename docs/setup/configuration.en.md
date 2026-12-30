@@ -14,7 +14,7 @@ doi: 10.5281/zenodo.1234567       # DOI
 license: CC-BY-4.0                # a name such as CC-BY-4.0, CC0-1.0, MIT, or {name: name, url: address}
 bibliography: refs.bib            # BibTeX bibliography file. Several: [a.bib, b.bib]
 url: https://example.com/         # site address. Default: https://<owner>.github.io/<repo>/
-footer: |                         # Markdown at the bottom of every page. "Powered by docvenance" appears beside it
+footer: |                         # Markdown at the bottom of every page. "Powered by outpost" appears beside it
   Example Lab, Example University · [Home](https://example.com) · Contact lab@example.com
 language: ko                      # ko | en. Language of the documents and screen. See "Screen language" below
 theme:

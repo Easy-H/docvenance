@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   site:
-    if: github.repository == 'Easy-H/docvenance'   # 포크에서는 돌지 않는다
+    if: github.repository == 'Easy-H/outpost'   # 포크에서는 돌지 않는다
     uses: ./.github/workflows/build.yml
     with:
       docs_dir: docs

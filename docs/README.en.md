@@ -1,4 +1,4 @@
-# docvenance
+# outpost
 
 **Write documents in Markdown and get a static site where readers can check the sources and see what changed between editions.** The site shows the data and sources a document uses, values that changed, corrections and retractions, and released editions that can be cited. It suits writing where "what is this based on, and when did it change" matters: research notes, reports, policy and specification documents.
 
@@ -6,9 +6,9 @@ It turns the Markdown documents of a repository into a website, and files sugges
 
 **Figures are declared, not programmed.** Keep a file in the repository that says what to show and how, and just link to it from a document. The builder expands the figure in place. Charts use declarative formats such as Vega-Lite, and flowcharts use Mermaid.
 
-**Your documents stay intact even if docvenance disappears.** All text remains standard Markdown, and charts and diagrams (Vega-Lite, Mermaid) are written in standard declarative formats, so you can open them in other tools at any time. [What changes without the builder](about.en.md#your-documents-remain-without-docvenance)
+**Your documents stay intact even if outpost disappears.** All text remains standard Markdown, and charts and diagrams (Vega-Lite, Mermaid) are written in standard declarative formats, so you can open them in other tools at any time. [What changes without the builder](about.en.md#your-documents-remain-without-outpost)
 
-Code and issues are in the [GitHub repository](https://github.com/Easy-H/docvenance).
+Code and issues are in the [GitHub repository](https://github.com/Easy-H/outpost).
 
 ## Getting started
 
@@ -16,12 +16,12 @@ If you don't work with code, follow [Getting started without code](setup/without
 
 If this is your first time, read [Adding a site to your document repository](setup/getting-started.en.md). Add one `site.yml` and turn on GitHub Pages.
 
-Running `npx github:Easy-H/docvenance#v2 init` creates the files you need.
+Running `npx github:Easy-H/outpost#v2 init` creates the files you need.
 
 You can also view the site on your own computer before deploying. Run this in the document repository folder ([details](setup/preview.en.md)).
 
 ```sh
-npx github:Easy-H/docvenance#v2 preview
+npx github:Easy-H/outpost#v2 preview
 ```
 
 ## Documents

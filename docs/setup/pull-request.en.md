@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    uses: Easy-H/docvenance/.github/workflows/build.yml@v2
+    uses: Easy-H/outpost/.github/workflows/build.yml@v2
     with:
       deploy: false
 ```
@@ -44,7 +44,7 @@ If a PR changes data, the run summary lists in a table the sections to read agai
 - What counts is the same as in [Evidence data](../visuals/data-usage.en.md). Sections using data that lists the changed material as its [source](../visuals/data-usage.en.md#writing-sources) appear too.
 - If the same PR removes a table or deletes a file, it says "no longer used" or "file deleted". Newly added files and pure renames don't appear.
 - Figures copied only as text without a link are not found. Put a link to the table in the section with the figures and it appears too.
-- On your computer, see it with `docvenance build --base main`. Uncommitted changes are compared too.
+- On your computer, see it with `outpost build --base main`. Uncommitted changes are compared too.
 
 ## PRs from outsiders
 

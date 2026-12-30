@@ -2,7 +2,7 @@
 
 자기 GitHub App과 Cloudflare Worker로 접수처를 운영할 때만 필요하다. 제안만 받으려면 [운영 중인 접수처를 붙인다](feedback.md#접수처-붙이기).
 
-1. **docvenance 공개**: 문서 저장소의 워크플로가 이 저장소를 내려받으므로 공개 저장소여야 한다. 비밀 값은 들어 있지 않다.
+1. **outpost 공개**: 문서 저장소의 워크플로가 이 저장소를 내려받으므로 공개 저장소여야 한다. 비밀 값은 들어 있지 않다.
 2. **GitHub App**: Settings → Developer settings → GitHub Apps → New GitHub App.
    - Homepage URL은 이 저장소 주소면 된다. Webhook의 Active는 끈다.
    - 권한은 Repository permissions의 Issues: Read and write만 준다.
@@ -17,7 +17,7 @@
    - Install App에서 대상 저장소가 있는 계정과 조직마다 설치하고, Only select repositories로 대상 저장소만 고른다.
    - 앱 대신 토큰을 쓰려면 `GITHUB_APP_ID`를 비워 두고 fine-grained 토큰(Issues: Read and write)을 `GITHUB_TOKEN`으로 넣는다. 토큰 하나로는 한 계정(또는 조직)의 저장소만 받을 수 있다. 토큰은 `ALLOWED_REPOS`에 적은 저장소에만 쓴다. 둘 다 있으면 앱을 쓰고, 앱 인증이 실패할 때만 토큰을 쓴다.
 3. **Cloudflare Worker 배포**(무료 등급으로 충분하다)
-   - Cloudflare 대시보드 → Workers & Pages → Create → Import a repository에서 docvenance를 고른다.
+   - Cloudflare 대시보드 → Workers & Pages → Create → Import a repository에서 outpost를 고른다.
    - Worker 이름은 `relay/wrangler.toml`의 `name`과 같은 `research-site-relay`로 한다.
    - 빌드 설정: Root directory `relay`(화면에 바로 보이지 않으면 고급 설정을 펼친다), Deploy command `npx wrangler deploy`. Build watch paths가 있으면 `relay/*`로 둔다.
    - 배포 뒤 Worker의 Settings → Variables and Secrets에서 `GITHUB_APP_PRIVATE_KEY`를 **Secret** 유형으로 넣는다. 값은 변환한 `app-key.pem`의 내용 전체다. 넣은 뒤 내려받은 키와 변환한 키 파일은 지운다.

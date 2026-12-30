@@ -5,7 +5,7 @@
 문서 저장소 폴더에서 실행한다(Node.js 22 이상). 문서를 폴더 하나에만 두었으면 `init docs`처럼 폴더를 적는다.
 
 ```sh
-npx github:Easy-H/docvenance#v2 init
+npx github:Easy-H/outpost#v2 init
 ```
 
 `.github/workflows/`의 `site.yml`(배포)과 `check.yml`([PR 검증](pull-request.md)), 에이전트 지침 파일만 [사이트에서 빼는](configuration.md#사이트에서-빼기) [`configure.yaml`](configuration.md)을 만들고, `README.md`가 없으면 첫 화면도 만든다. 이미 있는 파일은 고치지 않는다. 그다음 Settings → Pages에서 Source를 「GitHub Actions」로 고르고(무료 계정은 공개 저장소에서만 된다) push한다. 배포가 끝나면 `https://<주인>.github.io/<저장소>/`에서 본다. 진행 상황과 실패한 까닭은 저장소의 Actions 탭에 나온다.
@@ -30,13 +30,13 @@ npx github:Easy-H/docvenance#v2 init
      queue: max
    jobs:
      site:
-       uses: Easy-H/docvenance/.github/workflows/build.yml@v2
+       uses: Easy-H/outpost/.github/workflows/build.yml@v2
        with:
          # 제안 접수처 주소. 이 줄이 없으면 제안하기(「!」) 버튼이 나오지 않는다.
          feedback_endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
-2. 배포하기 전에 문서 저장소 폴더에서 `npx github:Easy-H/docvenance#v2 preview`를 실행해 사이트를 확인한다(Node.js 22 이상 필요, [자세히](preview.md)). 하지 않아도 배포된다.
+2. 배포하기 전에 문서 저장소 폴더에서 `npx github:Easy-H/outpost#v2 preview`를 실행해 사이트를 확인한다(Node.js 22 이상 필요, [자세히](preview.md)). 하지 않아도 배포된다.
 3. 저장소 Settings → Pages에서 Source를 「GitHub Actions」로 고른다(무료 계정은 공개 저장소에서만 된다).
 4. 제안을 받으려면 [접수용 GitHub App](https://github.com/apps/research-site-relay)을 그 저장소에 설치한다(이미 설치한 계정이면 앱의 Repository access에 저장소를 추가한다). 저장소에 「제안」 라벨도 만들어 둔다. 누구나 자기 저장소에 설치해 쓸 수 있고, 사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다.
 
@@ -48,7 +48,7 @@ npx github:Easy-H/docvenance#v2 init
 | --- | --- | --- |
 | `feedback_endpoint` | 비어 있음 | 제안 접수처 주소. 비우면 [`configure.yaml`의 `feedback`](../operation/feedback.md)을 따른다 |
 | `docs_dir` | 비어 있음 | 사이트로 만들 폴더. 비우면 저장소 전체([폴더 하나만 사이트로 만들기](#폴더-하나만-사이트로-만들기)) |
-| `site_repository` | `Easy-H/docvenance` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
+| `site_repository` | `Easy-H/outpost` | 빌더를 가져올 저장소. 포크했다면 포크한 저장소 |
 | `site_ref` | `v2` | 빌더의 브랜치나 태그 |
 | `notices_only` | `false` | 최신 원고를 빼고 정정과 철회만 반영한다([정식 판본](../citation/archive.md#정정과-철회)) |
 | `deploy` | `true` | `false`면 배포와 판 저장 없이 빌드만 확인한다([PR 검증](pull-request.md)) |

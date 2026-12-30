@@ -6,7 +6,7 @@
 #   concurrency: { group: pages, cancel-in-progress: false, queue: max }
 #   jobs:
 #     site:
-#       uses: Easy-H/docvenance/.github/workflows/build.yml@v2
+#       uses: Easy-H/outpost/.github/workflows/build.yml@v2
 #       with:
 #         feedback_endpoint: https://….workers.dev   # 없으면 configure.yaml의 feedback을 따른다
 #
@@ -29,9 +29,9 @@ on:
         type: string
         default: ''
       site_repository:
-        description: 빌더를 가져올 저장소. docvenance를 포크했다면 포크한 저장소로 바꾼다
+        description: 빌더를 가져올 저장소. outpost를 포크했다면 포크한 저장소로 바꾼다
         type: string
-        default: Easy-H/docvenance
+        default: Easy-H/outpost
       site_ref:
         description: 빌더의 브랜치나 태그
         type: string
@@ -70,7 +70,7 @@ jobs:
         with:
           path: docs
           fetch-depth: 0  # 문서마다 최종 수정일을 넣으려면 전체 git 기록이 필요하다
-      - name: docvenance 가져오기
+      - name: outpost 가져오기
         uses: actions/checkout@v7
         with:
           repository: ${{ inputs.site_repository }}

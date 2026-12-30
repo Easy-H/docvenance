@@ -1,4 +1,4 @@
-# docvenance
+# outpost
 
 **Markdown으로 문서를 쓰고, 독자가 근거 자료와 판마다 달라진 내용을 확인할 수 있는 정적 사이트를 만든다.** 문서가 쓰는 데이터와 출처, 바뀐 값, 정정과 철회, 인용할 수 있는 정식 판을 사이트에서 확인한다. 연구 기록, 보고서, 정책과 규격 문서처럼 「무엇을 근거로, 언제 바뀌었는가」가 중요한 글에 쓴다.
 
@@ -6,9 +6,9 @@
 
 **그림은 코드가 아니라 선언으로 적는다.** 무엇을 어떻게 보일지 적은 파일을 저장소에 두고, 문서에서는 링크만 건다. 빌더가 그 자리에 그림을 펼친다. 그래프는 Vega-Lite, 순서도는 Mermaid 같은 선언적 시각화 문법을 쓴다.
 
-**docvenance가 사라져도 당신의 문서는 망가지지 않습니다.** 모든 글은 표준 Markdown으로 남고, 차트와 다이어그램(Vega-Lite, Mermaid)도 표준 선언 형식으로 적혀 있어 언제든 다른 도구에서 그대로 열 수 있습니다. [빌더가 없을 때 달라지는 것](about.md#docvenance가-없어도-문서는-남는다)
+**outpost가 사라져도 당신의 문서는 망가지지 않습니다.** 모든 글은 표준 Markdown으로 남고, 차트와 다이어그램(Vega-Lite, Mermaid)도 표준 선언 형식으로 적혀 있어 언제든 다른 도구에서 그대로 열 수 있습니다. [빌더가 없을 때 달라지는 것](about.md#outpost가-없어도-문서는-남는다)
 
-코드와 이슈는 [GitHub 저장소](https://github.com/Easy-H/docvenance)에 있다.
+코드와 이슈는 [GitHub 저장소](https://github.com/Easy-H/outpost)에 있다.
 
 ## 시작하기
 
@@ -16,12 +16,12 @@
 
 처음이라면 [문서 저장소에 사이트 붙이기](setup/getting-started.md)부터 읽는다. `site.yml` 하나를 추가하고 GitHub Pages를 켜면 된다.
 
-`npx github:Easy-H/docvenance#v2 init`을 실행하면 필요한 파일이 만들어진다.
+`npx github:Easy-H/outpost#v2 init`을 실행하면 필요한 파일이 만들어진다.
 
 배포하기 전에 내 컴퓨터에서 바로 볼 수도 있다. 문서 저장소 폴더에서 실행한다([자세히](setup/preview.md)).
 
 ```sh
-npx github:Easy-H/docvenance#v2 preview
+npx github:Easy-H/outpost#v2 preview
 ```
 
 ## 문서

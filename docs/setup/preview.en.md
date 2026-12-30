@@ -18,7 +18,7 @@ With git commits, [released editions, `/beta/` and `/v/<edition>/`](../citation/
 You need [Node.js](https://nodejs.org) 22 or later and Git. Install once.
 
 ```sh
-npm install -g github:Easy-H/docvenance#v2
+npm install -g github:Easy-H/outpost#v2
 ```
 
 Nothing is added to the document repository.
@@ -28,14 +28,14 @@ Nothing is added to the document repository.
 Run it in the document repository folder and a browser opens. Press `Ctrl+C` to stop.
 
 ```sh
-docvenance preview
+outpost preview
 ```
 
-To look once without installing, use `npx github:Easy-H/docvenance#v2 preview`.
+To look once without installing, use `npx github:Easy-H/outpost#v2 preview`.
 
 | Option | Meaning |
 | --- | --- |
-| `document folder` | View documents in another folder, e.g. `docvenance preview ../manchurian-expansion`. If you [deploy only one folder](getting-started.en.md#building-only-one-folder-as-a-site), name it, e.g. `docvenance preview docs` |
+| `document folder` | View documents in another folder, e.g. `outpost preview ../manchurian-expansion`. If you [deploy only one folder](getting-started.en.md#building-only-one-folder-as-a-site), name it, e.g. `outpost preview docs` |
 | `--port number` | Default 8000. If in use, the next number |
 | `--no-open` | Don't open a browser; just print the address |
 | `--repo owner/name` | GitHub repository. By default taken from git's `origin` address |
@@ -55,7 +55,7 @@ To look once without installing, use `npx github:Easy-H/docvenance#v2 preview`.
 ## Building exactly like the deployed site
 
 ```sh
-docvenance build     # builds into _build/site. Chrome is needed for static images
+outpost build     # builds into _build/site. Chrome is needed for static images
 npx serve _build/site
 ```
 
