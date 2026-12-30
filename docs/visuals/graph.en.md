@@ -3,9 +3,9 @@
 Write charts as files in [Vega-Lite](https://vega.github.io/vega-lite/), a declarative visualization grammar. Instead of drawing code, you only write which data goes on which axis and color. Screens that can't be declared use HTML files. Either way, a paragraph containing only a link to the file is expanded there. On GitHub it shows as an ordinary link.
 
 ```markdown
-[Runs per game](charts/runs.vl.json)
+[Runs per game](charts/runs.en.vl.json)
 
-[Try changing the threshold](charts/threshold.html)
+[Try changing the threshold](charts/threshold.en.html)
 
 In [Chart 1](#runs-per-game) …
 ```
@@ -19,19 +19,19 @@ End the file name with `.vl.json`. Write data as a path relative to the chart fi
 ```json
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
-  "data": {"url": "../data/runs.csv"},
+  "data": {"url": "../data/runs.en.csv"},
   "mark": {"type": "line", "point": true, "tooltip": true},
   "encoding": {
-    "x": {"field": "연도", "type": "ordinal"},
-    "y": {"field": "득점", "type": "quantitative"},
-    "color": {"field": "리그"}
+    "x": {"field": "year", "type": "ordinal"},
+    "y": {"field": "runs", "type": "quantitative"},
+    "color": {"field": "league"}
   }
 }
 ```
 
-Written as above, it appears as below. The values are made up for illustration. The column names of this example data are Korean: 연도 (year), 득점 (runs), 리그 (league).
+Written as above, it appears as below. The values are made up for illustration.
 
-[Runs per game](charts/runs.vl.json)
+[Runs per game](charts/runs.en.vl.json)
 
 - Text, axes, series colors and fonts match the site theme. If the chart file writes `config` or colors, those are followed.
 - Without `width`, it fits the body width. For side-by-side charts (`hconcat` and others) or ones split by value (`facet`), write the width yourself.
@@ -67,26 +67,26 @@ When a reader presses an item of the legend, that series disappears; pressing ag
 ```json
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
-  "data": {"url": "../data/runs.csv"},
+  "data": {"url": "../data/runs.en.csv"},
   "params": [{
     "name": "shown",
-    "select": {"type": "point", "fields": ["리그"], "toggle": "true", "clear": false},
+    "select": {"type": "point", "fields": ["league"], "toggle": "true", "clear": false},
     "bind": {"legend": "click[event.item && event.item.datum && (event.item.datum.value == 'MLB' || event.item.datum.value == 'KBO')]"},
-    "value": [{"리그": "MLB"}, {"리그": "KBO"}]
+    "value": [{"league": "MLB"}, {"league": "KBO"}]
   }],
   "transform": [{"filter": {"param": "shown", "empty": false}}],
   "mark": "line",
   "encoding": {
-    "x": {"field": "연도", "type": "quantitative", "scale": {"domain": [1982, 2025]}, "axis": {"format": "d"}},
-    "y": {"field": "득점", "type": "quantitative", "scale": {"domain": [0, 6]}},
-    "color": {"field": "리그", "scale": {"domain": ["MLB", "KBO"]}}
+    "x": {"field": "year", "type": "quantitative", "scale": {"domain": [1982, 2025]}, "axis": {"format": "d"}},
+    "y": {"field": "runs", "type": "quantitative", "scale": {"domain": [0, 6]}},
+    "color": {"field": "league", "scale": {"domain": ["MLB", "KBO"]}}
   }
 }
 ```
 
 Written as above, it appears as below. The values are made up for illustration.
 
-[Runs per game, with a clickable legend](charts/runs-legend.vl.json)
+[Runs per game, with a clickable legend](charts/runs-legend.en.vl.json)
 
 - List in `value` all items shown at first, and the same items in the condition of `bind`. Shortening to `"bind": "legend"` flips the last pressed item even when you press elsewhere on the chart.
 - Write the `domain` of colors and axes. Without it, turned-off items vanish from the legend and can't be turned back on, and the axes move.
@@ -98,7 +98,7 @@ Written as above, it appears as below. The values are made up for illustration.
 For errors or estimate ranges, compute lower and upper bounds ahead, put them in the data as columns, and draw them as bars or bands.
 
 ```csv
-연도,추정,하한,상한
+year,estimate,lower,upper
 1900,120,100,150
 1910,150,135,170
 ```
@@ -106,27 +106,27 @@ For errors or estimate ranges, compute lower and upper bounds ahead, put them in
 ```json
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
-  "data": {"url": "../data/estimate.csv"},
-  "encoding": {"x": {"field": "연도", "type": "ordinal"}},
+  "data": {"url": "../data/estimate.en.csv"},
+  "encoding": {"x": {"field": "year", "type": "ordinal"}},
   "layer": [
     {
       "mark": {"type": "errorbar", "ticks": {"size": 12}},
       "encoding": {
-        "y": {"field": "하한", "type": "quantitative", "scale": {"zero": false}, "title": "Population (10,000s); bars show the range across sources"},
-        "y2": {"field": "상한"}
+        "y": {"field": "lower", "type": "quantitative", "scale": {"zero": false}, "title": "Population (10,000s); bars show the range across sources"},
+        "y2": {"field": "upper"}
       }
     },
     {
       "mark": {"type": "point", "filled": true, "tooltip": {"content": "data"}},
-      "encoding": {"y": {"field": "추정", "type": "quantitative"}}
+      "encoding": {"y": {"field": "estimate", "type": "quantitative"}}
     }
   ]
 }
 ```
 
-Written as above, it appears as below. The values are made up for illustration. The columns are 연도 (year), 추정 (estimate), 하한 (lower), 상한 (upper).
+Written as above, it appears as below. The values are made up for illustration.
 
-[Estimated population and range](charts/estimate.vl.json)
+[Estimated population and range](charts/estimate.en.vl.json)
 
 - Always say in the axis title or caption what the bars are. The minimum and maximum of differing values in sources, a 95% confidence interval and a standard error mean different things. Don't call a range gathered from a few publications a confidence interval.
 - For continuous estimates, change `errorbar` to `errorband` and drop `ticks`.
@@ -135,11 +135,11 @@ Written as above, it appears as below. The values are made up for illustration. 
 
 ## Web pages
 
-[Try changing the threshold](charts/threshold.html)
+[Try changing the threshold](charts/threshold.en.html)
 
-The above is one line, `[Try changing the threshold](charts/threshold.html)`. The values are made up for illustration.
+The above is one line, `[Try changing the threshold](charts/threshold.en.html)`. The values are made up for illustration.
 
-Any complete HTML file that opens in a browser as is will do. There are no functions specific to this project. Read data relative to the HTML file, as in `fetch('../data/runs.csv')`.
+Any complete HTML file that opens in a browser as is will do. There are no functions specific to this project. Read data relative to the HTML file, as in `fetch('../data/runs.en.csv')`.
 
 - The frame height follows the content. If the page is sized to the screen (`100vh`), it is 480px.
 - To match the dark theme, add `<meta name="color-scheme" content="light dark">` and split colors with `@media (prefers-color-scheme: dark)`. Without it, the background is white. Changing the theme does not reopen the page, so values the reader changed remain.
@@ -155,7 +155,7 @@ The builder does not run code in documents. Do calculations ahead with scripts i
 import pandas as pd
 
 d = pd.read_csv('data/games.csv')
-d.groupby(['연도', '리그'], as_index=False)['득점'].mean().to_csv('data/runs.csv', index=False)
+d.groupby(['year', 'league'], as_index=False)['runs'].mean().to_csv('data/runs.csv', index=False)
 ```
 
 | Result | File to store | What to write in the document |

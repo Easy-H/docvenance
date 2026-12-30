@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>しきい値を変えてみる</title>
+<style>
+  body { font: 15px system-ui, sans-serif; margin: 0; }
+  label { display: flex; gap: .6rem; align-items: center; }
+  li.under { opacity: .3; }
+</style>
+<label>得点のしきい値 <input type="range" min="4" max="5.4" step="0.1" value="4.6"> <output></output></label>
+<ul></ul>
+<script>
+  const input = document.querySelector('input'), list = document.querySelector('ul');
+  fetch('../data/runs.ja.csv').then(r => r.text()).then(text => {
+    const rows = text.trim().split('\n').slice(1).map(line => line.split(',')).filter(([, league]) => league === 'KBO');
+    const draw = () => {
+      document.querySelector('output').textContent = input.value;
+      list.replaceChildren(...rows.map(([year, , runs]) => {
+        const li = document.createElement('li');
+        li.textContent = `${year}年 ${runs}点`;
+        li.className = +runs < +input.value ? 'under' : '';
+        return li;
+      }));
+    };
+    input.addEventListener('input', draw);
+    draw();
+  });
+</script>
+</html>

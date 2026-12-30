@@ -3,7 +3,7 @@
 A paragraph containing only a link to a score file is expanded there into a score. On GitHub it shows as an ordinary link.
 
 ```markdown
-[Melody of verse 1](scores/song.abc)
+[Melody of verse 1](scores/song.en.abc)
 
 In [Figure 1](#melody-of-verse-1) …
 ```
@@ -17,17 +17,17 @@ The link text becomes the caption and gets a number such as "Figure 1" automatic
 
 ```
 X:1
-T:짧은 가락
+T:A short tune
 M:3/4
 L:1/8
 K:G
 G4 A2|B4 A2|G2 E2 D2|G6|
-w: 가 나 다 라 마 바 사 아
+w: This is a short tune we can sing
 ```
 
-Written as above, it appears as below. The title and lyrics of the example are Korean (짧은 가락, "a short melody").
+Written as above, it appears as below.
 
-[Melody of verse 1](scores/song.abc)
+[Melody of verse 1](scores/song.en.abc)
 
 - ABC needs an `X:` (number) and a `K:` (key) line. Several tunes in one file appear in turn.
 - Colors follow the site theme. On narrow screens, ABC scores are re-broken into measures so notes don't overlap.

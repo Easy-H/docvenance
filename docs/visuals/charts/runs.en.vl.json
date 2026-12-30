@@ -1,0 +1,10 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/runs.en.csv"},
+  "mark": {"type": "line", "point": true, "tooltip": true},
+  "encoding": {
+    "x": {"field": "year", "type": "ordinal"},
+    "y": {"field": "runs", "type": "quantitative"},
+    "color": {"field": "league"}
+  }
+}

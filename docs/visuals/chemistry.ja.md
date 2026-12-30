@@ -29,19 +29,19 @@ $$ (eq-barium)
 分子の構造は、[SMILES](http://opensmiles.org) を書いた `.smi` ファイルに置きます。ファイルへのリンクだけを書いた段落は、その場所に構造式として展開されます。
 
 ```markdown
-[薬の構造](molecules/drugs.smi)
+[薬の構造](molecules/drugs.ja.smi)
 ```
 
 1行に1つの分子を書き、空白の後に名前を付けます。名前は省略できます。
 
 ```
-CC(=O)Oc1ccccc1C(=O)O Aspirin
-Cn1cnc2c1c(=O)n(C)c(=O)n2C Caffeine
+CC(=O)Oc1ccccc1C(=O)O アスピリン
+Cn1cnc2c1c(=O)n(C)c(=O)n2C カフェイン
 ```
 
 上のように書くと、次のように表示されます。
 
-[薬の構造](molecules/drugs.smi)
+[薬の構造](molecules/drugs.ja.smi)
 
 - リンクの文字がキャプションになり、「図 1」のような番号が自動で付きます。名前の付け方と展開しない場合は、[CSV の表](csv-table.ja.md)と同じです。
 - 酸素、窒素、硫黄などの元素は色で区別します。色はサイトのテーマに従います。

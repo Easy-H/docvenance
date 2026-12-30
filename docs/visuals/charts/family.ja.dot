@@ -1,0 +1,7 @@
+digraph {
+  rankdir=LR
+  ヌルハチ -> ホンタイジ [label="八男"]
+  ヌルハチ -> ダイシャン [label="次男"]
+  ホンタイジ -> 順治帝 [style=dashed]
+  ホンタイジ [style=filled, fillcolor="#fff2cc"]
+}

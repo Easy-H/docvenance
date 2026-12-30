@@ -29,7 +29,7 @@ $$ (eq-barium)
 Keep molecular structures in `.smi` files containing [SMILES](http://opensmiles.org). A paragraph containing only a link to the file is expanded there into structural formulas.
 
 ```markdown
-[Structures of drugs](molecules/drugs.smi)
+[Structures of drugs](molecules/drugs.en.smi)
 ```
 
 Write one molecule per line, with its name after a space. The name is optional.
@@ -41,7 +41,7 @@ Cn1cnc2c1c(=O)n(C)c(=O)n2C Caffeine
 
 Written as above, it appears as below.
 
-[Structures of drugs](molecules/drugs.smi)
+[Structures of drugs](molecules/drugs.en.smi)
 
 - The link text becomes the caption and gets a number such as "Figure 1" automatically. The naming rule and the cases that are not expanded are the same as for [CSV tables](csv-table.en.md).
 - Elements such as oxygen, nitrogen and sulfur are distinguished by color. Colors follow the site theme.

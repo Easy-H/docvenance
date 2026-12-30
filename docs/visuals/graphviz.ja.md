@@ -3,22 +3,22 @@
 [Graphviz](https://graphviz.org) の DOT ファイル(`.dot`、`.gv`)へのリンクだけを書いた段落は、その場所に図として展開されます。系図、人物関係、引用関係のように線が多く、[Mermaid](mermaid.ja.md) では絡まる図に使います。GitHub では通常のリンクとして表示されます。
 
 ```markdown
-[ヌルハチの家系](charts/family.dot)
+[ヌルハチの家系](charts/family.ja.dot)
 ```
 
 ```dot
 digraph {
   rankdir=LR
-  누르하치 -> 홍타이지 [label="여덟째 아들"]
-  누르하치 -> 다이샨 [label="둘째 아들"]
-  홍타이지 -> 순치제 [style=dashed]
-  홍타이지 [style=filled, fillcolor="#fff2cc"]
+  ヌルハチ -> ホンタイジ [label="八男"]
+  ヌルハチ -> ダイシャン [label="次男"]
+  ホンタイジ -> 順治帝 [style=dashed]
+  ホンタイジ [style=filled, fillcolor="#fff2cc"]
 }
 ```
 
-上のように書くと、次のように表示されます。例のファイルは韓国語で、ヌルハチとその子孫を示しています(여덟째 아들は「八男」、둘째 아들は「次男」)。
+上のように書くと、次のように表示されます。
 
-[ヌルハチの家系](charts/family.dot)
+[ヌルハチの家系](charts/family.ja.dot)
 
 - リンクの文字がキャプションになり、「図 1」のような番号が自動で付きます。名前の付け方と展開しない場合は、[CSV の表](csv-table.ja.md)と同じです。
 - 色を指定しない線と文字は、サイトのテーマに従います。塗りつぶした図形の中の文字は、読めるように黒か白にします。

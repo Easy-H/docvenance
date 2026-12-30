@@ -3,14 +3,14 @@
 A paragraph containing only a link to a map file is expanded there into a map. On GitHub it shows as an ordinary link, and opening a GeoJSON or TopoJSON link shows GitHub's map.
 
 ```markdown
-[Major sites](../data/sites.geojson)
+[Major sites](../data/sites.en.geojson)
 
 In [Figure 1](#major-sites) …
 ```
 
-Written as above, it appears as below. Names in the example data are in Korean.
+Written as above, it appears as below.
 
-[Major sites](../data/sites.geojson)
+[Major sites](../data/sites.en.geojson)
 
 | File | When it fits |
 | --- | --- |
