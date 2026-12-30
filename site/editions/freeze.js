@@ -8,6 +8,7 @@ import { LANGUAGES, language, setLanguage, tr } from '../shared/i18n.js';
 
 const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
 const CANONICAL = /<link rel="canonical" href="([^"]*)">\n?/, HREFLANG = /<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n?/g;
+const OG_IMAGE = /(<meta property="og:image" content=")([^"]*)">/;
 const CODE = ['assets/site.js', 'assets/style.css'], OPTIONAL = ['assets/strings.js', 'assets/map.js', 'assets/land.json'];  // 있는 사이트만. site.js는 map.js를 제 옆에서 찾는다
 
 /** 만든 사이트 tree를 <보관 폴더>/<판>/에 고정한다. 큰 파일과 화면 코드는 함께 쓰는 자리로 옮기고, 그 주소로 고쳐 적는다. */
@@ -40,6 +41,13 @@ export function freeze(folder, tree, edition, fixed, latest) {
       if (file.endsWith('index.html')) {
         setLanguage(out.match(/<html lang="(\w+)"/)?.[1]);
         const page = file.slice(0, -'index.html'.length);
+        // 링크 미리보기의 그림은 절대 주소라, 그 판에 보관한 파일을 가리키게 따로 고친다.
+        const root = esc(quote(latest, ':/'));
+        out = out.replace(OG_IMAGE, (whole, open, url) => {
+          if (!url.startsWith(root)) return whole;
+          const p = decodeURIComponent(url.slice(root.length));
+          return `${open}${root}${quote(moved.get(p) ?? join(here, p), '/')}">`;
+        });
         // 지난 판은 검색에 넣지 않는다. 대표 주소는 빌드가 적은 것(번역이 없는 페이지는 원문)을 따르고, hreflang은 뺀다.
         const main = out.match(CANONICAL)?.[1] ?? esc(latest + quote(page, '/'));
         out = out.replace(CANONICAL, '').replace(HREFLANG, '')

@@ -6,7 +6,7 @@ import * as corrections from '../editions/corrections.js';
 import * as paper from '../output/paper.js';
 import { compare, isOutside, normal, readText, suffix } from '../shared/text.js';
 import { configAt, loadAliases, loadConfig } from './config.js';
-import { h1 } from './meta.js';
+import { h1, PREVIEW_IMAGE } from './meta.js';
 import { Site } from './site.js';
 import { checkPages, collect, readmeLinks, repoPlace } from './sources.js';
 import { LANGUAGES, setLanguage } from '../shared/i18n.js';
@@ -60,7 +60,7 @@ export function loadProject({ docs, repo, isBeta, ref, legacy, lang, warn, notic
   return { cfg, site, mdList, other, front, sources, titles, rootUrl };
 }
 
-/** 설정이 가리키는 것: 정정과 철회, 사용자 CSS, 검색의 다른 표기. */
+/** 설정이 가리키는 것: 정정과 철회, 사용자 CSS, 링크 미리보기의 공통 그림, 검색의 다른 표기. */
 export function loadExtras({ docs, cfg, site, warn, notice }) {
   const { files } = site;
   const corrected = corrections.read(cfg.corrections, site.md, warn, configAt(docs)), about = Map.groupBy(corrected, c => c.doc);
@@ -72,7 +72,14 @@ export function loadExtras({ docs, cfg, site, warn, notice }) {
     else if (!files.has(normal(given))) warn(`${configAt(docs)('theme', 'css')}theme.css 파일 ${given}가 없습니다(_나 .으로 시작하는 파일과 폴더는 사이트에 넣지 않습니다)`);
     else css = normal(given);
   }
+  let image = null;
+  if (cfg.image !== null) {
+    const given = cfg.image;
+    if (typeof given !== 'string' || isOutside(given) || !PREVIEW_IMAGE.test(given)) warn(`${configAt(docs)('image')}image에는 저장소 안의 PNG, JPG, GIF, WebP 파일 하나를 적습니다`, 'image: images/cover.png');
+    else if (!files.has(normal(given))) warn(`${configAt(docs)('image')}image 파일 ${given}가 없습니다(_나 .으로 시작하는 파일과 폴더는 사이트에 넣지 않습니다)`);
+    else image = normal(given);
+  }
   const aliases = loadAliases(cfg.search_aliases, docs, warn, notice), aliasText = JSON.stringify(aliases);
   const cssFiles = css ? [...filesFrom([css], p => files.has(p), p => readFileSync(path(docs, p)))].sort(compare) : [];
-  return { corrected, about, css, cssFiles, aliases, aliasText };
+  return { corrected, about, css, cssFiles, image, aliases, aliasText };
 }

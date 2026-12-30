@@ -8,7 +8,21 @@ Printing or saving as PDF leaves out the top bar, table of contents and buttons 
 
 ## Link previews
 
-Pasting a document address into a messenger or social network shows the title and description as a preview. The description is up to 150 characters from the first paragraphs and lists of the document. No image is included.
+Pasting a document address into a messenger or social network shows the title and description as a preview. The description is up to 150 characters from the first paragraphs and lists of the document.
+
+The picture is chosen in this order.
+
+1. The first picture in the document (`![description](picture.png)` or `<img>`)
+2. Otherwise `image` in [`configure.yaml`](../setup/configuration.en.md)
+3. With neither, only the title and description appear.
+
+```yaml
+image: images/cover.png
+```
+
+- Use PNG, JPG, GIF or WebP. SVG is skipped because most services don't show it. Pictures at outside addresses, and charts, maps and tables expanded by the builder, are not used.
+- A picture of about 1200 by 630 shows without being cropped.
+- Messengers store a preview once they have read it, so a changed picture may not show right away.
 
 ---
 

@@ -1,6 +1,7 @@
 // 문서의 정보: 설명, 링크 미리보기, 인용문, 제목 아래의 머리말.
 import * as paper from '../output/paper.js';
 import { parse, plainInline } from '../markdown/index.js';
+import { linkTarget } from '../markdown/files.js';
 import { esc, quote, sha256, squeeze } from '../shared/text.js';
 import { blobUrl } from './site.js';
 import { language, tr } from '../shared/i18n.js';
@@ -25,10 +26,29 @@ export function description(source, env, limit = 150) {
   return text;
 }
 
-/** 메신저와 SNS에 주소를 붙였을 때 나오는 제목과 설명. */
-export function linkPreview(title, siteName, desc, url) {
+/** 링크 미리보기에 쓸 수 있는 그림. SVG는 대부분의 서비스가 보이지 않는다. */
+export const PREVIEW_IMAGE = /\.(png|jpe?g|gif|webp)$/i;
+
+/** 문서에 넣은 그림(![]()과 <img>) 가운데 사이트에 있는 첫 번째 것의 경로. 없으면 null. 바깥 주소의 그림과 빌더가 펼치는 그래프, 지도는 세지 않는다. */
+export function firstImage(source, env, files) {
+  for (const t of parse(source, env)) {
+    for (const c of t.type === 'inline' ? t.children : [t]) {
+      const found = c.type === 'image' ? [c.attrGet('src')]
+        : c.type.startsWith('html_') ? [...c.content.replace(/<!--[^]*?-->/g, '').matchAll(/<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]) : [];
+      for (const src of found) {
+        const path = linkTarget(src.split('?')[0], env.md)?.path;
+        if (path && PREVIEW_IMAGE.test(path) && files.has(path)) return path;
+      }
+    }
+  }
+  return null;
+}
+
+/** 메신저와 SNS에 주소를 붙였을 때 나오는 제목과 설명, 그림. */
+export function linkPreview(title, siteName, desc, url, image) {
   const tags = [['property', 'og:type', 'article'], ['property', 'og:locale', { ko: 'ko_KR', en: 'en_US', ja: 'ja_JP' }[language()]], ['property', 'og:site_name', siteName],
     ['property', 'og:title', title], ['property', 'og:url', url], ['name', 'twitter:card', 'summary'],
+    ...(image ? [['property', 'og:image', image]] : []),
     ...(desc ? [['name', 'description', desc], ['property', 'og:description', desc]] : [])];
   return tags.map(([kind, key, value]) => `<meta ${kind}="${key}" content="${esc(value)}">`).join('\n');
 }

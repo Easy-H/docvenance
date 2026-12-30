@@ -13,6 +13,7 @@ authors: [홍길동, 김철수]          # 저자. 인용 정보에 쓴다. 없�
 doi: 10.5281/zenodo.1234567       # DOI
 license: CC-BY-4.0                # CC-BY-4.0, CC0-1.0, MIT 같은 이름이나 {name: 이름, url: 주소}
 bibliography: refs.bib            # 참고문헌 BibTeX 파일. 여럿이면 [a.bib, b.bib]
+image: images/cover.png           # 링크 미리보기의 공통 그림. 문서에 그림이 있으면 그 첫 그림을 쓴다. 「링크 미리보기」
 url: https://example.com/         # 사이트 주소. 없으면 https://<주인>.github.io/<저장소>/
 footer: |                         # 모든 페이지 아래에 붙는 Markdown. 옆에 「Powered by outpost」가 붙는다
   ○○대학교 △△연구실 · [홈페이지](https://example.com) · 문의 lab@example.com

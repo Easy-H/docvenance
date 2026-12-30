@@ -6,6 +6,9 @@
 
 `sitemap.xml` には、文書ごとの URL と最終更新日が入ります。新しい文書を検索エンジンに早く見つけてもらうには、[Google Search Console](https://search.google.com/search-console) や [Naver Search Advisor](https://searchadvisor.naver.com) にサイトを登録し、このファイルの URL(`https://<所有者>.github.io/<リポジトリ>/sitemap.xml`)を送信します。送信しても検索に表示されることは保証されません。
 
+- [翻訳文書](../writing/translation.ja.md)のあるページの URL も、この1つのファイルに入ります。翻訳がなく原文を表示するページは入れません。
+- サイトの所有者確認では「HTML ファイル」の方式を選びます。受け取ったファイルを文書リポジトリの一番上(文書フォルダーを指定した場合はそのフォルダー)に置くと、そのまま公開されます。[版を管理するリポジトリ](../citation/archive.ja.md)では、新しい版を出すと基本の URL に反映されます。
+
 ## Atom フィード
 
 `feed.xml` には、最近変更された文書30件のタイトル、冒頭の文章、更新時刻が入ります。読者はページ下部の「Atom フィード」の URL をフィードリーダーに登録すると、新しい文書や修正を知ることができます。多くのリーダーは、サイトの URL だけでもフィードを見つけます。

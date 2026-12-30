@@ -49,10 +49,13 @@ export function langSwitch(site, page) {
   return `<select class="lang-switch" aria-label="${tr('translation.language')}" data-lang-switch>${options.join('')}</select>\n  `;
 }
 
+/** 번역의 <언어>/를 뺀 사이트 주소. 베타면 beta/까지다. */
+export const siteRoot = site => site.lang ? site.url.slice(0, -`${site.lang}/`.length) : site.url;
+
 /** 검색 엔진에 알리는 대표 주소(canonical)와 다른 언어의 같은 문서(hreflang).
  *  번역이 없어 원문을 보이는 페이지는 원문이 대표 주소고, hreflang은 넣지 않는다. */
 export function searchLinks(site, md) {
-  const root = site.lang ? site.url.slice(0, -`${site.lang}/`.length) : site.url;
+  const root = siteRoot(site);
   const page = site.page(md), at = prefix => esc(quote(root + (prefix ? `${prefix}/` : '') + (page === '.' ? '' : `${page}/`), ':/'));
   const canonical = href => `\n<link rel="canonical" href="${href}">`;
   const others = [...site.translations].filter(([, files]) => files.has(md)).map(([l]) => l);

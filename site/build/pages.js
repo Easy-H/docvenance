@@ -12,12 +12,12 @@ import { esc, quote, replaceOnce, sha256, unesc } from '../shared/text.js';
 import { backlinksHtml, citedByHtml, citeIds, mentions } from './backlinks.js';
 import { searchEntry } from './body.js';
 import { EMBED_START, MATH_CSS, MATH_JS, MERMAID_JS } from './libs.js';
-import { BETA_NOTES, citation, description, linkPreview, pageMeta } from './meta.js';
+import { BETA_NOTES, citation, description, firstImage, linkPreview, pageMeta } from './meta.js';
 import { tocHtml } from './site.js';
 import { addDataDates, linkedFiles } from './sources.js';
 import { BACKLINKS_MARK, commonValues, feedLink, fill } from './template.js';
 import { tr } from '../shared/i18n.js';
-import { langSwitch, searchLinks, translationNote } from './translations.js';
+import { langSwitch, searchLinks, siteRoot, translationNote } from './translations.js';
 
 const META_MARK = '<!--rs-meta-->';
 
@@ -38,11 +38,13 @@ export function writePages(job, docsRead) {
     d.url = quote(site.pageUrl(md), ':/');
     d.summary = description(source, { number_sections: cfg.number_sections, bib: refs, md, xref: new Map() });
     d.extra = linkedFiles(md, source, docs, files);
+    // 링크 미리보기의 그림: 문서의 첫 그림, 없으면 configure.yaml의 image. 번역 사이트도 원문 사이트의 파일을 가리킨다.
+    const picture = firstImage(source, { number_sections: cfg.number_sections, bib: refs, md, xref: new Map() }, files) ?? job.image;
     // 제목 바로 아래에 둔다. 제목으로 시작하지 않는 문서면 맨 위에 둔다.
     const cut = body.startsWith('<h1') ? body.indexOf('</h1>') + '</h1>\n'.length : 0;
     const values = {
       ...commonValues(job, root), lang_switch: langSwitch(site, page), title: esc(titles.get(md)), toc: tocHtml(d.toc), nav: site.navHtml(tree, md),
-      link_preview: linkPreview(title, siteName, d.summary, d.url) + paper.head(d.info, title, d.url, commit?.date, job.site.file(md) === md ? job.site.original : job.site.lang)
+      link_preview: linkPreview(title, siteName, d.summary, d.url, picture && quote(siteRoot(site), ':/') + quote(picture, '/')) + paper.head(d.info, title, d.url, commit?.date, job.site.file(md) === md ? job.site.original : job.site.lang)
         + feedLink(job, root) + (isBeta ? '\n<meta name="robots" content="noindex">' : searchLinks(site, md)),
       content: body.slice(0, cut) + META_MARK + body.slice(cut),
       doc_path: esc(site.source(md)), math_css: hasMath ? MATH_CSS : '',

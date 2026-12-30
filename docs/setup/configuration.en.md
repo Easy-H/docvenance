@@ -13,6 +13,7 @@ authors: [Gildong Hong, Chulsoo Kim]   # authors, used in citations. Omitted if 
 doi: 10.5281/zenodo.1234567       # DOI
 license: CC-BY-4.0                # a name such as CC-BY-4.0, CC0-1.0, MIT, or {name: name, url: address}
 bibliography: refs.bib            # BibTeX bibliography file. Several: [a.bib, b.bib]
+image: images/cover.png           # shared picture for link previews. A document with pictures uses its first one. See "Link previews"
 url: https://example.com/         # site address. Default: https://<owner>.github.io/<repo>/
 footer: |                         # Markdown at the bottom of every page. "Powered by outpost" appears beside it
   Example Lab, Example University · [Home](https://example.com) · Contact lab@example.com
