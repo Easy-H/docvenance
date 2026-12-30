@@ -58,11 +58,19 @@ node --test --test-name-pattern=검색 tests/*.test.js   # only those with 검�
 
 - "Build check" (빌드 확인) runs the `build.yml` and `release.yml` that document repositories call, against this repository's documents, without deploying. You can run either by hand, as in `gh workflow run 테스트 --ref <branch>` (테스트 is the name of the test workflow).
 - Outside addresses are blocked during tests, but tests that load libraries such as KaTeX, Vega, PDF and 3D use the internet. If only those fail, a CDN may be briefly down.
-- Merging to `main` does not reach document repositories right away. They use the builder at the `v2` tag ([Releasing](#releasing)).
+- Merging to `main` does not reach document repositories right away. By default they use the builder at the `v2` tag ([Releasing](#releasing)). Repositories that chose `main` ([Using the beta builder](../setup/getting-started.en.md#using-the-beta-builder)) get it right away.
 
 ## Releasing
 
 The workflow of a document repository calls `build.yml@v2`, and the builder is also fetched from `v2` by default (`site_ref`). Moving the `v2` tag makes those repositories use the new builder from their next deployment.
+
+When a version is stable and you release it, raise the manual's edition with it.
+
+1. Check that "테스트" (tests) and "빌드 확인" (build check) passed on `main`.
+2. Raise `version` in `docs/configure.yaml` and merge to `main`. This releases a new edition of the manual ([Editions of the manual site](#editions-of-the-manual-site)).
+3. Once the checks on the merged commit pass, move `v2`.
+
+For changes that do not warrant an edition, such as an urgent bug fix, skip step 2 and only move the tag.
 
 ```sh
 git fetch origin
@@ -77,7 +85,7 @@ git push -f origin refs/tags/v2
 
 ### Editions of the manual site
 
-The manual site (`docs/`) releases editions too. Raising `version` in `docs/configure.yaml` and merging to `main` creates an `edition/<edition>` tag and a Release titled "<edition> 판". It is an archived copy of the manual, not a new version of the builder. The builder's version is the `v2` tag.
+The manual site (`docs/`) releases editions too. Raising `version` in `docs/configure.yaml` and merging to `main` creates an `edition/<edition>` tag and a Release titled "<edition> 판". It is an archived copy of the manual. It is raised when the builder is released ([Releasing](#releasing)), but releasing an edition does not release the builder. The builder's version is the `v2` tag.
 
 - Number editions by date, like `2026.12`.
 - Until `version` is raised, changes to the manual appear only at `/beta/`.

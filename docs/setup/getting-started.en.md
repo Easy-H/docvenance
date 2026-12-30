@@ -53,6 +53,23 @@ Writing `version` in `configure.yaml` releases [editions](../citation/archive.en
 | `notices_only` | `false` | Leaves out the latest text and applies only corrections and retractions ([released editions](../citation/archive.en.md#corrections-and-retractions)) |
 | `deploy` | `true` | `false` checks the build only, without deploying or storing editions ([PR checks](pull-request.en.md)) |
 
+## Using the beta builder
+
+To try features that are not released yet, use the `main` branch instead of the `v2` tag. `@main` in `uses` selects only the workflow, and `site_ref` selects the builder, so write both. If you already have `with`, add the `site_ref: main` line to it.
+
+```yaml
+jobs:
+  site:
+    uses: chess-freak/outpost/.github/workflows/build.yml@main
+    with:
+      site_ref: main
+```
+
+- Features of the beta builder are described in the [beta manual](https://chess-freak.github.io/outpost/beta/en/). The front page of the manual site is the last released edition and may not have them.
+- If you call `release.yml`, change it the same way.
+- To check before deploying, use `npx github:chess-freak/outpost#main preview`.
+- Changes merged to `main` apply from your next deployment. Settings or behavior may change without notice. To go back, write `@v2` again and remove the `site_ref` line.
+
 ## Building only one folder as a site
 
 In a repository with both code and documents, pick only the document folder.
