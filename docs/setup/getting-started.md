@@ -53,6 +53,23 @@ npx github:chess-freak/outpost#v2 init
 | `notices_only` | `false` | 최신 원고를 빼고 정정과 철회만 반영한다([정식 판본](../citation/archive.md#정정과-철회)) |
 | `deploy` | `true` | `false`면 배포와 판 저장 없이 빌드만 확인한다([PR 검증](pull-request.md)) |
 
+## 베타 빌더 쓰기
+
+아직 내보내지 않은 기능을 먼저 쓰려면 태그 `v2` 대신 `main` 브랜치를 쓴다. `uses`의 `@main`은 워크플로만 정하고 빌더는 `site_ref`가 정하므로 둘 다 적는다. 이미 `with`가 있으면 거기에 `site_ref: main` 줄을 더한다.
+
+```yaml
+jobs:
+  site:
+    uses: chess-freak/outpost/.github/workflows/build.yml@main
+    with:
+      site_ref: main
+```
+
+- 베타 빌더의 기능은 [베타 설명서](https://chess-freak.github.io/outpost/beta/)에서 본다. 설명 사이트의 첫 화면은 마지막으로 발행한 판이라 새 기능이 없을 수 있다.
+- `release.yml`을 부른다면 그곳도 같이 바꾼다.
+- 배포 전에 확인할 때는 `npx github:chess-freak/outpost#main preview`를 쓴다.
+- `main`에 합친 변경은 다음 배포부터 바로 반영된다. 설정이나 동작이 예고 없이 바뀔 수 있다. 되돌리려면 `@v2`로 고치고 `site_ref` 줄을 지운다.
+
 ## 폴더 하나만 사이트로 만들기
 
 코드와 문서가 함께 있는 저장소라면 문서 폴더만 고른다.
