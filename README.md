@@ -46,8 +46,9 @@ docs/                        기능별 문서
 tests/                       빌더 테스트
 ```
 
-- [로컬 확인과 빌더 구조](docs/operation/development.md): 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일
-- [기능 추가 철칙](docs/operation/principles.md): 새 기능을 넣기 전에 확인할 기준
+- [로컬 확인과 빌더 구조](docs/development/README.md): 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일
+- [기능 추가 철칙](docs/development/principles.md): 새 기능을 넣기 전에 확인할 기준
+- [버전 관리](docs/development/versioning.md): 버전 번호, 빌더를 내보내는 순서, 설명 사이트의 판
 
 ## 라이선스
 

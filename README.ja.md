@@ -46,8 +46,9 @@ docs/                        機能ごとの文書
 tests/                       ビルダーのテスト
 ```
 
-- [ローカルでの確認とビルダーの構成](docs/operation/development.ja.md):ビルダーを直しながらの確認、テスト、ビルダーとデザインのファイル
-- [機能追加の原則](docs/operation/principles.ja.md):新しい機能を入れる前に確認する基準
+- [ローカルでの確認とビルダーの構成](docs/development/README.ja.md):ビルダーを直しながらの確認、テスト、ビルダーとデザインのファイル
+- [機能追加の原則](docs/development/principles.ja.md):新しい機能を入れる前に確認する基準
+- [バージョン管理](docs/development/versioning.ja.md):バージョン番号、リリースの手順、説明書サイトの版
 
 ## ライセンス
 

@@ -46,8 +46,9 @@ docs/                        Documentation by feature
 tests/                       Builder tests
 ```
 
-- [Local checks and builder layout](docs/operation/development.en.md): checking changes to the builder, tests, builder and design files
-- [Rules for adding features](docs/operation/principles.en.md): what to check before adding a feature
+- [Local checks and builder layout](docs/development/README.en.md): checking changes to the builder, tests, builder and design files
+- [Rules for adding features](docs/development/principles.en.md): what to check before adding a feature
+- [Version management](docs/development/versioning.en.md): version numbers, release steps, editions of the manual site
 
 ## License
 

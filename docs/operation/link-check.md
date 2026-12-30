@@ -32,7 +32,7 @@ jobs:
 
 - 사라진 페이지는 [Internet Archive](https://web.archive.org)에서 옛 모습을 찾아 그 주소로 바꾼다. 앞으로 인용할 페이지도 여기에 저장해 두면 사라져도 확인할 수 있다.
 - 논문은 웹 주소보다 DOI로 적는 편이 오래간다.
-- 정해진 시각마다 돌리지 않는다([철칙 6번](https://github.com/chess-freak/outpost/blob/main/docs/operation/principles.md#6-핵심-기능은-정적-호스팅만으로-동작한다)).
+- 정해진 시각마다 돌리지 않는다([철칙 6번](https://github.com/chess-freak/outpost/blob/main/docs/development/principles.md#6-핵심-기능은-정적-호스팅만으로-동작한다)).
 
 ---
 
