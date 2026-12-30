@@ -1,0 +1,18 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/estimate.en.csv"},
+  "encoding": {"x": {"field": "year", "type": "ordinal"}},
+  "layer": [
+    {
+      "mark": {"type": "errorbar", "ticks": {"size": 12}},
+      "encoding": {
+        "y": {"field": "lower", "type": "quantitative", "scale": {"zero": false}, "title": "Population (10,000s); bars show the range across sources"},
+        "y2": {"field": "upper"}
+      }
+    },
+    {
+      "mark": {"type": "point", "filled": true, "tooltip": {"content": "data"}},
+      "encoding": {"y": {"field": "estimate", "type": "quantitative"}}
+    }
+  ]
+}

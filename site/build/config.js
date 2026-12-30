@@ -12,7 +12,7 @@ import { LANGUAGES, setLanguage } from '../shared/i18n.js';
 // 문서 저장소 맨 위의 configure.yaml에서 읽는 설정(없으면 기본값)
 const CONFIG_KEYS = {
   title: null,            // 사이트 이름. 없으면 README.md의 H1
-  language: 'ko',         // ko | en. 읽는 사람이 보는 화면의 언어
+  language: 'ko',         // ko | en | ja. 읽는 사람이 보는 화면의 언어
   home: null,             // 첫 화면으로 쓸 문서. 없으면 README.md
   version: null,          // 판 번호. 새 값으로 올리면 정식 판을 낸다. false면 판을 관리하지 않는다(editions/version.js가 커밋에서 읽는다)
   metadata: null,         // CITATION.cff의 경로. 저자, DOI, 라이선스를 읽고, version이 있으면 위의 값 대신 쓴다
@@ -61,6 +61,7 @@ const CONFIG_KEYS = {
 };
 
 const FONTS = { serif: '"Noto Serif KR", "Nanum Myeongjo", AppleMyungjo, "Batang", serif' };
+const SERIF_JA = '"Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif';
 
 export function loadBibliography(paths, docs, warn) {
   const at = configAt(docs);
@@ -222,6 +223,7 @@ export function themeStyle(theme) {
   if (FONTS[theme.font]) rules.push(`--font-body: ${FONTS[theme.font]}`);
   if (theme.content_width) rules.push(`--content-width: ${theme.content_width}`);
   let css = rules.length ? `:root { ${rules.join('; ')}; }\n` : '';
+  if (theme.font === 'serif') css += `:where(:root):lang(ja) { --font-body: ${SERIF_JA}; }\n`;
   if (dark.length) {
     const d = dark.join('; ') + ';';
     css += `:root[data-theme="dark"] { ${d} }\n@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${d} } }\n`;

@@ -1,0 +1,7 @@
+digraph {
+  rankdir=LR
+  Nurhaci -> "Hong Taiji" [label="eighth son"]
+  Nurhaci -> Daishan [label="second son"]
+  "Hong Taiji" -> "Shunzhi Emperor" [style=dashed]
+  "Hong Taiji" [style=filled, fillcolor="#fff2cc"]
+}

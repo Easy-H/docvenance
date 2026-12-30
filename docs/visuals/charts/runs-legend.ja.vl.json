@@ -1,0 +1,17 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/runs.ja.csv"},
+  "params": [{
+    "name": "shown",
+    "select": {"type": "point", "fields": ["リーグ"], "toggle": "true", "clear": false},
+    "bind": {"legend": "click[event.item && event.item.datum && (event.item.datum.value == 'MLB' || event.item.datum.value == 'KBO')]"},
+    "value": [{"リーグ": "MLB"}, {"リーグ": "KBO"}]
+  }],
+  "transform": [{"filter": {"param": "shown", "empty": false}}],
+  "mark": "line",
+  "encoding": {
+    "x": {"field": "年", "type": "quantitative", "scale": {"domain": [1982, 2025]}, "axis": {"format": "d"}},
+    "y": {"field": "得点", "type": "quantitative", "scale": {"domain": [0, 6]}},
+    "color": {"field": "リーグ", "scale": {"domain": ["MLB", "KBO"]}}
+  }
+}

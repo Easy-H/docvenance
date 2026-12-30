@@ -1,6 +1,6 @@
 # outpost
 
-[한국어](README.md)
+[한국어](README.md) · [日本語](README.ja.md)
 
 **Write documents in Markdown and get a static site where readers can check the sources and see what changed between editions.** The site shows the data and sources a document uses, values that changed, corrections and retractions, and released editions that can be cited. It suits writing where "what is this based on, and when did it change" matters: research notes, reports, policy and specification documents.
 

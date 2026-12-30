@@ -1,0 +1,17 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "data": {"url": "../data/runs.en.csv"},
+  "params": [{
+    "name": "shown",
+    "select": {"type": "point", "fields": ["league"], "toggle": "true", "clear": false},
+    "bind": {"legend": "click[event.item && event.item.datum && (event.item.datum.value == 'MLB' || event.item.datum.value == 'KBO')]"},
+    "value": [{"league": "MLB"}, {"league": "KBO"}]
+  }],
+  "transform": [{"filter": {"param": "shown", "empty": false}}],
+  "mark": "line",
+  "encoding": {
+    "x": {"field": "year", "type": "quantitative", "scale": {"domain": [1982, 2025]}, "axis": {"format": "d"}},
+    "y": {"field": "runs", "type": "quantitative", "scale": {"domain": [0, 6]}},
+    "color": {"field": "league", "scale": {"domain": ["MLB", "KBO"]}}
+  }
+}

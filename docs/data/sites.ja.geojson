@@ -1,0 +1,44 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     126.977,
+     37.5796
+    ]
+   },
+   "properties": {
+    "name": "景福宮"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     126.991,
+     37.5794
+    ]
+   },
+   "properties": {
+    "name": "昌徳宮"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     127.0119,
+     37.2871
+    ]
+   },
+   "properties": {
+    "name": "水原華城"
+   }
+  }
+ ]
+}

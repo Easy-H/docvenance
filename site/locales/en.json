@@ -128,6 +128,7 @@
   "translation.readOriginal": "Read the original",
   "translation.missingEn": "This page is not yet available in English. The original is shown below.",
   "translation.missingKo": "This page is not yet available in Korean. The original is shown below.",
+  "translation.missingJa": "This page is not yet available in Japanese. The original is shown below.",
   "translation.stale": "The original was changed ({date}) after this translation, so the two may differ.",
   "ref.figure": "Figure",
   "ref.chart": "Chart",
