@@ -64,7 +64,7 @@ node --test --test-name-pattern=검색 tests/*.test.js   # only those with 검�
 
 The workflow of a document repository calls `build.yml@v2`, and the builder is also fetched from `v2` by default (`site_ref`). Moving the `v2` tag makes those repositories use the new builder from their next deployment.
 
-For every release, add a version tag that never moves (`v2.1.0`) and move `v2` to the same commit. Raise the middle number for new features or changed behavior, and the last number for bug fixes only.
+For every release, add a version tag that never moves and move `v2` to the same commit. Version tags are numbered by date (`v2026.12`, then `v2026.12.2` and so on within the same month). The 2 in `v2` means that settings and addresses stay compatible.
 
 When a version is stable and you release it, raise the manual's edition with it.
 
@@ -77,21 +77,21 @@ For changes that do not warrant an edition, such as an urgent bug fix, skip step
 ```sh
 git fetch origin
 gh run list --branch main --limit 5   # check that the last "테스트" (tests) and "빌드 확인" (build check) passed
-git tag v2.1.1 origin/main            # the new version. Never move an existing version tag
+git tag v2026.12.5 origin/main            # the new version. Never move an existing version tag
 git tag -f v2 origin/main
-git push origin refs/tags/v2.1.1
+git push origin refs/tags/v2026.12.5
 git push -f origin refs/tags/v2
 ```
 
 - Until the tag is moved, fixes do not reach users. After fixing a bug, merge and then move the tag too.
-- To roll back, point `v2` at the previous version tag, as in `git tag -f v2 v2.0.0`, and push `v2` again.
+- To roll back, point `v2` at the previous version tag, as in `git tag -f v2 v2026.12.4`, and push `v2` again.
 - If settings or addresses change incompatibly, leave `v2` and make a new tag (`v3`). Then also update the `site_ref` defaults of `build.yml` and `release.yml`, `site/init.js`, and `@v2` and `#v2` in the documents and `site/cli.js`.
 
 ### Editions of the manual site
 
-The manual site (`docs/`) releases editions too. Raising `version` in `docs/configure.yaml` and merging to `main` creates an `edition/<edition>` tag and a Release titled "<edition> 판". It is an archived copy of the manual. It is raised when the builder is released ([Releasing](#releasing)), but releasing an edition does not release the builder. The builder's version is a tag such as `v2.1.0`.
+The manual site (`docs/`) releases editions too. Raising `version` in `docs/configure.yaml` and merging to `main` creates an `edition/<edition>` tag and a Release titled "<edition> 판". It is an archived copy of the manual. It is raised when the builder is released ([Releasing](#releasing)), but releasing an edition does not release the builder. The builder's version is a tag such as `v2026.12.4`.
 
-- The edition number is the version of the builder released with it (`2.1.0`). Editions numbered by date, like `2026.12`, are earlier ones.
+- The edition number matches the tag of the builder released with it (`2026.12.4` for the tag `v2026.12.4`). A number used only for a tag, without an edition, stays empty and is not reused for anything else.
 - Until `version` is raised, changes to the manual appear only at `/beta/`.
 - To discard an edition, delete both the Release and the tag. Deleting only the Release stops the next deployment. Addresses that cite a discarded edition no longer open.
 
