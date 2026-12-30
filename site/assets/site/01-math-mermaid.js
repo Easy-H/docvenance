@@ -23,6 +23,13 @@ window.rsRenderMath = function () {
   });
 };
 
+// 차트 계열 색: 색각 이상에서도 이웃한 계열이 구분되도록 고른 순서의 8색(어두운 테마는 같은 색상을 어두운 배경에 맞춘 값)
+window.rsPalette = function (dark) {
+  return dark
+    ? ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
+    : ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+};
+
 // Mermaid: 빌더가 pre.mermaid에 담아 둔 원문을 그린다. Mermaid는 그런 블록이 있는 페이지에서만 불러온다.
 // 테마를 바꾸면 원문으로 되돌려 그 테마 색으로 다시 그린다.
 window.rsRenderMermaid = function () {
@@ -35,11 +42,8 @@ window.rsRenderMermaid = function () {
     else { el.removeAttribute('data-processed'); el.textContent = el.dataset.src; }
   });
   document.querySelectorAll('.mermaid-print').forEach(function (el) { el.remove(); });
-  // 차트 계열 색: 색각 이상에서도 이웃한 계열이 구분되도록 고른 순서의 8색(어두운 테마는 같은 색상을 어두운 배경에 맞춘 값)
   var setTheme = function (dark) {
-    var palette = dark
-      ? '#338ced, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #eb6263'
-      : '#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647';
+    var palette = window.rsPalette(dark).join(', ');
     window.mermaid.initialize({
       startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict',
       themeVariables: { xyChart: { plotColorPalette: palette, backgroundColor: 'transparent' } },

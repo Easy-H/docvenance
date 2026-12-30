@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$;
+
   // ------------------------------------------------------------ 모달(인용, 제안하기)
   // 닫기 버튼, 바깥 누르기, Esc로 닫는다. 닫을 때도 사라지는 움직임을 보여 준 뒤 닫는다.
   function modal(dialog, closeBtn) {
@@ -46,3 +49,7 @@
     });
   }); }
   setupCopy(document);
+
+  window.rsUi.modal = modal;
+  window.rsUi.setupCopy = setupCopy;
+})();

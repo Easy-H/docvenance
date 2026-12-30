@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$, body = window.rsUi.body, addToMenu = window.rsUi.addToMenu, setupFilters = window.rsUi.setupFilters, setupSort = window.rsUi.setupSort;
+
   // ------------------------------------------------------------ 그래프의 데이터 보기
   // 그래프 파일(Vega-Lite, Vega)에 적힌 데이터를 표로 보인다. 단추는 빌더가 아니라 여기서 붙인다. 본문의 HTML이 바뀌면 보관하는 문서마다 새 판이 생긴다.
   var ROW_LIMIT = Number(body.dataset.csvRows) || Infinity;
@@ -139,3 +142,4 @@
     }, { rootMargin: '0px 0px -60% 0px' });
     heads.forEach(function (h) { spy.observe(h); });
   }
+})();

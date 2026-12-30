@@ -1,3 +1,20 @@
+(function () {
+  var $ = window.rsUi.$, body = window.rsUi.body, REPO = window.rsUi.REPO, DOC = window.rsUi.DOC, modal = window.rsUi.modal, addPick = window.rsUi.addPick;
+  var ENDPOINT = body.dataset.endpoint;
+  // 접수처(relay/src/index.js)가 돌려주는 말 → 키. 접수처는 언어를 모르고 한국어로 답한다.
+  var RELAY_MESSAGES = {
+    '잘못된 요청입니다.': 'relay.badRequest',
+    '접수하지 않는 저장소입니다.': 'relay.notAccepted',
+    '이 사이트의 페이지가 아닙니다.': 'relay.wrongPage',
+    '허용되지 않은 출처입니다.': 'relay.origin',
+    '잠시 뒤에 다시 보내 주세요.': 'relay.tryLater',
+    '내용이 너무 깁니다.': 'relay.tooLong',
+    '접수처를 준비하고 있습니다.': 'relay.notReady',
+    '이 저장소에는 접수용 GitHub App이 설치되어 있지 않습니다.': 'relay.appMissing',
+    '접수하지 못했습니다. 잠시 뒤에 다시 보내 주세요.': 'feedback.failed',
+  };
+  var VIA_GITHUB = body.dataset.fbVia === 'github-url'; // 접수처 없이 GitHub의 새 이슈 화면을 연다
+
   // ------------------------------------------------------------ 제안하기
   var dialog = $('[data-fb]');
   if (!dialog) return; // 제안하기가 없는 사이트

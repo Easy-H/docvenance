@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$;
+
   // ------------------------------------------------------------ CSV 표 필터
   // 빈칸으로 나눈 낱말이 모두 든 행만 보인다. 정렬은 본문 표와 같은 코드가 한다.
   function setupFilters() { document.querySelectorAll('.csv-table').forEach(function (box) {
@@ -93,3 +96,8 @@
     figure.classList.add('has-menu');
   }); }
   setupMenus();
+
+  window.rsUi.setupFilters = setupFilters;
+  window.rsUi.addToMenu = addToMenu;
+  window.rsUi.setupMenus = setupMenus;
+})();

@@ -1,3 +1,11 @@
+(function () {
+  var library = window.rsKit.library, fetched = window.rsKit.fetched, drawing = window.rsKit.drawing;
+  var ABC = [['abcjs@6.7.3/dist/abcjs-basic-min.js', 'sha384-7FwdlK0Td0gOOtFTcUymgFHmpCKEObB1/99Ddjh7jBsLNTJJWVUqZ90IDtMBQtdm']];
+  var OSMD = [['opensheetmusicdisplay@3.0.0/build/opensheetmusicdisplay.min.js', 'sha384-BvGELjnvuscwJK84Xwt8yzm5PQJJNINcqI9zCpdZAnNrd8L9OAJISKpw3Vtw5nf6']];
+  var DOT = [['@viz-js/viz@3.32.0/dist/viz-global.js', 'sha384-jEBQYD8dVT8bgi10SyP4TCqUsQLP9ZrVF6hEsMzSnB6juQYl/LerH0Zt4xb0bbHD']];
+  var TOPO = [['topojson-client@3.1.0/dist/topojson-client.min.js', 'sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67']];
+  var KML = [['@tmcw/togeojson@7.1.4/dist/togeojson.umd.js', 'sha384-19gzTZb6yS6knptNA9h4CfAUWNJe2tycYj7DA0G4pfxBgZ/mjwAzS1BiJnnkuBft']];
+
   // 악보. ABC(.abc)는 abcjs가, MusicXML(.musicxml, 압축한 .mxl)은 OpenSheetMusicDisplay가 그린다. 색은 글자색(currentColor)을 따른다.
   window.rsScore = function (url, out) {
     var div = drawing(out), type = new URL(url).pathname.toLowerCase().split('.').pop();
@@ -94,3 +102,4 @@
       });
     });
   };
+})();

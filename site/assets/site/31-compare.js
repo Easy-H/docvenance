@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$, body = window.rsUi.body, REPO = window.rsUi.REPO, DOC = window.rsUi.DOC, setupFilters = window.rsUi.setupFilters, setupMenus = window.rsUi.setupMenus, setupSort = window.rsUi.setupSort;
+
   // ------------------------------------------------------------ 앞 판과 비교
   // 정식 판에서 버튼을 누를 때 그 문서의 비교(_diff.json)를 불러온다. 지금 본문은 떼어 두었다가 그대로 되돌린다(독자가 바꾼 값도 남는다).
   (function () {
@@ -200,3 +203,4 @@
     if (!navigator.clipboard) return show();
     navigator.clipboard.writeText(url).then(function () { done(rsT('action.copied')); }, show);
   });
+})();

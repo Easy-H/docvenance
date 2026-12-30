@@ -121,7 +121,7 @@ git push -f origin refs/tags/v2
 | `preview/` | プレビューとサーバー、展開するファイルの静止画像(Chrome) |
 | `shared/` | 直す点を知らせる文章、文字列・URL・パスの関数、git の読み取り、画面の言語 |
 
-- デザインは `site/assets/style.css` の一番上の変数(フォント、本文の幅、色)で変えます。文書リポジトリの [`theme.css`](../setup/configuration.ja.md#cssでデザインを直す) がこれらの変数を使うので、名前と意味は変えません。画面の動作(テーマ、検索、目次、上下のボタン、提案)のソースは `site/assets/site/` に機能ごとに分けてあり、ビルドがファイル名の順につないで `assets/site.js` 1つにします(`build/screen.js`)。20番から31番までは合わせて1つの関数になるので、1ファイルだけではJavaScriptとして正しくありません。
+- デザインは `site/assets/style.css` の一番上の変数(フォント、本文の幅、色)で変えます。文書リポジトリの [`theme.css`](../setup/configuration.ja.md#cssでデザインを直す) がこれらの変数を使うので、名前と意味は変えません。画面の動作(テーマ、検索、目次、上下のボタン、提案)のソースは `site/assets/site/` に機能ごとに分けてあり、ビルドがファイル名の順につないで `assets/site.js` 1つにします(`build/screen.js`)。ファイルごとに1つの関数で包み、共有するものは `window.rsUi`(画面の機能)と `window.rsKit`(展開したファイル)に置きます。ほかのファイルのものは先頭で取り出すので、定義するファイルの番号が前でなければなりません。
 - CSS と JS の URL には、内容に応じて変わる `?v=` の値が付きます。GitHub Pages がファイルを10分キャッシュしても、公開直後に古い CSS が混ざりません。
 
 ---

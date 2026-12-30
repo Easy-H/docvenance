@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$;
+
   // ------------------------------------------------------------ 오른쪽 아래 버튼: 목차, 맨 위, 맨 아래
   var tocBtn = $('[data-fab-toc-btn]');
   var tocPanel = $('[data-fab-toc]');
@@ -52,3 +55,4 @@
   addEventListener('scroll', updateScrollButtons, { passive: true });
   addEventListener('resize', updateScrollButtons);
   updateScrollButtons();
+})();

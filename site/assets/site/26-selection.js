@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$, body = window.rsUi.body, addToMenu = window.rsUi.addToMenu, modal = window.rsUi.modal, setupCopy = window.rsUi.setupCopy, setupRows = window.rsUi.setupRows;
+
   // ------------------------------------------------------------ 고른 글
   // 본문에서 글을 고르면 그 아래에 버튼을 띄운다. 버튼은 쓰는 기능(인용, 제안하기)이 addPick으로 더한다.
   var article = $('article.markdown');
@@ -208,3 +211,6 @@
       setupRows(caption.parentNode, called, cite);
     });
   })();
+
+  window.rsUi.addPick = addPick;
+})();

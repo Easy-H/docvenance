@@ -1,3 +1,6 @@
+(function () {
+  var modules = window.rsKit.modules, moduleUrl = window.rsKit.moduleUrl, PDFJS = window.rsKit.PDFJS;
+
   // PDF. pages가 있으면 그 안에 쪽을 넘기는 단추를 둔다. 주소 끝의 #page=3은 처음 보일 쪽이다.
   // 브라우저의 PDF 보기는 휴대폰에서 틀 안에 나오지 않으므로 PDF.js로 그린다. 보이는 쪽에 필요한 부분만 내려받는다.
   window.rsPdf = function (url, out, title, pages) {
@@ -53,3 +56,4 @@
       throw e && e.name === 'PasswordException' ? new Error(rsT('pdf.password')) : e;
     });
   };
+})();
