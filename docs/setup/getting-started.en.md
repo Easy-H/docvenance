@@ -5,7 +5,7 @@
 Run it in the document repository folder (Node.js 22 or later). If your documents are in one folder only, name it, as in `init docs`.
 
 ```sh
-npx github:Easy-H/outpost#v2 init
+npx github:chess-freak/outpost#v2 init
 ```
 
 It creates `site.yml` (deployment) and `check.yml` ([PR checks](pull-request.en.md)) in `.github/workflows/`, a [`configure.yaml`](configuration.en.md) that [leaves agent instruction files off the site](configuration.en.md#leaving-files-out-of-the-site), and a first page if there is no `README.md`. Existing files are not modified. Then choose "GitHub Actions" as the Source under Settings → Pages (free accounts need a public repository) and push. When deployment finishes, see it at `https://<owner>.github.io/<repo>/`. Progress and reasons for failure are shown in the repository's Actions tab.
@@ -30,13 +30,13 @@ It creates `site.yml` (deployment) and `check.yml` ([PR checks](pull-request.en.
      queue: max
    jobs:
      site:
-       uses: Easy-H/outpost/.github/workflows/build.yml@v2
+       uses: chess-freak/outpost/.github/workflows/build.yml@v2
        with:
          # Suggestion intake address. Without this line there is no suggestion ("!") button.
          feedback_endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
-2. Before deploying, run `npx github:Easy-H/outpost#v2 preview` in the document repository folder to check the site (needs Node.js 22 or later, [details](preview.en.md)). Deployment works without this.
+2. Before deploying, run `npx github:chess-freak/outpost#v2 preview` in the document repository folder to check the site (needs Node.js 22 or later, [details](preview.en.md)). Deployment works without this.
 3. Under the repository's Settings → Pages, choose "GitHub Actions" as the Source (free accounts need a public repository).
 4. To accept suggestions, install the [intake GitHub App](https://github.com/apps/research-site-relay) on that repository (if already installed on your account, add the repository under the app's Repository access). Also create a label named `제안` in the repository. Anyone can install it on their own repository, and the site must be at `<owner>.github.io/<repo>/`.
 
@@ -48,7 +48,7 @@ Writing `version` in `configure.yaml` releases [editions](../citation/archive.en
 | --- | --- | --- |
 | `feedback_endpoint` | Empty | Suggestion intake address. Empty follows [`feedback` in `configure.yaml`](../operation/feedback.en.md) |
 | `docs_dir` | Empty | Folder to build as the site. Empty means the whole repository ([Building only one folder as a site](#building-only-one-folder-as-a-site)) |
-| `site_repository` | `Easy-H/outpost` | Repository to fetch the builder from. Your fork, if you forked |
+| `site_repository` | `chess-freak/outpost` | Repository to fetch the builder from. Your fork, if you forked |
 | `site_ref` | `v2` | Branch or tag of the builder |
 | `notices_only` | `false` | Leaves out the latest text and applies only corrections and retractions ([released editions](../citation/archive.en.md#corrections-and-retractions)) |
 | `deploy` | `true` | `false` checks the build only, without deploying or storing editions ([PR checks](pull-request.en.md)) |

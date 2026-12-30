@@ -1,4 +1,4 @@
-# 사용 설명서 사이트(https://easy-h.github.io/outpost/)의 설정.
+# 사용 설명서 사이트(https://chess-freak.github.io/outpost/)의 설정.
 # 판 번호는 날짜로 매긴다(연.월, 같은 달에 더 내면 2026.12.2처럼 붙인다). 빌더의 태그 v2와 헷갈리지 않게 한다.
 # 새 값으로 올려 main에 합치면 판을 발행한다. 올리기 전까지의 수정은 /beta/에만 보인다.
 version: "2026.12.2"
