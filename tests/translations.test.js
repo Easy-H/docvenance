@@ -142,3 +142,14 @@ test('번역에만 지도가 있어도 지도의 코드를 찾고, 판을 발행
   // 그래프가 상대 주소로 읽는 데이터는 그래프 옆에 남는다.
   for (const at of ['', 'beta', 'v/1']) assert.ok(existsSync(join(out, at, 'en/a.csv')), at);
 });
+
+test('대표 주소(canonical)와 다른 언어(hreflang)를 알린다. 번역이 없는 페이지는 원문을 대표로 한다', async () => {
+  const made = await maker()(FILES, ['--no-stills']), site = 'https://owner.github.io/repo/';
+  assert.equal(made.code, 0, made.said);
+  const links = name => [...made.page(name).matchAll(/<link rel="(?:canonical|alternate" hreflang="([^"]+))" href="([^"]+)">/g)].map(m => `${m[1] ?? 'canonical'} ${m[2]}`);
+  const method = own => [`canonical ${site}${own}method/`, `ko ${site}method/`, `en ${site}en/method/`, `x-default ${site}method/`];
+  assert.deepEqual(links('method'), method(''));
+  assert.deepEqual(links('en/method'), method('en/'));
+  assert.deepEqual(links('data'), [`canonical ${site}data/`]);
+  assert.deepEqual(links('en/data'), [`canonical ${site}data/`]);
+});

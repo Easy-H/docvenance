@@ -411,6 +411,13 @@ test('번역 사이트도 정식 판 링크, 빌드 요약, 판 비교, 철회 �
   }
   assert.doesNotMatch(p.out('v/3/method/index.html'), /data-compare /);
   assert.match(p.out('v/2/en/method/index.html'), /_compare\/\?from=2&amp;page=method&amp;lang=en">Compare with latest edition/);
+  // 지난 판에는 대표 주소 하나만 두고 hreflang은 뺀다. 베타에는 둘 다 없다.
+  const old = p.out('v/2/en/method/index.html');
+  assert.deepEqual(old.match(/<link rel="canonical" href="[^"]*">/g).length, 1);
+  assert.match(old, /<link rel="canonical" href="[^"]*\/en\/method\/">/);
+  assert.doesNotMatch(old, /hreflang="/);
+  assert.match(p.out('en/method/index.html'), /hreflang="x-default"/);
+  assert.doesNotMatch(p.out('beta/en/method/index.html'), /rel="canonical"|hreflang="/);
   checkLinks(p.make.out);
 
   // 철회: 영어 색인에서도 일반 목록에서 빼고, 사유는 영어 사이트로 잇는다.

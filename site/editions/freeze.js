@@ -7,6 +7,7 @@ import { ATTR, DETAIL, MD_LINK, read, write } from './common.js';
 import { LANGUAGES, language, setLanguage, tr } from '../shared/i18n.js';
 
 const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
+const CANONICAL = /<link rel="canonical" href="([^"]*)">\n?/, HREFLANG = /<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n?/g;
 const CODE = ['assets/site.js', 'assets/style.css'], OPTIONAL = ['assets/strings.js', 'assets/map.js', 'assets/land.json'];  // 있는 사이트만. site.js는 map.js를 제 옆에서 찾는다
 
 /** 만든 사이트 tree를 <보관 폴더>/<판>/에 고정한다. 큰 파일과 화면 코드는 함께 쓰는 자리로 옮기고, 그 주소로 고쳐 적는다. */
@@ -39,7 +40,10 @@ export function freeze(folder, tree, edition, fixed, latest) {
       if (file.endsWith('index.html')) {
         setLanguage(out.match(/<html lang="(\w+)"/)?.[1]);
         const page = file.slice(0, -'index.html'.length);
-        out = out.replace('</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${esc(latest + quote(page, '/'))}">\n</head>`)
+        // 지난 판은 검색에 넣지 않는다. 대표 주소는 빌드가 적은 것(번역이 없는 페이지는 원문)을 따르고, hreflang은 뺀다.
+        const main = out.match(CANONICAL)?.[1] ?? esc(latest + quote(page, '/'));
+        out = out.replace(CANONICAL, '').replace(HREFLANG, '')
+          .replace('</head>', `<meta name="robots" content="noindex">\n<link rel="canonical" href="${main}">\n</head>`)
           .replace('<article class="markdown">\n', `<article class="markdown">\n<p class="old-version" role="note">${tr('editions.thisIs', { version: esc(edition.version), date: edition.date })} <a href="rs-top:${esc(quote(page, '/'))}">${tr('editions.viewLatest')}</a> · <a href="rs-top:versions/">${tr('editions.all')}</a></p>\n`);
       }
     } else if (/(\.md|(^|\/)llms\.txt)$/.test(file)) {

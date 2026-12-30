@@ -49,6 +49,18 @@ export function langSwitch(site, page) {
   return `<select class="lang-switch" aria-label="${tr('translation.language')}" data-lang-switch>${options.join('')}</select>\n  `;
 }
 
+/** 검색 엔진에 알리는 대표 주소(canonical)와 다른 언어의 같은 문서(hreflang).
+ *  번역이 없어 원문을 보이는 페이지는 원문이 대표 주소고, hreflang은 넣지 않는다. */
+export function searchLinks(site, md) {
+  const root = site.lang ? site.url.slice(0, -`${site.lang}/`.length) : site.url;
+  const page = site.page(md), at = prefix => esc(quote(root + (prefix ? `${prefix}/` : '') + (page === '.' ? '' : `${page}/`), ':/'));
+  const canonical = href => `\n<link rel="canonical" href="${href}">`;
+  const others = [...site.translations].filter(([, files]) => files.has(md)).map(([l]) => l);
+  if (site.lang && !others.includes(site.lang)) return canonical(at(''));
+  const alternates = others.length ? [[site.original, ''], ...others.map(l => [l, l]), ['x-default', '']] : [];
+  return canonical(at(site.lang)) + alternates.map(([lang, prefix]) => `\n<link rel="alternate" hreflang="${lang}" href="${at(prefix)}">`).join('');
+}
+
 /** 번역 사이트의 문서 맨 위에 붙는 안내. 번역이 없거나, 원문이 번역보다 뒤에 바뀌었을 때다. */
 export function translationNote(site, md, page, commitOf) {
   if (!site.lang) return '';
