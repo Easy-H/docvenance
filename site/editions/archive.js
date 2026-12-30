@@ -5,11 +5,10 @@
 // - index.json과 <커밋>/ 은 판 번호를 쓰기 전에 보관한 페이지다. 인용한 주소가 열리게 그대로 둔다.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join as path } from 'node:path';
-import { compare, join, Problem, sha256, unesc, unquote } from '../shared/text.js';
+import { compare, join, Problem, sha256, unesc, unquote, urlsIn } from '../shared/text.js';
 
 export const OBJECTS = '_objects';
 export const MAP_MARK = 'data-preview="map"';  // 지도와, 지도로 미리 보일 링크에 붙는 속성
-const ATTR = /\b(href|src)="([^"]*)"/g;
 
 const isFile = p => existsSync(p) && statSync(p).isFile();
 
@@ -57,7 +56,7 @@ export function verify(folder) {
   }
   for (const file of filesIn(folder)) {
     if (!file.endsWith('.html') || file.startsWith(OBJECTS + '/')) continue;
-    for (const [, , url] of readFileSync(path(folder, file), 'utf8').matchAll(ATTR)) {
+    for (const url of urlsIn(readFileSync(path(folder, file), 'utf8'))) {
       const p = resolveUrl(join('v', file, '..'), url);
       if (p?.startsWith(`v/${OBJECTS}/`) && !there.has(p)) bad.add(`${p}: 파일이 없습니다(v/${file}에서 씁니다)`);
     }

@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { retractedNote } from '../build/meta.js';
 import * as llms from '../output/llms.js';
 import { git } from '../shared/gitlog.js';
-import { esc, join, quote, relative, sha256, suffix } from '../shared/text.js';
+import { esc, join, mapUrls, quote, relative, sha256, suffix, urlsIn } from '../shared/text.js';
 import { filesIn, resolveUrl } from './archive.js';
-import { ATTR, DETAIL, json, link, MD_LINK, read, RECORD, under, up, write } from './common.js';
+import { DETAIL, json, link, MD_LINK, read, RECORD, under, up, write } from './common.js';
 import * as corrections from './corrections.js';
 import { language, LANGUAGES, setLanguage, tr } from '../shared/i18n.js';
 
@@ -202,9 +202,9 @@ export function relink(file, from, to) {
   const diff = JSON.parse(read(file));
   if (!diff.html) return;
   const edition = from.split('/').slice(0, 2).join('/') + '/';  // 이 밖의 파일(함께 쓰는 파일, 앞 판의 그림)은 v/에 있다
-  diff.html = diff.html.replace(ATTR, (whole, attr, value) => {
-    const p = resolveUrl(from, value);
-    return p?.startsWith('v/') && !p.startsWith(edition) ? `${attr}="${esc(quote(relative(p, to)))}"` : whole;
+  diff.html = mapUrls(diff.html, url => {
+    const p = resolveUrl(from, url);
+    if (p?.startsWith('v/') && !p.startsWith(edition)) return esc(quote(relative(p, to)));
   });
   writeFileSync(file, JSON.stringify(diff));
 }
@@ -247,7 +247,7 @@ export async function liveBeta(docs, url) {
 /** from 사이트의 page 문서와 그 문서가 부르는 파일을 to 사이트에 덮어쓴다. 다른 문서와, 이미 있는 화면 코드는 두고 간다. */
 export function copyPage(from, to, page) {
   const html = join(page, 'index.html'), files = [html, join(page, 'index.md')];
-  for (const [, , url] of read(path(from, html)).matchAll(ATTR)) {
+  for (const url of urlsIn(read(path(from, html)))) {
     const p = resolveUrl(page, url);
     if (p !== null && !/(^|\/)index\.(html|md)$/.test(p) && suffix(p) && !(p.startsWith('assets/') && existsSync(path(to, p)))) files.push(p);
   }

@@ -13,6 +13,22 @@ export class Problem extends Error {}
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' };
 export const esc = s => String(s).replace(/[&<>"']/g, c => ESCAPES[c]);
 export const unesc = decodeHTML;
+
+// 빌드한 HTML에서 파일을 가리키는 속성. 주소를 바꾸거나 모을 때는 모두 mapUrls를 쓴다. 속성을 빠뜨리면 옮긴 파일이 깨진다.
+const URL_ATTR = /\b(href|src|poster|srcset)="([^"]*)"/g;
+const SRCSET_URL = /([\s,]*)(\S*[^\s,])([^,]*)/g;  // 앞의 쉼표와 빈칸, 주소, 크기(1x, 640w)
+
+/** 속성에 적힌 주소마다(srcset은 하나씩) next(주소, 속성)의 결과로 바꾼다. 주소는 적힌 그대로(HTML 이스케이프) 주고받고, 아무것도 돌려주지 않으면 그대로 둔다. */
+export const mapUrls = (html, next) => html.replace(URL_ATTR, (_, attr, value) => {
+  const one = url => next(url, attr) ?? url;
+  return `${attr}="${attr === 'srcset' ? value.replace(SRCSET_URL, (_, before, url, after) => before + one(url) + after) : one(value)}"`;
+});
+
+export function urlsIn(html) {
+  const found = [];
+  mapUrls(html, url => { found.push(url); });
+  return found;
+}
 export const sha256 = data => createHash('sha256').update(data).digest('hex');
 export const words = s => s.split(/\s+/).filter(Boolean);
 export const squeeze = s => words(s).join(' ');

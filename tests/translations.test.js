@@ -109,7 +109,7 @@ test('원문이 번역보다 뒤에 바뀌면 알리고, 판을 발행해도 언
 test('원문과 똑같은 파일은 번역 사이트에 다시 넣지 않는다', async () => {
   const graph = JSON.stringify({ data: { url: 'a.csv' }, mark: 'bar', encoding: { x: { field: '코드' }, y: { field: '인구', type: 'quantitative' } } });
   const files = {
-    ...FILES, 'data.md': '# 자료\n\n![그림](ko.png)\n\n<img srcset="../ko.png 1x, ../both.png 2x" src="both.png" alt="">\n',
+    ...FILES, 'data.md': '# 자료\n\n![그림](ko.png)\n\n<img srcset="ko.png 1x, both.png 2x" src="both.png" alt="">\n',
     'method.md': '# 방법\n\n![그림](both.png)\n', 'method.en.md': '# Method\n\n![A figure](both.png)\n\n![English](en.png)\n\n[Chart](c.vl.json)\n',
     'both.png': 'both', 'ko.png': 'ko', 'en.png': 'en', 'c.vl.json': graph,
   };

@@ -1,22 +1,21 @@
 // 만든 사이트를 보관 폴더에 고정한다.
 import { cpSync, mkdirSync } from 'node:fs';
 import { dirname, join as path } from 'node:path';
-import { esc, join, quote, relative, suffix, unesc } from '../shared/text.js';
+import { esc, join, mapUrls, quote, relative, suffix, unesc } from '../shared/text.js';
 import { filesIn, resolveUrl, share } from './archive.js';
-import { ATTR, DETAIL, MD_LINK, read, write } from './common.js';
+import { CODE, DETAIL, MD_LINK, read, STRINGS, write } from './common.js';
 import { LANGUAGES, language, setLanguage, tr } from '../shared/i18n.js';
 
 const SHARED = new Set(['.csv', '.tsv', '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
 const CANONICAL = /<link rel="canonical" href="([^"]*)">\n?/, HREFLANG = /<link rel="alternate" hreflang="[^"]*" href="[^"]*">\n?/g;
 const OG_IMAGE = /(<meta property="og:image" content=")([^"]*)">/;
-const CODE = ['assets/site.js', 'assets/style.css'], OPTIONAL = ['assets/strings.js', 'assets/map.js', 'assets/land.json'];  // 있는 사이트만. site.js는 map.js를 제 옆에서 찾는다
 
 /** 만든 사이트 tree를 <보관 폴더>/<판>/에 고정한다. 큰 파일과 화면 코드는 함께 쓰는 자리로 옮기고, 그 주소로 고쳐 적는다. */
 export function freeze(folder, tree, edition, fixed, latest) {
   const moved = new Map(), all = filesIn(tree);
   // 번역 사이트(<언어>/)의 화면 코드도 함께 쓰는 자리로 옮긴다.
   for (const prefix of ['', ...LANGUAGES.map(l => `${l}/`)].filter(p => all.includes(`${p}assets/site.js`))) {
-    const code = [...CODE, ...OPTIONAL].map(f => prefix + f).filter(f => all.includes(f)), codeAt = share(folder, tree, code);
+    const code = [...CODE, STRINGS].map(f => prefix + f).filter(f => all.includes(f)), codeAt = share(folder, tree, code);
     for (const p of code) moved.set(p, join(codeAt, p.split('/').at(-1)));
   }
   for (const p of all) {
@@ -31,10 +30,7 @@ export function freeze(folder, tree, edition, fixed, latest) {
       const p = resolveUrl(dir, url);
       return p !== null && moved.has(p) ? encode(quote(relative(moved.get(p), real)) + unesc(url).slice(unesc(url).split(/[?#]/)[0].length)) : null;
     };
-    const attrs = text => text.replace(ATTR, (whole, attr, value) => {
-      const next = moveTo(value, esc);
-      return next === null ? whole : `${attr}="${next}"`;
-    });
+    const attrs = text => mapUrls(text, url => moveTo(url, esc));
     let out = null;
     if (file.endsWith('.html')) {
       out = attrs(read(path(tree, file)));
