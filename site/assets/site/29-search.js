@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$, body = window.rsUi.body, ROOT = window.rsUi.ROOT;
+
   // ------------------------------------------------------------ 검색
   var input = $('[data-search]');
   var results = $('[data-search-results]');
@@ -291,3 +294,4 @@
       if (searchOpen.offsetParent) openSearch(); else input.focus();
     }
   });
+})();

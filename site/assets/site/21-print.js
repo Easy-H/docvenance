@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$, body = window.rsUi.body;
+
   // ------------------------------------------------------------ 인쇄
   // 인쇄는 늘 밝은 색으로 한다. 어두운 테마면 print-dark로 표시하고, CSS가 다이어그램을 미리 그려 둔 밝은 그림으로 바꾼다.
   // 펼친 그래프는 읽는 사람이 바꾼 값을 지키려고 다시 그리지 않는다. 글자, 축, 바탕 같은 무채색만 밝은 테마에 맞게 바꾸고
@@ -68,3 +71,4 @@
   document.addEventListener('click', function (e) {
     if (body.classList.contains('nav-open') && !e.target.closest('.sidebar')) body.classList.remove('nav-open');
   });
+})();

@@ -4,10 +4,11 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { before, test } from 'node:test';
+import { Script } from 'node:vm';
 import { SaxesParser } from 'saxes';
 import { filesIn } from '../site/editions/archive.js';
 import { linkedFiles } from '../site/build/sources.js';
-import { screenCode } from '../site/build/screen.js';
+import { PARTS, screenCode } from '../site/build/screen.js';
 import { build, commit, exampleSite, git, maker, read, ROOT, run, SITE, tempDir, writeFiles } from './helpers.js';
 
 let site;
@@ -585,16 +586,18 @@ test('정적 그림을 만들 문서에만 글꼴을 준비한다', () => {
 
 // ---------------------------------------------------------------- 화면 코드
 
-test('site.js에 같은 이름을 두 번 선언하지 않는다', () => {
-  // 한 함수 안에 같은 이름을 두 번 선언하면 뒤의 것이 앞의 것을 조용히 덮는다.
-  const text = screenCode(), main = text.slice(text.indexOf('// 문서 사이트의 화면 동작'));
-  const names = main.split('\n').flatMap(line => {
-    const functions = all(line, /^ {2}function (\w+)/g);
-    if (functions.length) return functions;
-    return line.startsWith('  var ') && !line.includes('(') ? all(line, /(?:^ {2}var |, )(\w+)(?= = |[,;])/g) : all(line, /^ {2}var (\w+)/g);
-  });
-  assert.ok(names.length > 20);
-  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+test('화면 코드의 파일마다 따로 읽을 수 있고, 한 파일에 같은 이름을 두 번 선언하지 않는다', () => {
+  for (const file of filesIn(PARTS)) {
+    const text = read(PARTS, file);
+    assert.doesNotThrow(() => new Script(text, { filename: file }));
+    // 한 함수 안에 같은 이름을 두 번 선언하면 뒤의 것이 앞의 것을 조용히 덮는다.
+    const names = text.split('\n').flatMap(line => {
+      const functions = all(line, /^ {2}function (\w+)/g);
+      if (functions.length) return functions;
+      return line.startsWith('  var ') && !line.includes('(') ? all(line, /(?:^ {2}var |, )(\w+)(?= = |[,;])/g) : all(line, /^ {2}var (\w+)/g);
+    });
+    assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), [], file);
+  }
 });
 
 test('목차는 README가 링크한 차례를 따르고, 링크하지 않은 것은 뒤에 이름순으로 둔다', async () => {

@@ -121,7 +121,7 @@ git push -f origin refs/tags/v2
 | `preview/` | 미리보기와 서버, 펼친 파일의 정적 그림(Chrome) |
 | `shared/` | 고칠 곳을 알리는 글, 글·주소·경로 함수, git 읽기, 화면의 언어 |
 
-- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 문서 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)의 원본은 `site/assets/site/`에 기능별로 나눠 있고, 빌드가 파일 이름 순서대로 이어 `assets/site.js` 하나로 만든다(`build/screen.js`). 20번부터 31번까지는 함수 하나를 함께 이루므로 파일 하나만으로는 JavaScript 문법에 맞지 않는다.
+- 디자인은 `site/assets/style.css` 맨 위의 변수(글꼴, 본문 폭, 색)에서 바꾼다. 문서 저장소의 [`theme.css`](../setup/configuration.md#css로-디자인-고치기)가 이 변수를 쓰므로 이름과 뜻은 바꾸지 않는다. 화면 동작(테마, 검색, 목차·맨 위·맨 아래 버튼, 제안하기)의 원본은 `site/assets/site/`에 기능별로 나눠 있고, 빌드가 파일 이름 순서대로 이어 `assets/site.js` 하나로 만든다(`build/screen.js`). 파일마다 함수 하나로 감싸고, 함께 쓰는 것은 `window.rsUi`(화면 기능)와 `window.rsKit`(펼친 파일)에 둔다. 다른 파일의 것은 첫머리에서 꺼내 쓰므로 정의하는 파일의 번호가 더 앞이어야 한다.
 - CSS·JS 주소에는 내용에 따라 바뀌는 `?v=` 값이 붙는다. GitHub Pages가 파일을 10분 동안 캐시해도 배포 직후 예전 CSS가 섞이지 않는다.
 
 ---

@@ -1,3 +1,8 @@
+(function () {
+  var library = window.rsKit.library, fetched = window.rsKit.fetched, drawing = window.rsKit.drawing, currentTheme = window.rsKit.currentTheme, modules = window.rsKit.modules;
+  var PDB = [['3dmol@3.0.0/build/3Dmol-min.js', 'sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R']];
+  var SMILES = [['smiles-drawer@2.4.2/dist/smiles-drawer.min.js', 'sha384-LRC4uaF5O8kDk4KFwnk94mk+AeK6RoE29vlm6X+xyfdW59ImqvrHZRWy89CgUcSs']];
+
   // 3D. STL과 GLB는 three.js가, 분자 구조(.pdb)는 3Dmol.js가 그린다. 끌어서 돌리고, 한 번 누른 뒤에만 휠로 키운다.
   // 휴대폰에서 위아래로 미는 것은 화면을 내리는 데 쓴다. 바탕은 비워 두므로 테마가 바뀌어도 다시 그리지 않는다.
   window.rsModel = function (url, out, title, height) {
@@ -145,3 +150,4 @@
       }));
     }).then(function () {});
   };
+})();

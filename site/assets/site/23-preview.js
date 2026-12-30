@@ -1,3 +1,6 @@
+(function () {
+  var $ = window.rsUi.$, body = window.rsUi.body;
+
   // ------------------------------------------------------------ 미리보기
   // 각주 번호, [@이름] 참조, 저장소 안의 문서나 파일을 가리키는 링크에 마우스를 올리거나 키보드로 옮겨 가면 가리키는 내용을 그 자리에 보인다.
   // 다른 문서와 파일은 그때 받아 온다. 링크의 종류(data-preview)는 빌더가 붙인다(markdown.js의 resolveLinks).
@@ -270,3 +273,4 @@
     addEventListener('resize', hide);
     $('[data-theme-toggle]').addEventListener('click', hide);
   })();
+})();
