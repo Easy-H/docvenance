@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    uses: Easy-H/outpost/.github/workflows/build.yml@v2
+    uses: chess-freak/outpost/.github/workflows/build.yml@v2
     with:
       deploy: false
 ```

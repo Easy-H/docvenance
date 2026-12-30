@@ -1,6 +1,6 @@
 # Documents made with outpost
 
-The site you were reading was made with [outpost](https://github.com/Easy-H/outpost). outpost is a tool that turns the Markdown documents of a Git repository into a website, so that readers can check "what is this based on, and when did it change".
+The site you were reading was made with [outpost](https://github.com/chess-freak/outpost). outpost is a tool that turns the Markdown documents of a Git repository into a website, so that readers can check "what is this based on, and when did it change".
 
 ## What readers can check
 

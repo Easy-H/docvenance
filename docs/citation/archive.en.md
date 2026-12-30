@@ -25,7 +25,7 @@ concurrency:
   queue: max
 jobs:
   site:
-    uses: Easy-H/outpost/.github/workflows/build.yml@v2
+    uses: chess-freak/outpost/.github/workflows/build.yml@v2
 ```
 
 ## Addresses
@@ -91,7 +91,7 @@ on:
         default: false
 jobs:
   site:
-    uses: Easy-H/outpost/.github/workflows/build.yml@v2
+    uses: chess-freak/outpost/.github/workflows/build.yml@v2
     with:
       notices_only: ${{ inputs.notices_only || false }}
 ```

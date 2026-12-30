@@ -18,7 +18,7 @@ git 커밋이 있으면 GitHub에 올린 사이트처럼 [정식 판, `/beta/`, 
 [Node.js](https://nodejs.org/ko) 22 이상과 Git이 필요하다. 한 번만 설치한다.
 
 ```sh
-npm install -g github:Easy-H/outpost#v2
+npm install -g github:chess-freak/outpost#v2
 ```
 
 문서 저장소에는 아무것도 더하지 않는다.
@@ -31,7 +31,7 @@ npm install -g github:Easy-H/outpost#v2
 outpost preview
 ```
 
-설치하지 않고 한 번만 볼 때는 `npx github:Easy-H/outpost#v2 preview`를 쓴다.
+설치하지 않고 한 번만 볼 때는 `npx github:chess-freak/outpost#v2 preview`를 쓴다.
 
 | 옵션 | 뜻 |
 | --- | --- |

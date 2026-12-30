@@ -8,7 +8,7 @@ It turns the Markdown documents of a repository into a website, and files sugges
 
 **Your documents stay intact even if outpost disappears.** All text remains standard Markdown, and charts and diagrams (Vega-Lite, Mermaid) are written in standard declarative formats, so you can open them in other tools at any time. [What changes without the builder](about.en.md#your-documents-remain-without-outpost)
 
-Code and issues are in the [GitHub repository](https://github.com/Easy-H/outpost).
+Code and issues are in the [GitHub repository](https://github.com/chess-freak/outpost).
 
 ## Getting started
 
@@ -16,12 +16,12 @@ If you don't work with code, follow [Getting started without code](setup/without
 
 If this is your first time, read [Adding a site to your document repository](setup/getting-started.en.md). Add one `site.yml` and turn on GitHub Pages.
 
-Running `npx github:Easy-H/outpost#v2 init` creates the files you need.
+Running `npx github:chess-freak/outpost#v2 init` creates the files you need.
 
 You can also view the site on your own computer before deploying. Run this in the document repository folder ([details](setup/preview.en.md)).
 
 ```sh
-npx github:Easy-H/outpost#v2 preview
+npx github:chess-freak/outpost#v2 preview
 ```
 
 ## Documents

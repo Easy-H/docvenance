@@ -1,6 +1,6 @@
 # outpost로 만든 문서
 
-지금 읽던 사이트는 [outpost](https://github.com/Easy-H/outpost)로 만든 것이다. outpost는 Git 저장소의 Markdown 문서를 웹 사이트로 만드는 도구로, 「무엇을 근거로, 언제 바뀌었는가」를 읽는 사람이 확인할 수 있게 한다.
+지금 읽던 사이트는 [outpost](https://github.com/chess-freak/outpost)로 만든 것이다. outpost는 Git 저장소의 Markdown 문서를 웹 사이트로 만드는 도구로, 「무엇을 근거로, 언제 바뀌었는가」를 읽는 사람이 확인할 수 있게 한다.
 
 ## 읽는 사람이 확인할 수 있는 것
 

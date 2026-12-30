@@ -67,7 +67,7 @@ async function main([command, ...args]) {
     for (const f of kept) console.log(`이미 있음 ${f} (고치지 않았습니다)`);
     console.log(`
 다음에 할 일
-  1. 미리 보기: npx github:Easy-H/outpost#v2 preview${dir ? ` ${dir}` : ''}
+  1. 미리 보기: npx github:chess-freak/outpost#v2 preview${dir ? ` ${dir}` : ''}
   2. ${name ? `https://github.com/${name}/settings/pages` : 'GitHub 저장소의 Settings → Pages'}에서 Source를 「GitHub Actions」로 고릅니다(무료 계정은 공개 저장소에서만 됩니다)
   3. 만든 파일을 커밋하고 push합니다
 

@@ -18,7 +18,7 @@ With git commits, [released editions, `/beta/` and `/v/<edition>/`](../citation/
 You need [Node.js](https://nodejs.org) 22 or later and Git. Install once.
 
 ```sh
-npm install -g github:Easy-H/outpost#v2
+npm install -g github:chess-freak/outpost#v2
 ```
 
 Nothing is added to the document repository.
@@ -31,7 +31,7 @@ Run it in the document repository folder and a browser opens. Press `Ctrl+C` to 
 outpost preview
 ```
 
-To look once without installing, use `npx github:Easy-H/outpost#v2 preview`.
+To look once without installing, use `npx github:chess-freak/outpost#v2 preview`.
 
 | Option | Meaning |
 | --- | --- |
