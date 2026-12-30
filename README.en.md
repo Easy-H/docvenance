@@ -1,3 +1,8 @@
+<p>
+  <a href="https://chess-freak.github.io/outpost/en/"><img src="docs/images/screenshot.en.png" width="76.04%" alt="First page of the user guide on a desktop: document list on the left; text with last-updated date, history and cite button in the middle; table of contents of the page on the right"></a>
+  <a href="https://chess-freak.github.io/outpost/en/"><img src="docs/images/screenshot-mobile.en.png" width="21.96%" alt="The same page on a phone: the document list opens from the menu button at the top and the text fills the width"></a>
+</p>
+
 # outpost
 
 [한국어](README.md) · [日本語](README.ja.md)
@@ -11,11 +16,6 @@ It turns the Markdown documents of a repository into a website, and files sugges
 **Your documents stay intact even if outpost disappears.** All text remains standard Markdown, and charts and diagrams (Vega-Lite, Mermaid) are written in standard declarative formats, so you can open them in other tools at any time. [What changes without the builder](docs/about.en.md#your-documents-remain-without-outpost)
 
 **[User guide](https://chess-freak.github.io/outpost/en/)** — the `docs/` folder of this repository built with outpost. On GitHub, start from the [table of contents](docs/README.en.md).
-
-<p>
-  <a href="https://chess-freak.github.io/outpost/en/"><img src="docs/images/screenshot.en.png" width="76%" alt="First page of the user guide on a desktop: document list on the left; text with last-updated date, history and cite button in the middle; table of contents of the page on the right"></a>
-  <a href="https://chess-freak.github.io/outpost/en/"><img src="docs/images/screenshot-mobile.en.png" width="22%" alt="The same page on a phone: the document list opens from the menu button at the top and the text fills the width"></a>
-</p>
 
 ## Getting started
 
