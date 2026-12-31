@@ -326,6 +326,26 @@ browserTest('그림 파일만 바꿔도 두 판의 비교에 옛 그림과 새 �
   }
 });
 
+browserTest('비교 화면에서도 펼친 파일을 그린다', async open => {
+  const p = project();
+  const page1 = text => `# 그림\n\n${text}\n\n[그래프](a.vl.json)\n\n[관계도](b.dot)\n`;
+  const chart = JSON.stringify({ data: { values: [{ x: 1, y: 2 }] }, mark: 'bar', encoding: { x: { field: 'x' }, y: { field: 'y' } } });
+  await p.step({ 'README.md': page1('처음 글'), 'a.vl.json': chart, 'b.dot': 'digraph { a -> b }', 'CITATION.cff': cff('1') });
+  const r = await p.step({ 'README.md': page1('고친 글'), 'CITATION.cff': cff('2') });
+  assert.equal(r.code, 0, r.said);
+
+  const server = createServer(() => p.make.out);
+  const url = `http://127.0.0.1:${await listen(server)}/`;
+  server.unref();
+  for (const at of ['', 'v/2/', '_compare/?from=1&page=.']) {
+    const page = await open('', { network: true });
+    await page.goto(url + at);
+    if (!at.startsWith('_')) await page.click('[data-compare]');
+    await expect(page.locator('article ins').first()).toBeVisible();
+    await expect(page.locator('article .js-run.ready .run-out svg')).toHaveCount(2);
+  }
+});
+
 test('첫 판은 판 번호를 처음 적은 커밋을 고정하고, 그 뒤의 수정은 베타에 둔다', async () => {
   const p = project();
   writeFiles(p.make.docs, { 'configure.yaml': METADATA, 'CITATION.cff': cff('1'), 'README.md': doc(10), 'data/p.csv': data(10) });
