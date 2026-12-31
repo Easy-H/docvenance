@@ -18,6 +18,26 @@ Four words to know.
 | Push | Uploading commits from your computer to GitHub. Only then do they reach the site |
 | Actions | GitHub's automatic job that builds the site each time you save |
 
+## Let an AI write
+
+You can let an AI write the text and only upload the files yourself. Copy the text below into a chat and write what you want on the last line. The button at the top right of the box copies it. If you don’t have a site yet, start with [Once, at the start](#once-at-the-start).
+
+```text
+Write a Markdown document for me. outpost (https://chess-freak.github.io/outpost/llms.txt) turns it into a website.
+
+- Use ordinary Markdown only. Do not invent new notation.
+- The first line is "# Title". It becomes the name of the document.
+- The file name has no spaces and ends in .md. Tell me what to call it.
+- Write other documents as [text](filename.md) and images as ![description](filename.png).
+- A CSV file shows as a table when [table description](filename.csv) is alone on its own line.
+- Link only to files I said I will upload. A link to a missing file stops the site from being built.
+- Do not make up numbers or sources. Ask me if you don't know.
+
+What I want to write: 
+```
+
+Paste what you get into **Add file → Create new file**, as in [Writing in the browser](#writing-in-the-browser). If Actions shows a red mark, paste the error text to the AI and ask it to fix it. The instructions above are enough even if the AI cannot open the address. Do not put anything that must not be public into the AI or the repository.
+
 ## Once, at the start
 
 ### 1. Make a repository
@@ -111,26 +131,6 @@ Details are in [Previewing on your computer](preview.en.md).
 On your computer, file names and links are written the same way. Make files in the folder or move them in. It is easier not to use spaces in file names: links break at spaces.
 
 Before saving, you can press **Preview** on the edit screen to see the look. Things expanded only on the site, such as table files, show as links in Preview.
-
-## Let an AI write
-
-You can let an AI write the text and only upload the files yourself. Copy the text below into a chat and write what you want on the last line. The button at the top right of the box copies it.
-
-```text
-Write a Markdown document for me. outpost (https://chess-freak.github.io/outpost/llms.txt) turns it into a website.
-
-- Use ordinary Markdown only. Do not invent new notation.
-- The first line is "# Title". It becomes the name of the document.
-- The file name has no spaces and ends in .md. Tell me what to call it.
-- Write other documents as [text](filename.md) and images as ![description](filename.png).
-- A CSV file shows as a table when [table description](filename.csv) is alone on its own line.
-- Link only to files I said I will upload. A link to a missing file stops the site from being built.
-- Do not make up numbers or sources. Ask me if you don't know.
-
-What I want to write: 
-```
-
-Paste what you get into **Add file → Create new file** as described above. If Actions shows a red mark, paste the error text to the AI and ask it to fix it. The instructions above are enough even if the AI cannot open the address. Do not put anything that must not be public into the AI or the repository.
 
 ## Checking it reached the site
 
