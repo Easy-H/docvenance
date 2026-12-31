@@ -177,4 +177,4 @@ d.groupby(['year', 'league'], as_index=False)['runs'].mean().to_csv('data/runs.c
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

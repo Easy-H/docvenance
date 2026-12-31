@@ -1,6 +1,6 @@
 # Running your own intake service
 
-Needed only if you run the intake service with your own GitHub App and Cloudflare Worker. To just accept suggestions, [connect the running intake service](feedback.en.md#connecting-the-intake-service).
+Needed only if you run the intake service with your own GitHub App and Cloudflare Worker. To just accept suggestions, [connect the running intake service](../operation/feedback.en.md#connecting-the-intake-service).
 
 1. **Make outpost public**: the workflow of the document repository downloads this repository, so it must be public. It contains no secrets.
 2. **GitHub App**: Settings → Developer settings → GitHub Apps → New GitHub App.
@@ -28,4 +28,4 @@ Needed only if you run the intake service with your own GitHub App and Cloudflar
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← Development](README.en.md)

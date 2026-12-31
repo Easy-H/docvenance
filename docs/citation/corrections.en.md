@@ -25,4 +25,4 @@ The text of [released editions](archive.en.md) is not changed. Notices are added
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

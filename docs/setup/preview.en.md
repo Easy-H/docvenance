@@ -67,4 +67,4 @@ Deployment always uses the builder's `v2` tag, but the installed command stays a
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

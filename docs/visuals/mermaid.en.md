@@ -31,4 +31,4 @@ xychart
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

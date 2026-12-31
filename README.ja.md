@@ -9,13 +9,15 @@
 
 **Markdown で文書を書くと、読者が根拠資料と版ごとの違いを確認できる静的サイトができます。** 文書が使うデータと出典、変わった値、訂正と撤回、引用できる正式版をサイトで確認できます。研究記録、報告書、政策や仕様の文書のように「何を根拠に、いつ変わったのか」が重要な文章に向いています。
 
+**[版の比較の例](https://chess-freak.github.io/outpost/v/2026.12.7/ja/example/)**:数値を直して結論が変わった報告書を、前の版と比較します。
+
 文書リポジトリの Markdown 文書をウェブサイトにし、サイトで受け付けた提案をそのリポジトリの GitHub Issue として登録します。文書リポジトリに置くのは、文書と短い呼び出し用ワークフロー1つだけです。
 
 **図はコードではなく宣言で書きます。** 何をどう見せるかを書いたファイルをリポジトリに置き、文書からはリンクするだけです。ビルダーがその場所に図を展開します。グラフは Vega-Lite、フローチャートは Mermaid のような宣言型の可視化記法を使います。
 
 **outpost がなくなっても、あなたの文書は壊れません。** 文章はすべて標準の Markdown のまま残り、グラフや図(Vega-Lite、Mermaid)も標準の宣言形式で書かれているので、いつでも別のツールでそのまま開けます。[ビルダーがない場合に変わること](docs/about.ja.md#outpostがなくても文書は残る)
 
-**[利用ガイド](https://chess-freak.github.io/outpost/ja/)** — このリポジトリの `docs/` を outpost で作ったサイトです。GitHub では[文書の目次](docs/README.ja.md)から読んでください。
+**[利用ガイド](https://chess-freak.github.io/outpost/ja/)** — このリポジトリの `docs/` を outpost で作ったサイトです。GitHub では[文書の目次](docs/guide.ja.md)から読んでください。
 
 ## はじめる
 
@@ -43,10 +45,11 @@ docs/                        機能ごとの文書
   visuals/                   図とデータ
   citation/                  引用と版
   operation/                 提案の受付と運用
+  development/               開発と自前運用
 tests/                       ビルダーのテスト
 ```
 
-- [ローカルでの確認とビルダーの構成](docs/development/README.ja.md):ビルダーを直しながらの確認、テスト、ビルダーとデザインのファイル
+- [ローカルでの確認とビルダーの構成](docs/development/builder.ja.md):ビルダーを直しながらの確認、テスト、ビルダーとデザインのファイル
 - [機能追加の原則](docs/development/principles.ja.md):新しい機能を入れる前に確認する基準
 - [バージョン管理](docs/development/versioning.ja.md):バージョン番号、リリースの手順、説明書サイトの版
 

@@ -26,4 +26,4 @@ image: images/cover.png
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

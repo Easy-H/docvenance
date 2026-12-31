@@ -126,4 +126,4 @@ A GitHub Pages site can be up to 1GB. Each build writes the total size to the ru
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

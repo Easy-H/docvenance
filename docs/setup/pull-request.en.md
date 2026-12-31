@@ -52,4 +52,4 @@ To make static images, the check opens HTML pages contained in the PR in Chrome.
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

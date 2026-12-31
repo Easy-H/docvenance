@@ -8,6 +8,7 @@
 - [문서가 마지막으로 바뀐 날과 인용 정보](citation/page-info.md)
 - [정식 판과 판 사이에 달라진 내용](citation/archive.md)
 - [정정과 철회](citation/corrections.md)
+- [예시 보고서로 판 비교 해 보기](https://chess-freak.github.io/outpost/v/2026.12.7/example/)
 
 글쓴이가 쓰는 기능에 따라 사이트마다 보이는 것이 다르다.
 
@@ -27,4 +28,4 @@
 
 ## 내 문서에도 쓰기
 
-[코드를 몰라도 시작하기](setup/without-code.md)나 [문서 저장소에 사이트 붙이기](setup/getting-started.md)부터 읽는다. 전체 기능은 [사용 설명서](README.md)에 있다.
+[코드를 몰라도 시작하기](setup/without-code.md)나 [문서 저장소에 사이트 붙이기](setup/getting-started.md)부터 읽는다. 전체 기능은 [사용 설명서](guide.md)에 있다.

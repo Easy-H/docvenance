@@ -161,4 +161,4 @@ feedback:
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 利用ガイド](../guide.ja.md)

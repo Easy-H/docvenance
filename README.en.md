@@ -9,13 +9,15 @@
 
 **Write documents in Markdown and get a static site where readers can check the sources and see what changed between editions.** The site shows the data and sources a document uses, values that changed, corrections and retractions, and released editions that can be cited. It suits writing where "what is this based on, and when did it change" matters: research notes, reports, policy and specification documents.
 
+**[See what an edition comparison looks like](https://chess-freak.github.io/outpost/v/2026.12.7/en/example/)**: compare a report whose corrected numbers changed its conclusion.
+
 It turns the Markdown documents of a repository into a website, and files suggestions received on the site as GitHub issues in that repository. The document repository holds only the documents and one short caller workflow.
 
 **Figures are declared, not programmed.** Keep a file in the repository that says what to show and how, and just link to it from a document. The builder expands the figure in place. Charts use declarative formats such as Vega-Lite, and flowcharts use Mermaid.
 
 **Your documents stay intact even if outpost disappears.** All text remains standard Markdown, and charts and diagrams (Vega-Lite, Mermaid) are written in standard declarative formats, so you can open them in other tools at any time. [What changes without the builder](docs/about.en.md#your-documents-remain-without-outpost)
 
-**[User guide](https://chess-freak.github.io/outpost/en/)** — the `docs/` folder of this repository built with outpost. On GitHub, start from the [table of contents](docs/README.en.md).
+**[User guide](https://chess-freak.github.io/outpost/en/)** — the `docs/` folder of this repository built with outpost. On GitHub, start from the [table of contents](docs/guide.en.md).
 
 ## Getting started
 
@@ -43,10 +45,11 @@ docs/                        Documentation by feature
   visuals/                   Figures and data
   citation/                  Citation and editions
   operation/                 Suggestions and operation
+  development/               Development and self-hosting
 tests/                       Builder tests
 ```
 
-- [Local checks and builder layout](docs/development/README.en.md): checking changes to the builder, tests, builder and design files
+- [Local checks and builder layout](docs/development/builder.en.md): checking changes to the builder, tests, builder and design files
 - [Rules for adding features](docs/development/principles.en.md): what to check before adding a feature
 - [Version management](docs/development/versioning.en.md): version numbers, release steps, editions of the manual site
 

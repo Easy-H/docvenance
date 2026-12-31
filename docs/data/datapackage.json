@@ -1,0 +1,68 @@
+{
+  "name": "night-opening",
+  "resources": [
+    {
+      "name": "night-opening",
+      "path": "night-opening.csv",
+      "schema": {
+        "fields": [
+          {
+            "name": "월"
+          },
+          {
+            "name": "개관일"
+          },
+          {
+            "name": "방문"
+          },
+          {
+            "name": "하루 평균"
+          }
+        ],
+        "primaryKey": "월"
+      }
+    },
+    {
+      "name": "night-opening-en",
+      "path": "night-opening.en.csv",
+      "schema": {
+        "fields": [
+          {
+            "name": "Month"
+          },
+          {
+            "name": "Days open"
+          },
+          {
+            "name": "Visits"
+          },
+          {
+            "name": "Daily average"
+          }
+        ],
+        "primaryKey": "Month"
+      }
+    },
+    {
+      "name": "night-opening-ja",
+      "path": "night-opening.ja.csv",
+      "schema": {
+        "fields": [
+          {
+            "name": "月"
+          },
+          {
+            "name": "開館日"
+          },
+          {
+            "name": "来館"
+          },
+          {
+            "name": "1日平均"
+          }
+        ],
+        "primaryKey": "月"
+      }
+    }
+  ]
+}

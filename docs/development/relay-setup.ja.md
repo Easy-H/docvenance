@@ -1,6 +1,6 @@
 # 受付サービスを自分で運用する
 
-自分の GitHub App と Cloudflare Worker で受付サービスを運用する場合だけ必要です。提案を受け付けるだけなら、[動いている受付サービスをつなぎます](feedback.ja.md#受付サービスをつなぐ)。
+自分の GitHub App と Cloudflare Worker で受付サービスを運用する場合だけ必要です。提案を受け付けるだけなら、[動いている受付サービスをつなぎます](../operation/feedback.ja.md#受付サービスをつなぐ)。
 
 1. **outpost を公開にする**:文書リポジトリのワークフローがこのリポジトリをダウンロードするので、公開である必要があります。秘密の情報は含まれません。
 2. **GitHub App**:Settings → Developer settings → GitHub Apps → New GitHub App。
@@ -28,4 +28,4 @@
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 開発](README.ja.md)

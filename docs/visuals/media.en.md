@@ -30,4 +30,4 @@ Files in Git LFS are not accepted. They stay links and are reported in the build
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

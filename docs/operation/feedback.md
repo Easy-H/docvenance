@@ -18,7 +18,7 @@
      endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
-사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다. 접수처를 자기 것으로 운영하려면 [접수처 직접 만들기](relay-setup.md)를 본다.
+사이트는 `<주인>.github.io/<저장소>/`에 있어야 한다. 접수처를 자기 것으로 운영하려면 [접수처 직접 만들기](../development/relay-setup.md)를 본다.
 
 워크플로의 `feedback_endpoint` 입력에 적어도 되며, 둘 다 있으면 입력을 쓴다. 접수처 주소는 독자의 브라우저가 직접 부르므로 어디에 적든 사이트에 드러난다. 판을 관리하는 저장소에서는 바꾼 주소가 기본 주소와 `/beta/`에 바로 적용되고, 이미 보관한 `/v/<판>/`에는 발행할 때의 것이 남는다.
 
@@ -62,4 +62,4 @@ feedback:
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 사용 가이드](../guide.md)

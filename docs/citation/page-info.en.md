@@ -90,4 +90,4 @@ The front matter reads only `authors`, `doi` and `license`; other items are igno
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

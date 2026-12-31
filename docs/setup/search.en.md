@@ -33,4 +33,4 @@ The first column identifies the thing, the second is the main spelling, and the 
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

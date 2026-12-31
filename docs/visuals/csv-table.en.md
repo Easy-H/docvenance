@@ -102,4 +102,4 @@ Notice: data/population.csv: "region": 1 value not in "code" of data/regions.csv
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

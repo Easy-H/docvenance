@@ -90,4 +90,4 @@ license: CC-BY-4.0
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 사용 가이드](../guide.md)

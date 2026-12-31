@@ -55,4 +55,4 @@ with open('data/sites.geojson', 'w', encoding='utf-8') as f:
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

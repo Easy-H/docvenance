@@ -8,6 +8,7 @@
 - [文書の最終更新日と引用の方法](citation/page-info.ja.md)
 - [正式版と版ごとの違い](citation/archive.ja.md)
 - [訂正と撤回](citation/corrections.ja.md)
+- [例の報告書で版の比較を試す](https://chess-freak.github.io/outpost/v/2026.12.7/ja/example/)
 
 サイトに何が表示されるかは、書いた人がどの機能を使ったかによって変わります。
 
@@ -27,4 +28,4 @@
 
 ## 自分の文書に使うには
 
-[コードを知らなくてもはじめる](setup/without-code.ja.md)または[文書リポジトリにサイトを付ける](setup/getting-started.ja.md)から始めてください。すべての機能は[利用ガイド](README.ja.md)にあります。
+[コードを知らなくてもはじめる](setup/without-code.ja.md)または[文書リポジトリにサイトを付ける](setup/getting-started.ja.md)から始めてください。すべての機能は[利用ガイド](guide.ja.md)にあります。

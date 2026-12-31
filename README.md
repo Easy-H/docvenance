@@ -9,13 +9,15 @@
 
 **Markdown으로 문서를 쓰고, 독자가 근거 자료와 판마다 달라진 내용을 확인할 수 있는 정적 사이트를 만든다.** 문서가 쓰는 데이터와 출처, 바뀐 값, 정정과 철회, 인용할 수 있는 정식 판을 사이트에서 확인한다. 연구 기록, 보고서, 정책과 규격 문서처럼 「무엇을 근거로, 언제 바뀌었는가」가 중요한 글에 쓴다.
 
+**[고친 것이 보이는 예시](https://chess-freak.github.io/outpost/v/2026.12.7/example/)**: 수치를 바로잡아 결론이 달라진 보고서를 앞 판과 비교해 본다.
+
 문서 저장소의 Markdown 문서를 웹 사이트로 만들고, 사이트에서 받은 제안을 해당 저장소의 GitHub 이슈로 등록한다. 문서 저장소에는 문서와 짧은 호출 워크플로 하나만 둔다.
 
 **그림은 코드가 아니라 선언으로 적는다.** 무엇을 어떻게 보일지 적은 파일을 저장소에 두고, 문서에서는 링크만 건다. 빌더가 그 자리에 그림을 펼친다. 그래프는 Vega-Lite, 순서도는 Mermaid 같은 선언적 시각화 문법을 쓴다.
 
 **outpost가 사라져도 당신의 문서는 망가지지 않습니다.** 모든 글은 표준 Markdown으로 남고, 차트와 다이어그램(Vega-Lite, Mermaid)도 표준 선언 형식으로 적혀 있어 언제든 다른 도구에서 그대로 열 수 있습니다. [빌더가 없을 때 달라지는 것](docs/about.md#outpost가-없어도-문서는-남는다)
 
-**[사용 설명서](https://chess-freak.github.io/outpost/)** — 이 저장소의 `docs/`를 outpost로 만든 사이트다. GitHub에서는 [문서 차례](docs/README.md)부터 읽는다.
+**[사용 설명서](https://chess-freak.github.io/outpost/)** — 이 저장소의 `docs/`를 outpost로 만든 사이트다. GitHub에서는 [문서 차례](docs/guide.md)부터 읽는다.
 
 ## 시작하기
 
@@ -43,10 +45,11 @@ docs/                        기능별 문서
   visuals/                   그림과 데이터
   citation/                  인용과 판본
   operation/                 제안 받기와 운영
+  development/               개발과 직접 운영
 tests/                       빌더 테스트
 ```
 
-- [로컬 확인과 빌더 구조](docs/development/README.md): 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일
+- [로컬 확인과 빌더 구조](docs/development/builder.md): 빌더를 고치며 확인하기, 테스트, 빌더와 디자인 파일
 - [기능 추가 철칙](docs/development/principles.md): 새 기능을 넣기 전에 확인할 기준
 - [버전 관리](docs/development/versioning.md): 버전 번호, 빌더를 내보내는 순서, 설명 사이트의 판
 
