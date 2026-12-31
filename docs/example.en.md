@@ -17,4 +17,4 @@ Counts after 6 p.m. were taken from the door sensor log and divided by the numbe
 
 ## Conclusion
 
-The daily average was above 30 in all three months, 38.7 overall. **The criterion is met, so weekday night opening continues.**
+The sensor counted each person both entering and leaving, so visits were doubled. Corrected, the overall average is 19.3. **The criterion is not met, so night opening is kept only on Tuesdays and Thursdays.**

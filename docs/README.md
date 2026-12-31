@@ -6,6 +6,8 @@
 
 보고서의 수치를 바로잡아 결론이 달라졌다. 읽는 사람은 새 판에서 「앞 판과 비교」를 눌러 뺀 글과 더한 글을 확인하고, 앞서 인용한 판도 그대로 열 수 있다.
 
+[![예시 보고서](images/compare.png)](https://chess-freak.github.io/outpost/v/2026.12.7/example/)
+
 [직접 눌러 보기](https://chess-freak.github.io/outpost/v/2026.12.7/example/) · [예시 보고서](example.md)
 
 ## 읽는 사람이 확인할 수 있는 것
