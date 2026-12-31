@@ -1,6 +1,6 @@
 // 문서의 Markdown을 읽어 번호를 매기고 본문 HTML을 만든다. 데이터가 바뀐 소식도 여기서 모은다.
 import { scan } from '../data/usage.js';
-import { checkBlocks, missingFootnotes, parse, plainTitle, render, resolveLinks } from '../markdown/index.js';
+import { checkBlocks, missingFootnotes, parse, render, resolveLinks } from '../markdown/index.js';
 import * as gitlog from '../shared/gitlog.js';
 import { lineIn } from '../shared/report.js';
 import { esc, quote } from '../shared/text.js';
@@ -11,7 +11,7 @@ import { captionKinds } from './config.js';
 export function readDocuments({ cfg, site, mdList, sources, titles, refs, read, snaps, warn, notice }) {
   const { files } = site;
   const tables = new Map(), docsRead = mdList.map(md => {
-    const source = sources.get(md), page = site.page(md), title = plainTitle(titles.get(md));
+    const source = sources.get(md), page = site.page(md), title = titles.get(md);
     const env = { xref: new Map(), docs: tables, number_sections: cfg.number_sections, number_captions: captionKinds(cfg), csv_row_limit: cfg.csv_row_limit, warn, notice, bib: refs,
       read, has: rel => files.has(rel) || site.md.has(rel) || site.dirs.has(rel) || site.translated.has(rel), canon: rel => site.canon(rel), page, md, snaps };
     checkBlocks(md, source, warn);

@@ -5,7 +5,6 @@ import * as bib from '../data/bib.js';
 import { evidence } from '../data/usage.js';
 import * as corrections from '../editions/corrections.js';
 import { MAP_MARK } from '../editions/archive.js';
-import { plainTitle } from '../markdown/index.js';
 import * as llms from '../output/llms.js';
 import * as paper from '../output/paper.js';
 import { esc, quote, replaceOnce, sha256, unesc } from '../shared/text.js';
@@ -78,10 +77,10 @@ function findMentions({ cfg, site, refs }, docsRead) {
 /** page에서 보는 정정과 철회 안내의 링크. */
 export const linksFrom = ({ repo, site, titles }, page) => ({
   version: (md, c) => `https://github.com/${repo}/tree/${c}`,
-  link: md => `<a href="${esc(quote(site.linkTo(md, page)))}">${esc(plainTitle(titles.get(md)))}</a>`,
+  link: md => `<a href="${esc(quote(site.linkTo(md, page)))}">${esc(titles.get(md))}</a>`,
 });
 
-export const titleOf = ({ titles }) => md => plainTitle(titles.get(md));
+export const titleOf = ({ titles }) => md => titles.get(md);
 
 /** 페이지마다 머리말(인용, 정정 안내), 데이터 수정일, 근거와 역링크를 넣고, 문서별 Markdown을 쓴다. */
 export function finishPages(job, docsRead) {
