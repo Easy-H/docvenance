@@ -51,6 +51,7 @@
       setupSort();
       if ($('.math:not(.rendered)', article)) (window.katex ? Promise.resolve() : library('math')).then(window.rsRenderMath);
       if ($('pre.mermaid', article)) (window.mermaid ? Promise.resolve() : library('mermaid')).then(window.rsRenderMermaid);
+      if ($('.js-run', article)) window.rsRenderEmbeds(); // 그래프, 지도 같은 펼친 파일. 그릴 라이브러리는 거기서 불러온다
     }
 
     // 바뀐 곳: 같은 문단·항목·행 안의 표시는 한 곳이다. 사이에 그대로인 내용이 없으면
