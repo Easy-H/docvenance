@@ -20,7 +20,11 @@ Four words to know.
 
 ## Let an AI write
 
-You can let an AI write the text and only upload the files yourself. Copy the text below into a chat and write what you want on the last line. The button at the top right of the box copies it. If you don’t have a site yet, start with [Once, at the start](#once-at-the-start).
+You can let an AI write the text and only upload the files yourself. Do it in this order.
+
+1. Follow [Once, at the start](#once-at-the-start) to make the repository and the site.
+2. Copy the text below into an AI chat and write what you want on the last line. The button at the top right of the box copies it.
+3. Paste what you get into **Add file → Create new file**, as in [Writing in the browser](#writing-in-the-browser).
 
 ```text
 Write a Markdown document for me. outpost (https://chess-freak.github.io/outpost/llms.txt) turns it into a website.
@@ -36,7 +40,7 @@ Write a Markdown document for me. outpost (https://chess-freak.github.io/outpost
 What I want to write: 
 ```
 
-Paste what you get into **Add file → Create new file**, as in [Writing in the browser](#writing-in-the-browser). If Actions shows a red mark, paste the error text to the AI and ask it to fix it. The instructions above are enough even if the AI cannot open the address. Do not put anything that must not be public into the AI or the repository.
+If Actions shows a red mark, paste the error text to the AI and ask it to fix it. The instructions above are enough even if the AI cannot open the address. Do not put anything that must not be public into the AI or the repository.
 
 ## Once, at the start
 
