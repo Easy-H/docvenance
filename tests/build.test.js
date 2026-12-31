@@ -192,6 +192,15 @@ test('문헌마다 인용한 자리를 모두 모은다', async () => {
   assert.ok(!off.page().includes('cited-by') && !off.page().includes('id="cite-k'));
 });
 
+test('제목의 역슬래시와 서식 표시는 목록에도 남지 않는다', async () => {
+  const r = await maker()({ 'README.md': '# 가\n', 'b.md': '# 1\\~2차 **조사** & 정리\n', 'c/README.md': '# 3\\~4월\n', 'c/d.md': '# 라\n' }, ['--no-stills']);
+  assert.equal(r.code, 0, r.said);
+  const nav = all(r.page(), /<a href="[^"]*"[^>]*>([^<]*)<\/a>/g);
+  assert.ok(nav.includes('1~2차 조사 &amp; 정리') && nav.includes('3~4월'), nav.join('\n'));
+  assert.ok(r.page('b').includes('<title>1~2차 조사 &amp; 정리'));
+  assert.ok(!read(r.out, 'assets/search.json').includes('\\\\~'));
+});
+
 test('역링크를 끈다', async () => {
   const r = await maker()({ 'README.md': '# 가\n\n[나](b.md)\n', 'b.md': '# 나\n', 'configure.yaml': 'backlinks: false\n' });
   assert.ok(r.code === 0 && !r.page('b').includes('class="backlinks"'));

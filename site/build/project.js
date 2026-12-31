@@ -6,6 +6,7 @@ import * as corrections from '../editions/corrections.js';
 import * as paper from '../output/paper.js';
 import { compare, isOutside, normal, readText, suffix } from '../shared/text.js';
 import { configAt, loadAliases, loadConfig } from './config.js';
+import { plainTitle } from '../markdown/index.js';
 import { h1, PREVIEW_IMAGE } from './meta.js';
 import { Site } from './site.js';
 import { checkPages, collect, readmeLinks, repoPlace } from './sources.js';
@@ -36,7 +37,7 @@ export function loadProject({ docs, repo, isBeta, ref, legacy, lang, warn, notic
     const [data, text] = paper.frontMatter(readText(path(docs, translations.get(lang)?.get(md) ?? md)));
     front.set(md, data);
     sources.set(md, text);
-    titles.set(md, h1(text) ?? basename(md, '.md'));
+    titles.set(md, plainTitle(h1(text) ?? '') || basename(md, '.md'));  // 목록, 검색, 탭 제목에 쓰므로 표시 없는 글로
   }
   const site = new Site(repo, repoPlace(docs), cfg, titles, mdList, other, { translations, original, lang });
   site.ref = ref;
