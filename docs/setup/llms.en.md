@@ -12,7 +12,7 @@ So that AI tools such as ChatGPT and Claude can check a document's claims, evide
 - `index.md` drops `<!-- … -->` comments, `[//]: # (…)` and front matter (`---`). Relative links are fixed to open from where they are, and document links go to the other document's `index.md`. The bibliography entries that `[@key]` in the body points to are written at the end.
 - Documents and comments in the repository are visible as they are on GitHub. Don't hide content that must not be public in comments.
 - If you put `llms.txt` in the repository yourself, that file is used. The deployed copy gets the edition status added and, after release, corrections and retractions. Links you wrote are not checked.
-- Before a [released edition](../citation/archive.en.md) exists, it says there is no edition yet. After release, `<site>/llms.txt` points to the fixed address of the latest edition (`v/<edition>/`). Each edition has `v/<edition>/llms.txt` and `index.md`, and `/beta/` gets no `llms.txt`.
+- Before a [released edition](../citation/archive.en.md) exists, it says there is no edition yet. After release, `<site>/llms.txt` points to the fixed address of the latest edition (`v/<edition>/`). From the second edition on, it also links the list of changed documents and data under "Compare with previous edition" (not added if you put `llms.txt` there yourself). Each edition has `v/<edition>/llms.txt` and `index.md`, and `/beta/` gets no `llms.txt`.
 - To make none, write `llms: false` in [`configure.yaml`](configuration.en.md).
 
 `llms.txt` is only a guide that tools read when they need it. It does not guarantee appearing in search or being cited by AI, and it does not block access.
