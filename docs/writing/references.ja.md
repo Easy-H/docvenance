@@ -99,4 +99,4 @@ number_captions:            # 個別に決める。書かないものは true
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 利用ガイド](../guide.ja.md)

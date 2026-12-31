@@ -50,4 +50,4 @@ Cn1cnc2c1c(=O)n(C)c(=O)n2C 카페인
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 사용 가이드](../guide.md)

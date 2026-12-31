@@ -1,6 +1,6 @@
 # 접수처 직접 만들기
 
-자기 GitHub App과 Cloudflare Worker로 접수처를 운영할 때만 필요하다. 제안만 받으려면 [운영 중인 접수처를 붙인다](feedback.md#접수처-붙이기).
+자기 GitHub App과 Cloudflare Worker로 접수처를 운영할 때만 필요하다. 제안만 받으려면 [운영 중인 접수처를 붙인다](../operation/feedback.md#접수처-붙이기).
 
 1. **outpost 공개**: 문서 저장소의 워크플로가 이 저장소를 내려받으므로 공개 저장소여야 한다. 비밀 값은 들어 있지 않다.
 2. **GitHub App**: Settings → Developer settings → GitHub Apps → New GitHub App.
@@ -28,4 +28,4 @@
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 개발](README.md)

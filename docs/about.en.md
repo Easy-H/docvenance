@@ -8,6 +8,7 @@ The site you were reading was made with [outpost](https://github.com/chess-freak
 - [When a document last changed, and how to cite it](citation/page-info.en.md)
 - [Released editions and what changed between them](citation/archive.en.md)
 - [Corrections and retractions](citation/corrections.en.md)
+- [Try edition comparison on the example report](https://chess-freak.github.io/outpost/v/2026.12.7/en/example/)
 
 What a site shows depends on the features its author uses.
 
@@ -27,4 +28,4 @@ In other tools these things differ:
 
 ## Using it for your own documents
 
-Start with [Getting started without code](setup/without-code.en.md) or [Adding a site to your document repository](setup/getting-started.en.md). All features are in the [user guide](README.en.md).
+Start with [Getting started without code](setup/without-code.en.md) or [Adding a site to your document repository](setup/getting-started.en.md). All features are in the [user guide](guide.en.md).

@@ -50,4 +50,4 @@ Cn1cnc2c1c(=O)n(C)c(=O)n2C カフェイン
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 利用ガイド](../guide.ja.md)

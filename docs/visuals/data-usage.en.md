@@ -28,4 +28,4 @@ With this, under `population.csv` appear the tallying notebook, then under it `r
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

@@ -16,4 +16,4 @@ Collect references in a BibTeX file, name it in `bibliography` of `configure.yam
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

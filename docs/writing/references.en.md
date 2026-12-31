@@ -100,4 +100,4 @@ Hover over a link inside the repository, a footnote number or `[@name]`, or move
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

@@ -105,4 +105,4 @@ number_sections: false            # true なら節の見出し(H2 から)に 1�
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 利用ガイド](../guide.ja.md)

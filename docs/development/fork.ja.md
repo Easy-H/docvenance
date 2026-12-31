@@ -9,4 +9,4 @@
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 開発](README.ja.md)

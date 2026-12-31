@@ -55,4 +55,4 @@ with open('data/sites.geojson', 'w', encoding='utf-8') as f:
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 사용 가이드](../guide.md)

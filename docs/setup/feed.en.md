@@ -30,4 +30,4 @@ Documents left out of the table of contents with `nav.hide`, `/beta/` and pages 
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

@@ -18,7 +18,7 @@ Suggestions received through the "!" at the bottom right of the site are filed a
      endpoint: https://research-site-relay.revulet.workers.dev
    ```
 
-The site must be at `<owner>.github.io/<repo>/`. To run the intake service yourself, see [Running your own intake service](relay-setup.en.md).
+The site must be at `<owner>.github.io/<repo>/`. To run the intake service yourself, see [Running your own intake service](../development/relay-setup.en.md).
 
 You may also write it in the `feedback_endpoint` input of the workflow; if both exist, the input is used. The reader's browser calls the intake address directly, so it is visible on the site wherever you write it. In a repository that manages editions, a changed address applies to the main address and `/beta/` right away, while already archived `/v/<edition>/` keep the one from their release.
 
@@ -62,4 +62,4 @@ The suggestion dialog reads the repository's `제안` issues through the GitHub 
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

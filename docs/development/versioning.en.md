@@ -1,6 +1,6 @@
 # Version management
 
-The rules for releasing the builder and editions of the manual site. How to change and check the builder is in the [development document](README.en.md).
+The rules for releasing the builder and editions of the manual site. How to change and check the builder is in the [development document](builder.en.md).
 
 ## Numbers
 
@@ -47,4 +47,4 @@ The manual site (`docs/`) releases editions too. Raising `version` in `docs/conf
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← Development](builder.en.md)

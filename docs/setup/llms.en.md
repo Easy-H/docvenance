@@ -19,4 +19,4 @@ So that AI tools such as ChatGPT and Claude can check a document's claims, evide
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

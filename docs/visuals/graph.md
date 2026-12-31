@@ -177,4 +177,4 @@ d.groupby(['연도', '리그'], as_index=False)['득점'].mean().to_csv('data/ru
 
 ---
 
-[← 기능 차례](../README.md#문서)
+[← 사용 가이드](../guide.md)

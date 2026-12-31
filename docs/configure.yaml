@@ -1,7 +1,8 @@
 # 사용 설명서 사이트(https://chess-freak.github.io/outpost/)의 설정.
 # 판 번호는 날짜로 매기고(연.월, 같은 달에 더 내면 2026.12.2처럼 붙인다), 함께 내는 빌더의 태그(v2026.12.2)와 맞춘다.
 # 새 값으로 올려 main에 합치면 판을 발행한다. 올리기 전까지의 수정은 /beta/에만 보인다.
-version: "2026.12.5"
-exclude: [development]   # 빌더를 고치는 사람이 볼 문서는 GitHub에서 본다
+version: "2026.12.6"
+nav:
+  order: [setup, writing, visuals, citation, operation, development]
 feedback:
   mode: github-url   # 접수처 없이 GitHub의 새 이슈 화면을 연다

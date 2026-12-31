@@ -35,4 +35,4 @@ A paragraph containing only a link to a notebook (`.ipynb`) expands its text, co
 
 ---
 
-[← Feature list](../README.en.md#documents)
+[← User guide](../guide.en.md)

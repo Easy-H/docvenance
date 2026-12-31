@@ -19,4 +19,4 @@ ChatGPT や Claude のような AI ツールが、文書の主張、根拠、引
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 利用ガイド](../guide.ja.md)

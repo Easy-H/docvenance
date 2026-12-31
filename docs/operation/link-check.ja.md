@@ -32,8 +32,8 @@ jobs:
 
 - 消えたページは、[Internet Archive](https://web.archive.org) で以前の版を探し、その URL を使います。引用するページを事前に保存しておくと、消えても確認できます。
 - 論文は、ウェブの URL より DOI のほうが長く残ります。
-- 定期実行はしません([原則6](https://github.com/chess-freak/outpost/blob/main/docs/development/principles.ja.md#6-中核機能は静的ホスティングだけで動く))。
+- 定期実行はしません([原則6](../development/principles.ja.md#6-中核機能は静的ホスティングだけで動く))。
 
 ---
 
-[← 機能の目次](../README.ja.md#文書)
+[← 利用ガイド](../guide.ja.md)
