@@ -62,6 +62,29 @@ In the repository's **Settings → Pages**, choose **GitHub Actions** as the **S
 
 After a few minutes the site opens at `https://<your GitHub name>.github.io/<repository name>/`. The first page is the content of `README.md`.
 
+## Let an AI write
+
+You can let an AI write the text and only upload the files yourself. Do it in this order.
+
+1. Copy the text below into an AI chat and write what you want on the last line. The button at the top right of the box copies it.
+2. Paste what you get into **Add file → Create new file**, as in [Writing in the browser](#writing-in-the-browser).
+
+```text
+Write a Markdown document for me. outpost (https://chess-freak.github.io/outpost/llms.txt) turns it into a website.
+
+- Use ordinary Markdown only. Do not invent new notation.
+- The first line is "# Title". It becomes the name of the document.
+- The file name has no spaces and ends in .md. Tell me what to call it.
+- Write other documents as [text](filename.md) and images as ![description](filename.png).
+- A CSV file shows as a table when [table description](filename.csv) is alone on its own line.
+- Link only to files I said I will upload. A link to a missing file stops the site from being built.
+- Do not make up numbers or sources. Ask me if you don't know.
+
+What I want to write: 
+```
+
+If Actions shows a red mark, paste the error text to the AI and ask it to fix it. The instructions above are enough even if the AI cannot open the address. Do not put anything that must not be public into the AI or the repository.
+
 ## Writing on your computer (recommended)
 
 ### Installing
