@@ -6,6 +6,8 @@
 
 A report corrected its numbers, and the conclusion changed. In the new edition, readers press "Compare with previous edition" to see the removed and added text, and the edition cited earlier still opens as it was.
 
+[![Example report](images/compare.en.png)](https://chess-freak.github.io/outpost/v/2026.12.7/en/example/)
+
 [Try it yourself](https://chess-freak.github.io/outpost/v/2026.12.7/en/example/) · [Example report](example.en.md)
 
 ## What readers can check

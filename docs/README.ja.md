@@ -6,6 +6,8 @@
 
 報告書の数値を直したところ、結論が変わりました。読者は新しい版で「前の版と比較」を押して、削った文と加えた文を確認できます。以前に引用した版もそのまま開けます。
 
+[![例の報告書](images/compare.ja.png)](https://chess-freak.github.io/outpost/v/2026.12.7/ja/example/)
+
 [実際に試す](https://chess-freak.github.io/outpost/v/2026.12.7/ja/example/) · [例の報告書](example.ja.md)
 
 ## 読者が確認できること
